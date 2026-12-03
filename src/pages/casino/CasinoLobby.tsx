@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Coins, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import styles from './CasinoLobby.module.css';
 
@@ -12,6 +12,7 @@ interface Game {
 }
 
 const online: Game[] = [
+  { to: 'blind-bid', icon: Coins, name: 'ブラインド・ビッド', description: '15枚のチップをどう使う？ 伏せた入札で全5ラウンドの得点を競う。' },
   { to: 'anti-fairplay-poker', icon: Layers, name: 'アンチ・フェアプレイ・ポーカー', description: '役を宣言し、ダウトと台パンでハッタリを見破る。' },
   { to: 'blackjack/online', icon: Spade, name: 'オンライン・ブラックジャック', description: '21を超えずに、同じ卓の参加者と手の強さを競う。' },
   { to: 'dice-duel', icon: Dices, name: 'ダイス・デュエル', description: '3つの出目で勝負。振り直しは1つだけ。' },
@@ -19,7 +20,7 @@ const online: Game[] = [
 
 const solo: Game[] = [
   { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×11.7' },
-  { to: 'slots', icon: Dices, name: 'スロット', description: 'リールを止めて図柄をそろえる。', note: '最大 ×50' },
+  { to: 'slots', icon: Dices, name: 'スロット', description: '配当の違う3種類の台で絵柄をそろえる。', note: '最大 ×90' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
   { to: 'blackjack', icon: Spade, name: 'ブラックジャック', description: 'ディーラーより21に近づける。', note: 'BJ ×2.5' },
   { to: 'horseracing', icon: Flag, name: '競馬', description: '単勝・馬連・三連単に挑戦。' },
@@ -61,7 +62,7 @@ export function CasinoLobby() {
           <h2 id="casino-online-title">オンライン対戦</h2>
           <p>2〜4人・招待制</p>
         </div>
-        <div className={styles.grid}>{online.map((game) => <GameLink key={game.to} game={game} />)}</div>
+        <div className={`${styles.grid} ${styles.onlineGrid}`}>{online.map((game) => <GameLink key={game.to} game={game} />)}</div>
       </section>
 
       <section id="casino-solo" className={styles.group} aria-labelledby="casino-solo-title">

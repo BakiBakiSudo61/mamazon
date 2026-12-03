@@ -30,6 +30,7 @@ import { CasinoBlackjack } from './pages/casino/CasinoBlackjack';
 import { CasinoOnlineBlackjack } from './pages/casino/CasinoOnlineBlackjack';
 import { CasinoDiceDuel } from './pages/casino/CasinoDiceDuel';
 import { CasinoAntiFairplayPoker } from './pages/casino/CasinoAntiFairplayPoker';
+import { CasinoBlindBid } from './pages/casino/CasinoBlindBid';
 import { CasinoLottery } from './pages/casino/CasinoLottery';
 import { MarketPage } from './pages/MarketPage';
 import { Wishlist } from './pages/Wishlist';
@@ -124,6 +125,7 @@ const AppRoutes: React.FC = () => {
         <Route path="blackjack/online" element={<CasinoOnlineBlackjack />} />
         <Route path="dice-duel" element={<CasinoDiceDuel />} />
         <Route path="anti-fairplay-poker" element={<CasinoAntiFairplayPoker />} />
+        <Route path="blind-bid" element={<CasinoBlindBid />} />
         <Route path="lottery" element={<CasinoLottery />} />
       </Route>
 

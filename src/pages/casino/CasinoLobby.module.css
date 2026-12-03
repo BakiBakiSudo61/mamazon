@@ -44,6 +44,7 @@
 .groupHeading h2 { margin: 0; color: var(--f-text); font-size: clamp(1.25rem, 3vw, 1.69rem); letter-spacing: -.045em; }
 .groupHeading p { margin: 0; color: var(--f-muted); font-size: .8rem; }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.onlineGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

@@ -1,5 +1,5 @@
-import { CircleDot } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { CircleDot, History, RotateCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
@@ -13,6 +13,7 @@ const REDS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
 const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const SEG = 360 / WHEEL.length;
 const numColor = (n: number) => (n === 0 ? 'green' : REDS.includes(n) ? 'red' : 'black');
+const colorName = { red: '赤', black: '黒', green: '緑' };
 const COLORS = { red: '#d4343f', black: '#1b1d24', green: '#1f9d5a' } as const;
 
 type BetType = 'color' | 'parity' | 'half' | 'dozen' | 'column' | 'number';
@@ -78,9 +79,11 @@ export function CasinoRoulette() {
   const [betValue, setBetValue] = useState<string | number>('red');
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
-  const [result, setResult] = useState<{ num: number; color: string; win: boolean; payout: number; bet: number } | null>(null);
+  const [result, setResult] = useState<{ num: number; win: boolean; payout: number; bet: number } | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const rotRef = useRef(0);
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(revealTimer.current), []);
 
   const balance = Number(user?.finance_balance ?? 0);
 
@@ -90,7 +93,7 @@ export function CasinoRoulette() {
     setResult(null);
     const bet = amount;
     try {
-      const res = await api.post<{ result: number; resultColor: string; win: boolean; payout: number }>(
+      const res = await api.post<{ result: number; win: boolean; payout: number }>(
         '/finance/gamble/roulette', { amount: bet, betType, betValue }
       );
       const idx = WHEEL.indexOf(res.result);
@@ -100,54 +103,67 @@ export function CasinoRoulette() {
       const next = current + 360 * 5 + delta;
       rotRef.current = next;
       setRotation(next);
-      setTimeout(() => {
-        setResult({ num: res.result, color: res.resultColor, win: res.win, payout: res.payout, bet });
+      revealTimer.current = setTimeout(() => {
+        setResult({ num: res.result, win: res.win, payout: res.payout, bet });
         setHistory((h) => [res.result, ...h].slice(0, 16));
         setSpinning(false);
         fetchMe();
-      }, 4300);
+      }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 4300);
     } catch (err) {
       setSpinning(false);
       addToast({ type: 'error', message: err instanceof Error ? err.message : 'エラーが発生しました' });
     }
   };
 
-  const mult = betType === 'number' ? 36 : CHOICES[betType].find((c) => c.value === betValue)?.mult ?? 2;
+  const selectedChoice = betType === 'number'
+    ? { label: `${betValue}番`, mult: 36 }
+    : CHOICES[betType].find((choice) => choice.value === betValue);
+  const selectedLabel = selectedChoice?.label ?? '';
+  const multiplier = selectedChoice?.mult ?? 2;
+  const resultColor = result && numColor(result.num);
 
   return (
     <div className={`${kit.game} ${kit.gameWide}`}>
       <GameHeader icon={CircleDot} title="ルーレット" desc="ヨーロピアン（0が1つ）。0が出ると番号賭け以外は負けになります。" />
 
-      <section className={`${kit.panel} ${styles.stage}`}>
+      <section className={`${kit.panel} ${styles.stage}`} aria-label="ルーレット盤">
         <div className={styles.wheelWrap}>
           <div className={styles.pointer} aria-hidden="true" />
           <div className={`${styles.wheel} ${spinning ? styles.wheelSpinning : ''}`}>
             <Wheel rotation={rotation} />
           </div>
-          <div className={`${styles.readout} ${result ? styles[`r_${result.color}`] : ''}`}>
-            {result ? result.num : spinning ? '' : '?'}
+          <div className={`${styles.readout} ${resultColor ? styles[`r_${resultColor}`] : ''}`} aria-hidden="true">
+            {result ? result.num : spinning ? '…' : '–'}
           </div>
         </div>
-        <div className={styles.history} aria-label="出目の履歴">
-          {history.length === 0
-            ? <span className={styles.historyEmpty}>出目の履歴</span>
-            : history.map((n, i) => <span key={`${i}-${n}`} className={`${styles.hDot} ${styles[`r_${numColor(n)}`]}`}>{n}</span>)}
+        <div className={styles.stageSide}>
+          <p className={styles.outcome} role="status">
+            <span>出目</span>
+            <strong>{result && resultColor ? `${result.num} · ${colorName[resultColor]}` : spinning ? '回転中…' : '抽選前'}</strong>
+          </p>
+          <div className={styles.history}>
+            <h3><History size={16} aria-hidden="true" />出目の履歴</h3>
+            {history.length === 0 ? <p>初回の抽選後に表示されます。</p> : (
+              <ol aria-label="新しい出目から順に表示">
+                {history.map((n, i) => <li key={`${i}-${n}`} className={`${styles.hDot} ${styles[`r_${numColor(n)}`]}`}><span className={styles.sr}>{colorName[numColor(n)]} </span>{n}</li>)}
+              </ol>
+            )}
+          </div>
         </div>
       </section>
 
       {result && (
         result.win
           ? <ResultBanner kind="win" big={result.payout >= result.bet * 10} title={`${result.num} で的中！`} sub={`払戻 ¥${result.payout.toLocaleString()}`} amount={result.payout - result.bet} />
-          : <ResultBanner kind="lose" title={`${result.num}（${result.color === 'red' ? '赤' : result.color === 'black' ? '黒' : '緑'}）`} sub="ハズレ" amount={-result.bet} />
+          : <ResultBanner kind="lose" title="ハズレ" amount={-result.bet} />
       )}
 
       <section className={`${kit.panel} ${styles.controls}`}>
-        <div className={kit.segmented} role="tablist" aria-label="ベット方法">
+        <div className={`${kit.segmented} ${styles.betTypes}`} role="group" aria-label="ベット方法">
           {BET_TYPES.map(([t, l]) => (
             <button
               key={t}
-              role="tab"
-              aria-selected={betType === t}
+              aria-pressed={betType === t}
               className={`${kit.segment} ${betType === t ? kit.segmentActive : ''}`}
               onClick={() => { setBetType(t); setBetValue(DEFAULT_VALUE[t]); }}
               disabled={spinning}
@@ -156,9 +172,12 @@ export function CasinoRoulette() {
         </div>
 
         {betType === 'number' ? (
-          <div className={styles.board}>
+          <div className={styles.board} role="group" aria-label="賭ける番号">
             <button
               className={`${styles.num} ${styles.zero} ${betValue === 0 ? styles.numActive : ''}`}
+              aria-pressed={betValue === 0}
+              data-drawn={result?.num === 0}
+              aria-label="0 緑"
               onClick={() => setBetValue(0)}
               disabled={spinning}
             >0</button>
@@ -166,6 +185,9 @@ export function CasinoRoulette() {
               <button
                 key={n}
                 className={`${styles.num} ${styles[`n_${numColor(n)}`]} ${betValue === n ? styles.numActive : ''}`}
+                aria-pressed={betValue === n}
+                data-drawn={result?.num === n}
+                aria-label={`${n} ${colorName[numColor(n)]}`}
                 onClick={() => setBetValue(n)}
                 disabled={spinning}
               >{n}</button>
@@ -177,6 +199,7 @@ export function CasinoRoulette() {
               <button
                 key={String(c.value)}
                 className={`${styles.choice} ${c.tone ? styles[`c_${c.tone}`] : ''} ${betValue === c.value ? styles.choiceActive : ''}`}
+                aria-pressed={betValue === c.value}
                 onClick={() => setBetValue(c.value)}
                 disabled={spinning}
               >
@@ -189,8 +212,8 @@ export function CasinoRoulette() {
 
         <BetSelector value={amount} onChange={setAmount} presets={[500, 1000, 5000, 10000, 50000]} disabled={spinning} />
 
-        <button className={`${kit.primary} ${kit.block}`} onClick={spin} disabled={spinning || amount > balance}>
-          {spinning ? '回転中…' : `SPIN ・ ${betType === 'number' ? `${betValue}番` : CHOICES[betType].find((c) => c.value === betValue)?.label} ×${mult}`}
+        <button className={`${kit.primary} ${kit.block}`} onClick={spin} disabled={spinning || amount <= 0 || amount > balance}>
+          <RotateCw size={18} aria-hidden="true" />{spinning ? '回転中…' : `回す · ${selectedLabel} ×${multiplier}`}
         </button>
       </section>
     </div>

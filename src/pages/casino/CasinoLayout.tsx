@@ -1,11 +1,11 @@
 import { Outlet, useLocation } from 'react-router-dom';
-import { antiFairplayPokerPath, diceDuelPath, onlineBlackjackPath } from '../../../shared/casinoRooms';
+import { casinoInvitePaths } from '../../../shared/casinoRooms';
 import { FinanceShell } from '../../components/finance/ui/FinanceShell';
 
 export function CasinoLayout() {
   const path = useLocation().pathname.replace(/\/$/, '');
   const isLobby = path === '/finance/casino';
-  const online = [antiFairplayPokerPath, diceDuelPath, onlineBlackjackPath].includes(path);
+  const online = casinoInvitePaths.includes(path);
 
   return (
     <FinanceShell

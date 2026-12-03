@@ -1,8 +1,9 @@
-import { antiFairplayPokerRoomsApi, blackjackRoomsApi, diceDuelRoomsApi, roomCapacity, roomCodePattern } from '../../../shared/casinoRooms';
+import { antiFairplayPokerRoomsApi, blackjackRoomsApi, blindBidRoomsApi, diceDuelRoomsApi, roomCapacity, roomCodePattern } from '../../../shared/casinoRooms';
+import { blindBidBudget, type BlindBidMove } from '../../../shared/blindBid';
 import type { Env, SessionData } from '../types';
 import { pokerHandNames, pokerRaises, type PokerMove } from '../../../shared/antiFairplayPoker';
 
-const roomPath = [blackjackRoomsApi, diceDuelRoomsApi, antiFairplayPokerRoomsApi];
+const roomPath = [blackjackRoomsApi, diceDuelRoomsApi, antiFairplayPokerRoomsApi, blindBidRoomsApi];
 
 function reply(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -15,7 +16,9 @@ export async function handleCasinoRooms(
   if (!roomsPath) return null;
   const diceDuel = roomsPath === diceDuelRoomsApi;
   const poker = roomsPath === antiFairplayPokerRoomsApi;
+  const blindBid = roomsPath === blindBidRoomsApi;
   const getRoom = (code: string) => {
+    if (blindBid) return env.BLIND_BID_ROOMS.getByName(code);
     if (poker) return env.POKER_ROOMS.getByName(code);
     return diceDuel ? env.DICE_DUEL_ROOMS.getByName(code) : env.BLACKJACK_ROOMS.getByName(code);
   };
@@ -64,6 +67,17 @@ export async function handleCasinoRooms(
     if (!body) return reply({ error: '操作を確認できませんでした。' }, 400);
 
     const { action, revision, round, die } = body;
+    if (blindBid) {
+      const { amount } = body;
+      const move: BlindBidMove | null = action === 'start' ? { action } :
+        action === 'bid' && typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0 && amount <= blindBidBudget
+          ? { action, amount } : null;
+      if (!move || typeof round !== 'number' || !Number.isSafeInteger(round) || round < 0) {
+        return reply({ error: '入札の操作を確認できませんでした。' }, 400);
+      }
+      const result = await env.BLIND_BID_ROOMS.getByName(code).play(userId, round, move);
+      return 'error' in result ? reply({ error: result.error }, result.status) : reply(result);
+    }
     if (poker) {
       const stage = body.stage ?? null;
       const move = pokerMove(body);
