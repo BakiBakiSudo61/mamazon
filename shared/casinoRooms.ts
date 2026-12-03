@@ -3,9 +3,12 @@ export const roomCodePattern = /^[A-F0-9]{16}$/;
 export const onlineBlackjackPath = '/finance/casino/blackjack/online';
 export const diceDuelPath = '/finance/casino/dice-duel';
 export const antiFairplayPokerPath = '/finance/casino/anti-fairplay-poker';
+export const blindBidPath = '/finance/casino/blind-bid';
+export const casinoInvitePaths = [onlineBlackjackPath, diceDuelPath, antiFairplayPokerPath, blindBidPath];
 export const blackjackRoomsApi = '/finance/online-blackjack/rooms';
 export const diceDuelRoomsApi = '/finance/dice-duel/rooms';
 export const antiFairplayPokerRoomsApi = '/finance/anti-fairplay-poker/rooms';
+export const blindBidRoomsApi = '/finance/blind-bid/rooms';
 
 export interface CasinoSeat {
   seat: number;

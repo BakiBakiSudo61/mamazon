@@ -72,6 +72,8 @@ interface RoomProps<Room extends CasinoRoomView> {
   apiPath: string;
   deadline: (room: Room) => number | null;
   playingMessage: (room: Room) => string;
+  finishedMessage?: (room: Room, outcome: string) => string;
+  roundLabel?: (room: Room) => string | null;
   emptyResult: string;
   rule: string;
   nextRoundLabel?: (room: Room) => string;
@@ -85,7 +87,7 @@ export function OnlineCasinoRoom<Room extends CasinoRoomView>(props: RoomProps<R
     : <RoomLobby invalidCode={!!code} pagePath={props.pagePath} apiPath={props.apiPath} />;
 }
 
-function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, deadline, playingMessage, emptyResult, rule, nextRoundLabel, board: Board }: RoomProps<Room> & { code: string }) {
+function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, deadline, playingMessage, finishedMessage, roundLabel, emptyResult, rule, nextRoundLabel, board: Board }: RoomProps<Room> & { code: string }) {
   const navigate = useNavigate();
   const [frame, setFrame] = useState<{ room: Room; receivedAt: number } | null>();
   const [pending, setPending] = useState<string | null>(null);
@@ -201,7 +203,8 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
     : emptyResult;
   const phaseText = room.phase === 'waiting'
     ? (room.players.length < 2 ? '参加者を待っています' : '開始できます')
-    : room.phase === 'finished' ? outcome : playingMessage(room);
+    : room.phase === 'finished' ? finishedMessage?.(room, outcome) ?? outcome : playingMessage(room);
+  const roundText = roundLabel ? roundLabel(room) : room.round > 0 ? `ラウンド ${room.round}` : null;
 
   return (
     <section className={styles.table} aria-label="オンライン対戦卓">
@@ -218,7 +221,7 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
       {copyStatus && <p className={styles.copyStatus} role="status">{copyStatus}</p>}
       <div className={styles.round}>
         <div>
-          {room.round > 0 && <span className={styles.roundNumber}>ラウンド {room.round}</span>}
+          {roundText && <span className={styles.roundNumber}>{roundText}</span>}
           <h3 aria-live="polite">{phaseText}</h3>
         </div>
         {seconds !== null && <span className={styles.timer}>残り {seconds} 秒</span>}

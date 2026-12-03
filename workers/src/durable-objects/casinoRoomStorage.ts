@@ -33,8 +33,8 @@ export class CasinoRoomStorage<T extends PersistedRoom> {
     this.storage.sql.exec('DELETE FROM room');
   }
 
-  async schedule(room: T) {
-    await this.storage.setAlarm(room.expiresAt);
+  async schedule(room: T, deadline = room.expiresAt) {
+    await this.storage.setAlarm(Math.min(room.expiresAt, deadline));
   }
 
   async cleanup() {

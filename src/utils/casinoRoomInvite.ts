@@ -1,12 +1,13 @@
-import { antiFairplayPokerPath, diceDuelPath, onlineBlackjackPath, roomCodePattern } from '../../shared/casinoRooms';
+import { casinoInvitePaths, onlineBlackjackPath, roomCodePattern } from '../../shared/casinoRooms';
 
 const inviteKey = 'mamazon.casinoRoomInvite';
 const legacyInviteKey = 'mamazon.onlineBlackjackInvite';
 
 function invitePath(from?: { pathname?: string; search?: string }): string | null {
-  if (from?.pathname !== onlineBlackjackPath && from?.pathname !== diceDuelPath && from?.pathname !== antiFairplayPokerPath) return null;
-  const code = new URLSearchParams(from.search).get('room')?.toUpperCase();
-  return code && roomCodePattern.test(code) ? from.pathname + '?room=' + code : null;
+  const path = from?.pathname?.replace(/\/$/, '');
+  if (!path || !casinoInvitePaths.includes(path)) return null;
+  const code = new URLSearchParams(from?.search).get('room')?.toUpperCase();
+  return code && roomCodePattern.test(code) ? path + '?room=' + code : null;
 }
 
 export function saveCasinoRoomInvite(from?: { pathname?: string; search?: string }) {

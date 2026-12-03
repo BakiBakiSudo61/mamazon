@@ -1,5 +1,6 @@
 import type { Env } from '../types';
 import { getSession } from '../middleware/auth';
+import { isSlotMachine, slotMultiplier, slotSymbols, type SlotSymbol } from '../../../shared/slots';
 
 interface Asset {
   id: string;
@@ -416,9 +417,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
 
     // --- Casino: Slots ---
     if (path === '/finance/gamble/slots') {
-      const { amount } = await request.json() as { amount: number };
-      if (amount <= 0) return json({ error: '無効な金額です' }, 400);
+      const { amount, machine = 'classic' } = await request.json() as { amount: number; machine?: unknown };
+      if (!Number.isSafeInteger(amount) || amount <= 0) return json({ error: '無効な金額です' }, 400);
       if (amount > 1_000_000) return json({ error: 'ベット上限は100万ptです' }, 400);
+      if (!isSlotMachine(machine)) return json({ error: '指定されたスロット台がありません。' }, 400);
 
       const user = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?').bind(userId).first<{ finance_balance: string }>();
       const finBal = parseInt(user?.finance_balance || '0');
@@ -426,19 +428,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         return json({ error: 'ファイナンス残高が不足しています' }, 400);
       }
 
-      const symbols = ['🍎', '🍇', '🍒', '🔔', '💎', '7️⃣'];
-      const reel1 = symbols[Math.floor(Math.random() * symbols.length)];
-      const reel2 = symbols[Math.floor(Math.random() * symbols.length)];
-      const reel3 = symbols[Math.floor(Math.random() * symbols.length)];
-      
-      let multiplier = 0;
-      if (reel1 === reel2 && reel2 === reel3) {
-        if (reel1 === '7️⃣') multiplier = 50;
-        else if (reel1 === '💎') multiplier = 20;
-        else multiplier = 10;
-      } else if (reel1 === reel2 || reel2 === reel3 || reel1 === reel3) {
-        multiplier = 2;
-      }
+      const draw = () => slotSymbols[Math.floor(Math.random() * slotSymbols.length)];
+      const reels: [SlotSymbol, SlotSymbol, SlotSymbol] = [draw(), draw(), draw()];
+      const multiplier = slotMultiplier(machine, reels);
 
       const rawPayout = amount * multiplier;
       let actualPayout = rawPayout;
@@ -451,7 +443,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const newBalance = finBal - amount + actualPayout;
       await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
 
-      return json({ reels: [reel1, reel2, reel3], multiplier, payout: actualPayout, newBalance, taxAmount });
+      return json({ reels, multiplier, payout: actualPayout, newBalance, taxAmount });
     }
 
     // --- Casino: Horse Racing Bet ---

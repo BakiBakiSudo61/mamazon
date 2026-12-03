@@ -43,6 +43,10 @@ class_name = "DiceDuelRoom"
 name = "POKER_ROOMS"
 class_name = "AntiFairplayPokerRoom"
 
+[[durable_objects.bindings]]
+name = "BLIND_BID_ROOMS"
+class_name = "BlindBidRoom"
+
 [[migrations]]
 tag = "casino-rooms-v1"
 new_sqlite_classes = ["BlackjackRoom"]
@@ -54,6 +58,10 @@ new_sqlite_classes = ["DiceDuelRoom"]
 [[migrations]]
 tag = "casino-poker-v1"
 new_sqlite_classes = ["AntiFairplayPokerRoom"]
+
+[[migrations]]
+tag = "casino-blind-bid-v1"
+new_sqlite_classes = ["BlindBidRoom"]
 
 # Set secrets via:
 #   npx wrangler secret put GOOGLE_CLIENT_ID

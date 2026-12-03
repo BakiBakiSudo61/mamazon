@@ -12,6 +12,7 @@ import { getSession } from './middleware/auth';
 export { BlackjackRoom } from './durable-objects/BlackjackRoom';
 export { DiceDuelRoom } from './durable-objects/DiceDuelRoom';
 export { AntiFairplayPokerRoom } from './durable-objects/AntiFairplayPokerRoom';
+export { BlindBidRoom } from './durable-objects/BlindBidRoom';
 
 const FALLBACK_ORIGINS = [
   'https://mamazon.seatail.net',
