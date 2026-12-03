@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 interface Props {
   value: number;
+  initialValue?: number;
   /** animation length in ms */
   duration?: number;
   prefix?: string;
@@ -12,9 +13,9 @@ interface Props {
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /** Counts smoothly from the previous value to the new one (tabular digits). */
-export function AnimatedNumber({ value, duration = 700, prefix = '', suffix = '', className }: Props) {
-  const [display, setDisplay] = useState(value);
-  const fromRef = useRef(value);
+export function AnimatedNumber({ value, initialValue = value, duration = 700, prefix = '', suffix = '', className }: Props) {
+  const [display, setDisplay] = useState(initialValue);
+  const fromRef = useRef(initialValue);
   const rafRef = useRef<number>(0);
 
   useEffect(() => {

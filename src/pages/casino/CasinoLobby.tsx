@@ -49,7 +49,7 @@ export function CasinoLobby() {
         <div className={styles.art} aria-hidden="true" />
         <div className={styles.heroContent}>
           <h2 id="casino-hero">友達と、<wbr /><span>同じ卓へ。</span></h2>
-          <p>招待リンクで最大4人。仲間と対戦するか、ひとりで好きなゲームを遊べます。</p>
+          <p>友達を招待して最大4人で対戦。Botとの対戦や、ひとり用のゲームも遊べます。</p>
           <div className={styles.heroActions}>
             <a href="#casino-online" className={styles.heroPrimary}><UsersRound size={17} aria-hidden="true" />オンライン対戦</a>
             <a href="#casino-solo" className={styles.heroSecondary}>ひとりで遊ぶ <ArrowDown size={15} aria-hidden="true" /></a>
@@ -60,7 +60,7 @@ export function CasinoLobby() {
       <section id="casino-online" className={styles.group} aria-labelledby="casino-online-title">
         <div className={styles.groupHeading}>
           <h2 id="casino-online-title">オンライン対戦</h2>
-          <p>2〜4人・招待制</p>
+          <p>最大4人 · 招待・Bot対戦</p>
         </div>
         <div className={`${styles.grid} ${styles.onlineGrid}`}>{online.map((game) => <GameLink key={game.to} game={game} />)}</div>
       </section>

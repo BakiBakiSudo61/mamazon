@@ -2,10 +2,10 @@ import { DurableObject } from 'cloudflare:workers';
 import { blindBidBudget, blindBidPrizes, blindBidSeconds, type BlindBidMove, type BlindBidRoomView } from '../../../shared/blindBid';
 import { roomCapacity } from '../../../shared/casinoRooms';
 import type { Env } from '../types';
-import { CasinoRoomStorage } from './casinoRoomStorage';
+import { CasinoRoomStorage, randomIndex } from './casinoRoomStorage';
+import { createRoomPlayers, practiceRoomOnly, type CasinoIdentity } from './casinoRoomPlayers';
 
-interface Identity { userId: string; name: string }
-interface Player extends Identity {
+interface Player extends CasinoIdentity {
   seat: number;
   chips: number;
   points: number;
@@ -27,12 +27,20 @@ interface Room {
 
 type Result = { room: BlindBidRoomView } | { error: string; status: 403 | 404 | 409 };
 
-const newPlayer = (identity: Identity, seat: number): Player => ({
+const newPlayer = (identity: CasinoIdentity, seat: number): Player => ({
   ...identity, seat, chips: blindBidBudget, points: 0, bid: null, wins: 0, won: false,
 });
 
 function matchOver(room: Room) {
   return room.phase === 'finished' && room.hand === blindBidPrizes.length;
+}
+
+function botBid(chips: number, hand: number) {
+  if (hand === blindBidPrizes.length) return chips;
+  const remainingPrizes = blindBidPrizes.slice(hand - 1);
+  const prizeTotal = remainingPrizes.reduce<number>((sum, prize) => sum + prize, 0);
+  const share = Math.round(chips * remainingPrizes[0] / prizeTotal);
+  return Math.max(0, Math.min(chips, share + randomIndex(3) - 1));
 }
 
 function resetMatch(room: Room) {
@@ -56,13 +64,14 @@ export class BlindBidRoom extends DurableObject<Env> {
     this.rooms = new CasinoRoomStorage(ctx.storage);
   }
 
-  async create(code: string, identity: Identity): Promise<BlindBidRoomView | null> {
+  async create(code: string, identity: CasinoIdentity, botCount = 0): Promise<BlindBidRoomView | null> {
     if (this.rooms.read()) return null;
     const now = Date.now();
     const room: Room = {
-      code, revision: 0, round: 0, phase: 'waiting', hand: 0, players: [newPlayer(identity, 1)],
+      code, revision: 0, round: 0, phase: 'waiting', hand: 0, players: createRoomPlayers(identity, botCount, newPlayer),
       endsAt: null, expiresAt: 0, awardedName: null,
     };
+    if (room.players.length > 1) this.start(room, now);
     await this.save(room, now);
     return this.view(room, identity.userId, now);
   }
@@ -70,17 +79,18 @@ export class BlindBidRoom extends DurableObject<Env> {
   getRoom(userId: string): BlindBidRoomView | null {
     const now = Date.now();
     const room = this.rooms.active(now);
-    if (!room?.players.some((player) => player.userId === userId)) return null;
+    if (!room?.players.some((player) => !player.bot && player.userId === userId)) return null;
     this.resolveDue(room, now);
     return this.view(room, userId, now);
   }
 
-  async join(identity: Identity): Promise<Result> {
+  async join(identity: CasinoIdentity): Promise<Result> {
     const now = Date.now();
     const room = this.rooms.active(now);
     if (!room) return { error: 'ルームが見つかりません。招待コードをご確認ください。', status: 404 };
     this.resolveDue(room, now);
-    if (room.players.some((player) => player.userId === identity.userId)) return { room: this.view(room, identity.userId, now) };
+    if (room.players.some((player) => !player.bot && player.userId === identity.userId)) return { room: this.view(room, identity.userId, now) };
+    if (room.players.some((player) => player.bot)) return practiceRoomOnly;
     if (room.players.length >= roomCapacity) return { error: '満席です。1ルームにつき最大4人です。', status: 409 };
     if (room.phase !== 'waiting' && !matchOver(room)) return { error: '対戦中です。5ラウンド終了後に参加できます。', status: 409 };
     let seat = 1;
@@ -98,7 +108,7 @@ export class BlindBidRoom extends DurableObject<Env> {
     const now = Date.now();
     const room = this.rooms.active(now);
     if (!room) return { error: 'ルームの有効期限が切れました。', status: 404 };
-    const player = room.players.find((member) => member.userId === userId);
+    const player = room.players.find((member) => !member.bot && member.userId === userId);
     if (!player) return { error: 'ルームに参加してください。', status: 403 };
     this.resolveDue(room, now);
     if (room.round !== round) return { error: 'ラウンドが更新されました。', status: 409 };
@@ -107,16 +117,7 @@ export class BlindBidRoom extends DurableObject<Env> {
       if (room.phase === 'playing' || room.players.length < 2) {
         return { error: '2人以上で、前のラウンドが終わると開始できます。', status: 409 };
       }
-      if (matchOver(room)) resetMatch(room);
-      room.round++;
-      room.hand++;
-      room.phase = 'playing';
-      room.endsAt = now + blindBidSeconds * 1000;
-      room.awardedName = null;
-      for (const member of room.players) {
-        member.bid = null;
-        member.won = false;
-      }
+      this.start(room, now);
     } else {
       if (room.phase !== 'playing' || player.bid !== null) return { error: 'このラウンドの入札は締め切りました。', status: 409 };
       if (!Number.isSafeInteger(move.amount) || move.amount < 0 || move.amount > player.chips) {
@@ -133,10 +134,10 @@ export class BlindBidRoom extends DurableObject<Env> {
   async leave(userId: string) {
     const now = Date.now();
     const room = this.rooms.active(now);
-    if (!room?.players.some((player) => player.userId === userId)) return;
+    if (!room?.players.some((player) => !player.bot && player.userId === userId)) return;
     this.resolveDue(room, now);
     room.players = room.players.filter((player) => player.userId !== userId);
-    if (!room.players.length) {
+    if (!room.players.some((player) => !player.bot)) {
       this.rooms.clear();
       return;
     }
@@ -159,6 +160,19 @@ export class BlindBidRoom extends DurableObject<Env> {
   private async save(room: Room, now: number) {
     this.rooms.save(room, now);
     await this.rooms.schedule(room, room.endsAt ?? room.expiresAt);
+  }
+
+  private start(room: Room, now: number) {
+    if (matchOver(room)) resetMatch(room);
+    room.round++;
+    room.hand++;
+    room.phase = 'playing';
+    room.endsAt = now + blindBidSeconds * 1000;
+    room.awardedName = null;
+    for (const player of room.players) {
+      player.bid = player.bot ? botBid(player.chips, room.hand) : null;
+      player.won = false;
+    }
   }
 
   private resolveDue(room: Room, now: number) {
@@ -198,7 +212,7 @@ export class BlindBidRoom extends DurableObject<Env> {
         return {
           seat: player.seat, name: player.name, you, chips: player.chips, points: player.points,
           locked: player.bid !== null, bid: you || room.phase === 'finished' ? player.bid : null,
-          wins: player.wins, won: player.won,
+          wins: player.wins, won: player.won, bot: player.bot,
         };
       }),
     };
