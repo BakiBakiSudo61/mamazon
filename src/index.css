@@ -126,3 +126,42 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid var(--border);
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
 }
+
+:root {
+  --shop-bg: #f8f6ef;
+  --shop-paper: #fffdf8;
+  --shop-ink: #192c24;
+  --shop-muted: #506158;
+  --shop-pine: #204636;
+  --shop-sage: #e3ecdf;
+  --shop-line: #dedfd3;
+  --shop-orange: #ff985b;
+  --shop-peach: #fbe6da;
+  --shop-rust: #a34324;
+  --shop-width: min(1280px, 100% - clamp(28px, 6.5vw, 96px));
+}
+
+:where(a, button, select, input):focus-visible {
+  outline: 2px solid var(--shop-rust);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+.app-layout { background: var(--shop-bg); }
+
+.skip-link {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  left: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--shop-pine);
+  color: white;
+  transform: translateY(calc(-100% - 14px));
+}
+
+.skip-link:focus { transform: translateY(0); color: white; }

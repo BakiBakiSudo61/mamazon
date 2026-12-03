@@ -1,245 +1,101 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingCart, Search, User, Package, Store, Menu, X, LogOut, ChevronDown, ChevronRight, ArrowLeft, Coins, Heart, ListPlus, Crown, MapPin } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ChevronDown, Coins, Crown, Heart, ListPlus, LogOut, Package, Search, ShoppingCart, Store, User } from 'lucide-react';
+import { catalogPath, categories } from '../../catalog';
 import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
+import { Brand } from './Brand';
 import styles from './Header.module.css';
 
-const SUB_NAV = ['電子機器', '衣類', '本', 'スポーツ', 'おもちゃ', 'インテリア', '食品'];
+const accountLinks = [
+  { to: '/orders', label: '注文履歴', icon: Package },
+  { to: '/account', label: 'アカウント', icon: User },
+  { to: '/favorites', label: 'お気に入り', icon: Heart },
+  { to: '/wishlist', label: '欲しいものリスト', icon: ListPlus },
+  { to: '/collection', label: 'コレクション', icon: Crown },
+  { to: '/finance', label: 'ファイナンス・カジノ', icon: Coins },
+];
 
-/* Amazon-style smile arrow under the logo */
-const Smile: React.FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} viewBox="0 0 100 16" aria-hidden="true">
-    <path d="M4 3 Q50 20 92 4" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-    <path d="M84 1 L94 3.5 L90 12" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-export const Header: React.FC = () => {
+export function Header() {
   const { user, logout } = useAuthStore();
   const totalCount = useCartStore((s) => s.totalCount());
   const navigate = useNavigate();
   const location = useLocation();
-  const [query, setQuery] = useState('');
+  const params = new URLSearchParams(location.search);
+  const searching = location.pathname === '/search';
+  const category = searching ? params.get('c') ?? '' : '';
+  const query = searching ? params.get('q') ?? '' : '';
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
-  const isHome = location.pathname === '/' || location.pathname === '/home';
-  const canGoBack = !isHome;
-  const isFinance = location.pathname.startsWith('/finance');
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = new FormData(event.currentTarget).get('q');
+    navigate(catalogPath({ q: typeof value === 'string' ? value.trim() : '', c: category }));
+  }
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (query.trim()) navigate(`/search?q=${encodeURIComponent(query.trim())}`);
-  };
-
-  const handleLogout = async () => {
+  async function handleLogout() {
+    setMenuOpen(false);
     await logout();
     navigate('/');
-  };
-
-  const renderMenu = () => (
-    <div className={styles.dropdown} onClick={() => setMenuOpen(false)}>
-      {user && <div className={styles.dropdownHeader}>こんにちは、{user.display_name}さん</div>}
-      <Link to="/orders" className={styles.dropdownItem}>
-        <Package size={16} /> 注文履歴
-      </Link>
-      <Link to="/finance" className={styles.dropdownItem}>
-        <Coins size={16} /> ファイナンス・カジノ
-      </Link>
-      <Link to="/account" className={styles.dropdownItem}>
-        <User size={16} /> アカウント
-      </Link>
-      <Link to="/collection" className={styles.dropdownItem}>
-        <Crown size={16} /> コレクション
-      </Link>
-      <Link to="/favorites" className={styles.dropdownItem}>
-        <Heart size={16} /> お気に入り
-      </Link>
-      <Link to="/wishlist" className={styles.dropdownItem}>
-        <ListPlus size={16} /> 欲しいものリスト
-      </Link>
-      {user && (user.role === 'seller' || user.role === 'both') && (
-        <Link to="/seller/dashboard" className={styles.dropdownItem}>
-          <Store size={16} /> 出品者ダッシュボード
-        </Link>
-      )}
-      <hr className={styles.divider} />
-      <button className={styles.dropdownItem} onClick={handleLogout}>
-        <LogOut size={16} /> ログアウト
-      </button>
-    </div>
-  );
-
-  if (isFinance) {
-    return (
-      <header className={styles.headerFinance}>
-        <button onClick={() => navigate(-1)} className={styles.financeBackBtn}>
-          <ArrowLeft size={18} />
-          <span>戻る</span>
-        </button>
-      </header>
-    );
   }
 
   return (
-    <header className={styles.header}>
-      {/* Desktop / Tablet header */}
+    <header className={styles.header} onKeyDown={(event) => {
+      if (event.key === 'Escape' && menuOpen) {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    }}>
       <div className={styles.inner}>
-        <div className={styles.leftSection}>
-          {canGoBack && (
-            <button
-              className={styles.backBtn}
-              onClick={() => navigate(-1)}
-              aria-label="前のページに戻る"
-            >
-              <ArrowLeft size={20} />
-            </button>
+        <div className={styles.brandArea}>
+          {location.pathname !== '/home' && !searching && (
+            <button type="button" className={styles.iconButton} aria-label="前のページに戻る" onClick={() => {
+              if (window.history.state?.idx > 0) navigate(-1);
+              else navigate('/home');
+            }}><ArrowLeft size={19} aria-hidden="true" /></button>
           )}
-          <button className={styles.mobileMenu} onClick={() => setMenuOpen(!menuOpen)}>
-            {menuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
-          <Link to="/home" className={styles.logo} aria-label="Mamazon ホーム">
-            <span className={styles.logoText}>mamazon</span>
-            <Smile className={styles.logoSmile} />
-          </Link>
+          <Brand />
         </div>
-
-        <form className={styles.searchForm} onSubmit={handleSearch}>
-          <div className={styles.searchContainer}>
-            <select className={styles.searchCategory}>
-              <option value="all">すべて</option>
-              <option value="electronics">電子機器</option>
-              <option value="clothing">衣類</option>
-            </select>
-            <input
-              className={styles.searchInput}
-              type="text"
-              placeholder="商品を検索..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button type="submit" className={styles.searchBtn}>
-              <Search size={20} color="#333" />
-            </button>
-          </div>
+        <form className={styles.searchForm} onSubmit={handleSearch} role="search" key={location.key}>
+          <Search size={19} aria-hidden="true" className={styles.searchIcon} />
+          <input type="search" name="q" defaultValue={query} aria-label="商品名やキーワード" placeholder="商品名やキーワードで探す" enterKeyHint="search" />
+          <button type="submit">検索</button>
         </form>
-
-        <nav className={styles.nav}>
+        <nav className={styles.actions} aria-label="アカウントとカート">
           {user ? (
             <>
               <div className={styles.userMenu}>
-                <button className={styles.userBtn} onClick={() => setMenuOpen(!menuOpen)}>
-                  <div className={styles.userInfo}>
-                    <span className={styles.greeting}>こんにちは, {user.display_name}さん</span>
-                    <span className={styles.accountText}>アカウント＆リスト <ChevronDown size={12}/></span>
-                  </div>
+                <button type="button" ref={menuButton} className={styles.accountButton} aria-expanded={menuOpen} aria-controls={menuOpen ? 'shop-account-links' : undefined} onClick={() => setMenuOpen(!menuOpen)}>
+                  <User size={19} aria-hidden="true" /><span>アカウント</span><ChevronDown size={13} aria-hidden="true" />
                 </button>
-                {menuOpen && renderMenu()}
+                {menuOpen && (
+                  <div id="shop-account-links" className={styles.dropdown}>
+                    <p>{user.display_name} さん</p>
+                    {accountLinks.map(({ to, label, icon: Icon }) => (
+                      <Link key={to} to={to} onClick={() => setMenuOpen(false)}><Icon size={16} aria-hidden="true" />{label}</Link>
+                    ))}
+                    {(user.role === 'seller' || user.role === 'both') && (
+                      <Link to="/seller/dashboard" onClick={() => setMenuOpen(false)}><Store size={16} aria-hidden="true" />出品者ダッシュボード</Link>
+                    )}
+                    <button type="button" onClick={handleLogout}><LogOut size={16} aria-hidden="true" />ログアウト</button>
+                  </div>
+                )}
               </div>
-              <Link to="/orders" className={styles.returnsBtn}>
-                <span className={styles.greeting}>返品もこちら</span>
-                <span className={styles.accountText}>注文履歴</span>
-              </Link>
-              <Link to="/cart" className={styles.cartBtn}>
-                <div className={styles.cartIconWrapper}>
-                  <ShoppingCart size={28} />
-                  {totalCount > 0 && <span className={styles.cartBadge}>{totalCount}</span>}
-                </div>
-                <span className={styles.cartText}>カート</span>
+              <Link to="/cart" className={styles.cart} aria-label={totalCount ? `カート (${totalCount}件)` : 'カート'}>
+                <ShoppingCart size={20} aria-hidden="true" />{totalCount > 0 && <span aria-hidden="true">{totalCount}</span>}
               </Link>
             </>
-          ) : (
-            <Link to="/" className={styles.loginBtn}>
-              <span className={styles.loginBtnText}>ログイン</span>
-            </Link>
-          )}
+          ) : <Link to="/" className={styles.login}><User size={17} aria-hidden="true" />ログイン</Link>}
         </nav>
       </div>
-
-      {/* Desktop sub navigation */}
-      <nav className={styles.subNav} aria-label="カテゴリ">
-        <Link to="/search" className={styles.subNavAll}><Menu size={18} /> すべて</Link>
-        {SUB_NAV.map((c) => (
-          <Link key={c} to={`/search?c=${encodeURIComponent(c)}`} className={styles.subNavLink}>{c}</Link>
+      <nav className={styles.categories} aria-label="商品カテゴリ">
+        <Link to={catalogPath({ q: query })} aria-current={searching && !category ? 'page' : undefined}>すべての商品</Link>
+        {categories.map((name) => (
+          <Link key={name} to={catalogPath({ c: name, q: query })} aria-current={category === name ? 'page' : undefined}>{name}</Link>
         ))}
-        {user && <Link to="/finance" className={styles.subNavLink}>ファイナンス</Link>}
-        {user && <Link to="/wishlist" className={styles.subNavLink}>欲しいものリスト</Link>}
       </nav>
-
-      {/* Mobile app-style header (≤640px) */}
-      <div className={styles.mobileHeader}>
-        <div className={styles.mobileBrand}>
-          <div className={styles.mobileBrandLeft}>
-            {canGoBack && (
-              <button
-                className={styles.mobileNavBtn}
-                onClick={() => navigate(-1)}
-                aria-label="前のページに戻る"
-              >
-                <ArrowLeft size={22} />
-              </button>
-            )}
-            <Link to="/home" className={styles.mobileLogo} aria-label="Mamazon ホーム">
-              <span>mamazon</span>
-              <Smile className={styles.logoSmile} />
-            </Link>
-          </div>
-          <div className={styles.mobileBrandRight}>
-            {user ? (
-              <div className={styles.mobileUserMenu}>
-                <button
-                  className={styles.mobileNavBtn}
-                  onClick={() => setMenuOpen(!menuOpen)}
-                  aria-label="メニュー"
-                  aria-expanded={menuOpen}
-                >
-                  <span className={styles.mobileUserName}>{user.display_name}</span>
-                  <User size={22} />
-                </button>
-                {menuOpen && renderMenu()}
-              </div>
-            ) : (
-              <Link to="/" className={styles.mobileLoginBtn}>
-                ログイン <ChevronRight size={14} />
-              </Link>
-            )}
-            <Link to="/cart" className={styles.mobileCartLink} aria-label="カート">
-              <div className={styles.cartIconWrapper}>
-                <ShoppingCart size={24} />
-                {totalCount > 0 && <span className={styles.cartBadge}>{totalCount}</span>}
-              </div>
-            </Link>
-          </div>
-        </div>
-
-        <form className={styles.mobileSearchForm} onSubmit={handleSearch} role="search">
-          <div className={styles.mobileSearchContainer}>
-            <button type="submit" className={styles.mobileSearchBtn} aria-label="検索">
-              <Search size={20} />
-            </button>
-            <input
-              className={styles.mobileSearchInput}
-              type="search"
-              enterKeyHint="search"
-              placeholder="Mamazon で検索"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-        </form>
-
-        <Link to={user ? '/account' : '/'} className={styles.deliverBar}>
-          <MapPin size={16} />
-          <span className={styles.deliverText}>
-            {user ? `お届け先: ${user.display_name}さん - 東京都 架空区` : 'お届け先を選択'}
-          </span>
-          <ChevronDown size={14} />
-        </Link>
-      </div>
-
-      {menuOpen && (
-        <button className={styles.backdrop} aria-label="メニューを閉じる" onClick={() => setMenuOpen(false)} />
-      )}
+      {menuOpen && <div className={styles.backdrop} aria-hidden="true" onClick={() => setMenuOpen(false)} />}
     </header>
   );
-};
+}

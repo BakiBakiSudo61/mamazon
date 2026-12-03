@@ -1,6 +1,6 @@
-import React from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, ShoppingCart } from 'lucide-react';
+import { ImageOff, ShoppingCart, Star } from 'lucide-react';
 import type { Product } from '../../types';
 import { useCartStore } from '../../stores/cartStore';
 import { useAuthStore } from '../../stores/authStore';
@@ -11,33 +11,27 @@ import styles from './ProductCard.module.css';
 
 interface Props {
   product: Product;
-  /** 'list' switches to a horizontal row layout on mobile (Amazon app search results) */
   variant?: 'grid' | 'list';
 }
 
-function deliveryText(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  const days = ['日', '月', '火', '水', '木', '金', '土'];
-  return `${d.getMonth() + 1}/${d.getDate()}(${days[d.getDay()]})`;
+function firstImage(value?: string): string | undefined {
+  if (!value) return;
+  try {
+    const images: unknown = JSON.parse(value);
+    if (Array.isArray(images) && typeof images[0] === 'string') return images[0];
+  } catch { /* Invalid image data uses the card fallback. */ }
 }
 
-const PLACEHOLDER = 'https://placehold.co/400x300/1a1a2e/e0e0e0?text=No+Image';
-
-export const ProductCard: React.FC<Props> = ({ product, variant = 'grid' }) => {
+export function ProductCard({ product, variant = 'grid' }: Props) {
   const addItem = useCartStore((s) => s.addItem);
   const user = useAuthStore((s) => s.user);
   const addToast = useUIStore((s) => s.addToast);
-  const [adding, setAdding] = React.useState(false);
-
-  let images: string[];
-  try { images = product.images_json ? JSON.parse(product.images_json) : []; } catch { images = []; }
-  const image = images[0] || PLACEHOLDER;
-  const price = formatPrice(product.price);
+  const [adding, setAdding] = useState(false);
+  const [failedImage, setFailedImage] = useState<string>();
+  const image = firstImage(product.images_json);
   const outOfStock = product.stock === 0 && product.made_to_order !== 1;
 
-  const handleAddToCart = async (e: React.MouseEvent) => {
-    e.preventDefault();
+  async function handleAddToCart() {
     if (!user) {
       addToast({ type: 'info', message: 'カートに追加するにはログインが必要です' });
       return;
@@ -51,63 +45,38 @@ export const ProductCard: React.FC<Props> = ({ product, variant = 'grid' }) => {
     } finally {
       setAdding(false);
     }
-  };
+  }
 
   return (
-    <Link
-      to={`/product/${product.id}`}
-      className={[styles.card, variant === 'list' ? styles.list : ''].join(' ')}
-    >
+    <article className={`${styles.card} ${variant === 'list' ? styles.list : ''}`}>
       <div className={styles.imageWrap}>
-        <img src={image} alt={product.name} className={styles.image} loading="lazy" />
-        {product.is_featured === 1 && (
-          <span className={styles.featured}>ベストセラー</span>
-        )}
+        {image && image !== failedImage ? (
+          <img src={image} alt="" width="320" height="240" className={styles.image} loading="lazy" decoding="async" onError={() => setFailedImage(image)} />
+        ) : <ImageOff size={28} className={styles.placeholder} aria-label="画像なし" />}
+        {product.is_featured === 1 && <span className={styles.featured}>注目</span>}
       </div>
       <div className={styles.body}>
-        {product.store_name && (
-          <p className={styles.storeName}>{product.store_name}</p>
-        )}
-        <h3 className={styles.name}>{product.name}</h3>
+        {product.store_name && <p className={styles.storeName}>{product.store_name}</p>}
+        <h3 className={styles.name}><Link to={`/product/${product.id}`}>{product.name}</Link></h3>
         <div className={styles.rating}>
-          <span className={styles.ratingNum}>{product.rating.toFixed(1)}</span>
-          <span className={styles.stars} aria-label={`星5つ中の${product.rating.toFixed(1)}`}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Star key={n} size={13} fill={n <= Math.round(product.rating) ? 'currentColor' : 'none'} />
-            ))}
-          </span>
-          <span className={styles.reviewCount}>({product.review_count.toLocaleString()})</span>
+          {product.review_count > 0 ? <><Star size={14} fill="currentColor" aria-hidden="true" /><span>{product.rating.toFixed(1)} <span className={styles.reviewCount}>({product.review_count.toLocaleString('ja-JP')})</span></span></> : <span className={styles.reviewCount}>レビューなし</span>}
         </div>
-        <div className={styles.price}>
-          <span className={styles.priceSymbol}>{price.charAt(0)}</span>
-          <span className={styles.priceWhole}>{price.slice(1)}</span>
-        </div>
-        {product.is_featured === 1 && (
-          <div className={styles.prime}>
-            <span className={styles.primeMark}>✓prime</span>
-          </div>
-        )}
-        {outOfStock ? (
-          <p className={styles.soldOut}>現在在庫切れです。</p>
-        ) : (
-          <p className={styles.delivery}>
-            送料無料 <strong>{deliveryText()}</strong> にお届け
-          </p>
-        )}
-        <div className={styles.footer}>
-          <Button
-            size="sm"
-            fullWidth
-            onClick={handleAddToCart}
-            loading={adding}
-            disabled={outOfStock}
-            className={styles.cartBtn}
-          >
-            <ShoppingCart size={14} />
-            カートに入れる
-          </Button>
-        </div>
+        <p className={styles.price}>{formatPrice(product.price)}</p>
+        <Button
+          type="button"
+          size="sm"
+          fullWidth
+          onClick={handleAddToCart}
+          loading={adding}
+          disabled={outOfStock}
+          aria-label={outOfStock ? `${product.name}は在庫切れ` : `${product.name}をカートに入れる`}
+          aria-busy={adding}
+          className={styles.cartBtn}
+        >
+          {!outOfStock && <ShoppingCart size={15} aria-hidden="true" />}
+          {outOfStock ? '在庫切れ' : 'カートに入れる'}
+        </Button>
       </div>
-    </Link>
+    </article>
   );
-};
+}

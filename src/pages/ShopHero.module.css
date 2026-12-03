@@ -1,0 +1,67 @@
+.panel {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+  min-height: 475px;
+  align-items: center;
+  overflow: hidden;
+  background: #172f27;
+  color: #fffaf0;
+  border-radius: clamp(18px, 3vw, 34px);
+}
+.art {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 35%;
+  background: #223e31 url('../assets/shop-hero.webp') center right / cover no-repeat;
+  animation: settle 850ms cubic-bezier(.19, 1, .22, 1) both;
+}
+.panel::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #172f27 28%, #172f27ee 39%, #172f2700 66%);
+  pointer-events: none;
+}
+.content { padding: clamp(28px, 5.5vw, 80px); max-width: 730px; animation: appear 560ms ease-out both; }
+.headline { margin: 0; font-size: clamp(2rem, 4.35vw, 4.1rem); line-height: 1.19; letter-spacing: -.065em; font-weight: 850; text-wrap: balance; }
+.description { max-width: 31rem; margin: 20px 0 0; color: #e2e9e1; font-size: clamp(.88rem, 1.25vw, 1rem); line-height: 1.9; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 27px; }
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  border-radius: 12px;
+  padding: 0 18px;
+  font-size: .87rem;
+  font-weight: 750;
+  transition: background-color 180ms, transform 180ms;
+}
+.primary { color: #26150b; background: var(--shop-orange); }
+.primary:hover { background: #ffb27a; color: #26150b; transform: translateY(-2px); }
+.secondary { background: #fffaf0; color: #20352b; }
+.secondary:hover { color: #20352b; background: #eef4e9; transform: translateY(-2px); }
+.primary:focus-visible, .secondary:focus-visible { outline-color: white; }
+.compact { min-height: 385px; }
+.compact .content { max-width: 660px; padding-block: clamp(30px, 4vw, 54px); }
+.compact .headline { font-size: clamp(2rem, 4.15vw, 3.85rem); }
+@keyframes settle { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes appear { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 760px) {
+  .panel { min-height: 0; align-content: start; }
+  .art { position: relative; inset: auto; height: clamp(160px, 51vw, 280px); grid-row: 2; background-position: 60% 55%; }
+  .panel::after { display: none; }
+  .content, .compact .content { padding: 26px 22px 24px; max-width: 100%; }
+  .headline, .compact .headline { font-size: clamp(1.65rem, 6.8vw, 3rem); }
+  .description { margin-top: 12px; line-height: 1.65; }
+  .actions { margin-top: 17px; }
+  .primary, .secondary { min-height: 44px; padding: 0 12px; gap: 7px; font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art, .content { animation: none; }
+  .primary, .secondary { transition: none; }
+  .primary:hover, .secondary:hover { transform: none; }
+}

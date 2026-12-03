@@ -95,7 +95,7 @@ export const ProductDetail: React.FC = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [imgIndex, setImgIndex] = useState(0);
   const [qty, setQty] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loadedProductId, setLoadedProductId] = useState<string>();
   const [addingCart, setAddingCart] = useState(false);
   const [buyingNow, setBuyingNow] = useState(false);
 
@@ -119,17 +119,21 @@ export const ProductDetail: React.FC = () => {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
+    let current = true;
     Promise.all([
       productsApi.get(id),
       productsApi.getReviews(id),
     ])
       .then(([p, r]) => {
+        if (!current) return;
         setProduct(p);
         setReviews(r.reviews);
+        setImgIndex(0);
+        setQty(1);
       })
-      .catch(() => setProduct(null))
-      .finally(() => setLoading(false));
+      .catch(() => { if (current) setProduct(null); })
+      .finally(() => { if (current) setLoadedProductId(id); });
+    return () => { current = false; };
   }, [id]);
 
   // update deadline text every minute
@@ -217,7 +221,7 @@ export const ProductDetail: React.FC = () => {
     }
   };
 
-  if (loading) return <div className={styles.loading}><div></div></div>;
+  if (id !== loadedProductId) return <div className={styles.loading} role="status" aria-label="商品を読み込み中"><div /></div>;
   if (!product) return <div className={styles.loading}>商品が見つかりませんでした</div>;
 
   return (
@@ -252,10 +256,10 @@ export const ProductDetail: React.FC = () => {
               <img src={images[imgIndex] || PLACEHOLDER} alt={product.name} className={styles.mainImage} />
               {images.length > 1 && (
                 <>
-                  <button className={[styles.navBtn, styles.prev].join(' ')} onClick={() => setImgIndex((i) => (i - 1 + images.length) % images.length)}>
+                  <button type="button" aria-label="前の商品画像" className={[styles.navBtn, styles.prev].join(' ')} onClick={() => setImgIndex((i) => (i - 1 + images.length) % images.length)}>
                     <ChevronLeft size={24} />
                   </button>
-                  <button className={[styles.navBtn, styles.next].join(' ')} onClick={() => setImgIndex((i) => (i + 1) % images.length)}>
+                  <button type="button" aria-label="次の商品画像" className={[styles.navBtn, styles.next].join(' ')} onClick={() => setImgIndex((i) => (i + 1) % images.length)}>
                     <ChevronRight size={24} />
                   </button>
                 </>
@@ -266,10 +270,13 @@ export const ProductDetail: React.FC = () => {
                 {images.map((img: string, i: number) => (
                   <button
                     key={i}
+                    type="button"
+                    aria-label={`商品画像 ${i + 1} を表示`}
+                    aria-pressed={i === imgIndex}
                     className={[styles.thumb, i === imgIndex ? styles.thumbActive : ''].join(' ')}
                     onClick={() => setImgIndex(i)}
                   >
-                    <img src={img} alt={`Thumb ${i + 1}`} />
+                    <img src={img} alt="" />
                   </button>
                 ))}
               </div>

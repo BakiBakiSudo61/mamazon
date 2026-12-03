@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
 import { useCartStore } from './stores/cartStore';
 import { Header } from './components/layout/Header';
@@ -60,8 +60,9 @@ const RequireAdmin: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="app-layout">
+    <a className="skip-link" href="#shop-content">商品コンテンツへ移動</a>
     <Header />
-    <main className="app-main">{children}</main>
+    <main className="app-main" id="shop-content" tabIndex={-1}>{children}</main>
     <Footer />
   </div>
 );
@@ -70,9 +71,19 @@ const AppRoutes: React.FC = () => {
   const { fetchMe } = useAuthStore();
   const { fetchCart } = useCartStore();
   const { user } = useAuthStore();
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+  const previousPathname = useRef(pathname);
 
   useEffect(() => { fetchMe(); }, [fetchMe]);
   useEffect(() => { if (user) fetchCart(); }, [user, fetchCart]);
+  useEffect(() => {
+    const pathChanged = previousPathname.current !== pathname;
+    previousPathname.current = pathname;
+    if (pathChanged && !hash && navigationType !== 'POP') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [pathname, hash, navigationType]);
 
   return (
     <Routes>
