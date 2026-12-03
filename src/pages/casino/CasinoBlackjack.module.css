@@ -65,3 +65,20 @@
   .table { min-height: 330px; border-width: 6px; border-radius: 22px; }
   .cards > * + * { margin-left: -30px; }
 }
+
+.onlineLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #587d6c;
+  border-radius: 10px;
+  background: #173b30;
+  color: #f1f9f4;
+  font-size: .87rem;
+  font-weight: 700;
+}
+
+.onlineLink:hover { color: white; background: #2a5746; }

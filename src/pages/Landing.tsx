@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Heart, ShoppingBag, Store } from 'lucide-react';
 import { BASE_URL } from '../api/client';
 import { Brand } from '../components/layout/Brand';
 import { useAuthStore } from '../stores/authStore';
+import { saveCasinoRoomInvite } from '../utils/casinoRoomInvite';
 import hero from './ShopHero.module.css';
 import styles from './Landing.module.css';
 
@@ -27,6 +28,7 @@ function GoogleMark() {
 export function Landing() {
   const { user, initialized } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (initialized && user) navigate('/home', { replace: true });
@@ -46,7 +48,7 @@ export function Landing() {
             <p className={hero.description}>想像から生まれた商品を見つけたり、自分のストアに並べたり。Mamazon は架空のショッピングを楽しめるマーケットです。</p>
             <div className={hero.actions}>
               <Link to="/home" className={hero.primary}>お店をのぞく <ArrowRight size={18} aria-hidden="true" /></Link>
-              <a href={`${BASE_URL}/auth/google`} className={hero.secondary}><GoogleMark /> Google でログイン</a>
+              <a href={`${BASE_URL}/auth/google`} className={hero.secondary} onClick={() => saveCasinoRoomInvite(location.state?.from)}><GoogleMark /> Google でログイン</a>
             </div>
           </div>
         </section>

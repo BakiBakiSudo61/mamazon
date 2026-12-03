@@ -31,6 +31,30 @@ id = "3f1cd279e8dd4883af672b9af8866178"
 binding = "IMAGES"
 bucket_name = "arcademart-images"
 
+[[durable_objects.bindings]]
+name = "BLACKJACK_ROOMS"
+class_name = "BlackjackRoom"
+
+[[durable_objects.bindings]]
+name = "DICE_DUEL_ROOMS"
+class_name = "DiceDuelRoom"
+
+[[durable_objects.bindings]]
+name = "POKER_ROOMS"
+class_name = "AntiFairplayPokerRoom"
+
+[[migrations]]
+tag = "casino-rooms-v1"
+new_sqlite_classes = ["BlackjackRoom"]
+
+[[migrations]]
+tag = "casino-dice-duel-v1"
+new_sqlite_classes = ["DiceDuelRoom"]
+
+[[migrations]]
+tag = "casino-poker-v1"
+new_sqlite_classes = ["AntiFairplayPokerRoom"]
+
 # Set secrets via:
 #   npx wrangler secret put GOOGLE_CLIENT_ID
 

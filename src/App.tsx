@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
 import { useCartStore } from './stores/cartStore';
 import { Header } from './components/layout/Header';
@@ -27,12 +27,16 @@ import { CasinoSlots } from './pages/casino/CasinoSlots';
 import { CasinoHorseRacing } from './pages/casino/CasinoHorseRacing';
 import { CasinoRoulette } from './pages/casino/CasinoRoulette';
 import { CasinoBlackjack } from './pages/casino/CasinoBlackjack';
+import { CasinoOnlineBlackjack } from './pages/casino/CasinoOnlineBlackjack';
+import { CasinoDiceDuel } from './pages/casino/CasinoDiceDuel';
+import { CasinoAntiFairplayPoker } from './pages/casino/CasinoAntiFairplayPoker';
 import { CasinoLottery } from './pages/casino/CasinoLottery';
 import { MarketPage } from './pages/MarketPage';
 import { Wishlist } from './pages/Wishlist';
 import { Favorites } from './pages/Favorites';
 import { Collection } from './pages/Collection';
 import { AdminPage } from './pages/admin/AdminPage';
+import { takeCasinoRoomInvite } from './utils/casinoRoomInvite';
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, initialized } = useAuthStore();
@@ -72,11 +76,17 @@ const AppRoutes: React.FC = () => {
   const { fetchCart } = useCartStore();
   const { user } = useAuthStore();
   const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const navigationType = useNavigationType();
   const previousPathname = useRef(pathname);
 
   useEffect(() => { fetchMe(); }, [fetchMe]);
   useEffect(() => { if (user) fetchCart(); }, [user, fetchCart]);
+  useEffect(() => {
+    if (!user || pathname !== '/home') return;
+    const invite = takeCasinoRoomInvite();
+    if (invite) navigate(invite, { replace: true });
+  }, [user, pathname, navigate]);
   useEffect(() => {
     const pathChanged = previousPathname.current !== pathname;
     previousPathname.current = pathname;
@@ -111,6 +121,9 @@ const AppRoutes: React.FC = () => {
         <Route path="horseracing" element={<CasinoHorseRacing />} />
         <Route path="roulette" element={<CasinoRoulette />} />
         <Route path="blackjack" element={<CasinoBlackjack />} />
+        <Route path="blackjack/online" element={<CasinoOnlineBlackjack />} />
+        <Route path="dice-duel" element={<CasinoDiceDuel />} />
+        <Route path="anti-fairplay-poker" element={<CasinoAntiFairplayPoker />} />
         <Route path="lottery" element={<CasinoLottery />} />
       </Route>
 
