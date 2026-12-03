@@ -10,6 +10,7 @@ import { BetSelector } from './ui/BetSelector';
 import { ResultBanner } from './ui/ResultBanner';
 import { AnimatedNumber } from './ui/AnimatedNumber';
 import { useSlotSound } from './useSlotSound';
+import { coinBurst, cutIn, ensureCasinoFonts, flash, popText, shake } from './fx/casinoFx';
 import kit from './ui/kit.module.css';
 import styles from './Slots.module.css';
 
@@ -28,17 +29,11 @@ function winTier(multiplier: number, maximum: number): WinTier {
   return multiplier === maximum ? 'jackpot' : multiplier >= 10 ? 'big' : 'hit';
 }
 
-function WinEffect({ tier, multiplier }: { tier: Exclude<WinTier, 'hit'>; multiplier: number }) {
-  const Icon = tier === 'jackpot' ? Trophy : Sparkles;
+function WinEffect({ tier }: { tier: Exclude<WinTier, 'hit'> }) {
   return (
     <div className={styles.celebration} data-tier={tier} aria-hidden="true">
       <div className={styles.winHalo} />
       {Array.from({ length: 12 }, (_, index) => <i key={index} style={{ '--spark': index } as CSSProperties} />)}
-      <div className={styles.cutIn}>
-        <Icon size={28} />
-        <span>{winLabels[tier]}</span>
-        <strong>×{multiplier}</strong>
-      </div>
     </div>
   );
 }
@@ -65,6 +60,16 @@ function SlotWinResult({ tier, spin }: { tier: WinTier; spin: SlotSpin & { bet: 
 function ReelSymbol({ value }: { value: SlotSymbol }) {
   const index = slotSymbols.indexOf(value);
   return <span className={styles.symbol} aria-hidden="true" style={{ backgroundPosition: `${index % 3 * 50}% ${index >= 3 ? 100 : 0}%` }} />;
+}
+
+/** 2本止まった時点で、残り1本しだいで3つ揃うラインがあるか */
+function reachLines(board: SlotBoard, stopped: boolean[]) {
+  if (stopped.filter(Boolean).length !== 2) return [];
+  const open = stopped.indexOf(false);
+  return slotLines.filter((line) => {
+    const [a, b] = [0, 1, 2].filter((column) => column !== open);
+    return board[a][line.rows[a]] === board[b][line.rows[b]];
+  });
 }
 
 export function SlotSelection() {
@@ -113,6 +118,11 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
   const betRef = useRef(bet);
   const autoTimers = useRef<(ReturnType<typeof setTimeout> | null)[]>([null, null, null]);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const machineRef = useRef<HTMLElement>(null);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const [reach, setReach] = useState<number | null>(null);
+
+  useEffect(() => { ensureCasinoFonts(); }, []);
 
   // long symbol strips for the spinning animation (stable per mount)
   const strips = useMemo(() => [0, 1, 2].map(() => Array.from({ length: 12 }, rnd)), []);
@@ -139,19 +149,55 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
     stoppedRef.current[ri] = true;
     setStopped([...stoppedRef.current]);
     playSound('stop', ri);
+    shake(windowRef.current, 3, 160);
+
+    /* 2本目で揃いそうならリーチ演出。最後のリールを光らせて煽る */
+    const lines = reachLines(res.board, stoppedRef.current);
+    if (lines.length) {
+      const open = stoppedRef.current.indexOf(false);
+      setReach(open);
+      cutIn('リーチ！', { tone: 'gold', size: 'small', sub: lines.length > 1 ? `${lines.length}ライン` : lines[0].label, duration: 900 });
+      playSound('reach');
+      if (autoTimers.current[open]) {
+        clearTimeout(autoTimers.current[open]!);
+        autoTimers.current[open] = setTimeout(() => stopCol(open), 7000);
+      }
+    } else if (stoppedRef.current.every(Boolean) === false) {
+      setReach(null);
+    }
 
     if (stoppedRef.current.every(Boolean)) {
       pendingRef.current = null;
+      setReach(null);
       settleTimer.current = setTimeout(() => {
         settleTimer.current = undefined;
         spinLock.current = false;
         setOutcome({ ...res, bet: betRef.current });
         setSpinning(false);
         setResultReady(false);
-        if (res.multiplier > 0) playSound(winTier(res.multiplier, maximum));
+        if (res.multiplier > 0) {
+          const tier = winTier(res.multiplier, maximum);
+          playSound(tier);
+          celebrate(tier, res.multiplier, res.payout);
+        }
         fetchMe();
       }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
     }
+  };
+
+  /* 当たりの強さに応じて、ポップ → カットイン → 画面フラッシュ＋コイン、と段階的に盛る */
+  const celebrate = (tier: WinTier, multiplier: number, payout: number) => {
+    const target = windowRef.current;
+    popText(target, `+¥${payout.toLocaleString('ja-JP')}`, { tone: 'good', size: tier === 'hit' ? 26 : 34 });
+    if (tier === 'hit') { coinBurst(target, 10, { spread: .7 }); return; }
+    if (tier === 'jackpot') {
+      flash('#ffe8a3', .8);
+      shake(machineRef.current, 10, 520);
+    } else {
+      flash('#fff', .45);
+    }
+    coinBurst(target, tier === 'jackpot' ? 40 : 24, { spread: tier === 'jackpot' ? 1.6 : 1.1, confetti: tier === 'jackpot' });
+    cutIn(tier === 'jackpot' ? 'JACKPOT!!' : '大当たり！', { tone: 'gold', sub: `×${multiplier}`, duration: tier === 'jackpot' ? 2000 : 1500 });
   };
 
   const spin = async () => {
@@ -165,6 +211,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
     setSpinning(true);
     setResultReady(false);
     setOutcome(null);
+    setReach(null);
     pendingRef.current = null;
     autoTimers.current.forEach((t) => t && clearTimeout(t));
 
@@ -224,23 +271,25 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
         </button>
       </div>
       <div className={styles.playLayout}>
-        <section className={styles.machine} data-win={tier ?? undefined} data-spinning={spinning} aria-labelledby="slot-machine-title">
+        <section ref={machineRef} className={styles.machine} data-win={tier ?? undefined} data-spinning={spinning} data-reach={reach !== null} aria-labelledby="slot-machine-title">
+          <div className={styles.marquee} aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} style={{ '--bulb': index } as CSSProperties} />)}</div>
           <div className={styles.plaque}>
             <h2 id="slot-machine-title">{machine.name}</h2>
             <p>{machine.description}</p>
           </div>
           <div className={styles.display}>
             <span>中央・両斜め</span>
-            <span role="status">{spinning ? `${reelCount} / 3 停止` : outcome ? (winningLines.length ? `${winningLines.length} ライン的中` : '当たりなし') : '回転待ち'}</span>
+            <span role="status">{spinning && reach !== null ? 'リーチ！' : spinning ? `${reelCount} / 3 停止` : outcome ? (winningLines.length ? `${winningLines.length} ライン的中` : '当たりなし') : '回転待ち'}</span>
           </div>
-          <div className={styles.lamps} aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div>
-          <div className={styles.window}>
+          <div className={styles.lamps} aria-hidden="true">{Array.from({ length: 11 }, (_, index) => <i key={index} style={{ '--lamp': index } as CSSProperties} />)}</div>
+          <div className={styles.window} ref={windowRef}>
             {[0, 1, 2].map((ri) => (
               <button
                 key={ri}
                 type="button"
                 className={styles.reel}
                 data-stopping={spinning && stopped[ri]}
+                data-reach={reach === ri}
                 onClick={() => stopCol(ri)}
                 disabled={stopped[ri] || !resultReady}
                 aria-label={stopped[ri] ? `リール${ri + 1}、上から ${reels[ri].map((symbol) => symbolLabels[symbol]).join('、')}` : `リール窓${ri + 1}を止める`}
@@ -266,7 +315,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
             </div>
             <div className={styles.shadeTop} aria-hidden="true" />
             <div className={styles.shadeBottom} aria-hidden="true" />
-            {outcome && (tier === 'big' || tier === 'jackpot') && <WinEffect tier={tier} multiplier={outcome.multiplier} />}
+            {outcome && (tier === 'big' || tier === 'jackpot') && <WinEffect tier={tier} />}
           </div>
 
           <div className={styles.stops}>

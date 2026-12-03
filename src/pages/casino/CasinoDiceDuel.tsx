@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, RefreshCw, Dices } from 'lucide-react';
 import { diceDuelPath, diceDuelRoomsApi, type DiceDuelRoomView, type DiceDuelSeat } from '../../../shared/casinoRooms';
 import { GameHeader } from '../../components/finance/ui/GameHeader';
 import kit from '../../components/finance/ui/kit.module.css';
+import { popText, prefersReducedMotion, sfx } from '../../components/finance/fx/casinoFx';
 import { OnlineCasinoRoom, type GameProps } from './OnlineCasinoRoom';
 import roomStyles from './OnlineCasinoRoom.module.css';
 import styles from './CasinoDiceDuel.module.css';
@@ -36,8 +37,30 @@ function DiceTable({ room, seconds, busy, onPlay }: GameProps<DiceDuelRoomView>)
   const current = room.players.find((player) => player.you);
   const choosing = room.phase === 'playing' && current?.locked === false;
 
+  /* --- 出目が変わったダイスだけを転がす --- */
+  const board = useRef<HTMLDivElement>(null);
+  const seen = useRef<Map<number, { dice: (number | null)[]; locked: boolean }> | null>(null);
+  useEffect(() => {
+    const previous = seen.current;
+    seen.current = new Map(room.players.map((player) => [player.seat, { dice: player.dice, locked: player.locked }]));
+    if (!previous) return;
+    const el = board.current;
+    let rolled = false;
+    for (const player of room.players) {
+      const before = previous.get(player.seat);
+      const seat = el?.querySelector(`[data-seat="${player.seat}"]`);
+      player.dice.forEach((value, index) => {
+        if (before?.dice[index] === value && before.dice.length === player.dice.length) return;
+        rolled = true;
+        tumble(seat?.querySelector(`[data-die="${index}"]`), index);
+      });
+      if (player.locked && before && !before.locked) popText(seat, '確定', { size: 18 });
+    }
+    if (rolled) sfx('dice');
+  }, [room.players]);
+
   return (
-    <>
+    <div ref={board}>
       <div className={roomStyles.seats}>
         {room.players.map((player) => (
           <DiceSeat key={player.seat} player={player} choosing={choosing && player.you} disabled={disabled}
@@ -56,8 +79,19 @@ function DiceTable({ room, seconds, busy, onPlay }: GameProps<DiceDuelRoomView>)
           </button>
         </div>
       )}
-    </>
+    </div>
   );
+}
+
+function tumble(die: Element | null | undefined, index: number) {
+  if (!die || prefersReducedMotion()) return;
+  const spin = index % 2 ? -1 : 1;
+  die.animate([
+    { transform: `translateY(-26px) rotate(${-200 * spin}deg) scale(.7)`, opacity: .3, filter: 'blur(2px)' },
+    { transform: `translateY(4px) rotate(${30 * spin}deg) scale(1.08)`, opacity: 1, filter: 'blur(0)', offset: .65 },
+    { transform: `translateY(-3px) rotate(${-8 * spin}deg)`, offset: .82 },
+    { transform: 'none' },
+  ], { duration: 620 + index * 90, easing: 'cubic-bezier(.2, .8, .3, 1)' });
 }
 
 function DiceSeat({ player, choosing, disabled, selectedDie, select }: {
@@ -68,7 +102,7 @@ function DiceSeat({ player, choosing, disabled, selectedDie, select }: {
   select: (index: number) => void;
 }) {
   return (
-    <div className={roomStyles.seat} data-active={choosing} data-won={player.won}>
+    <div className={roomStyles.seat} data-seat={player.seat} data-active={choosing} data-won={player.won}>
       <div className={roomStyles.seatTop}>
         <div>
           <h4>{player.name}{player.you && <span className={roomStyles.you}>自分</span>}</h4>
@@ -83,19 +117,19 @@ function DiceSeat({ player, choosing, disabled, selectedDie, select }: {
           {player.dice.map((value, index) => choosing ? (
             <button type="button" key={index} className={styles.dieButton} aria-pressed={selectedDie === index}
               aria-label={`${index + 1}つ目のダイス、出目 ${value}`} disabled={disabled} onClick={() => select(index)}>
-              <Die value={value} decorative />
+              <Die value={value} index={index} decorative />
             </button>
-          ) : <Die key={`${index}-${value}`} value={value} />)}
+          ) : <Die key={index} value={value} index={index} />)}
         </div>
       ) : <p className={styles.empty}>ラウンド開始待ち</p>}
-      {player.total !== null && <p className={styles.total}>合計 <strong>{player.total}</strong></p>}
+      {player.total !== null && <p className={styles.total}>合計 <strong className={roomStyles.total} data-tone={player.won ? 'gold' : undefined}>{player.total}</strong></p>}
     </div>
   );
 }
 
-function Die({ value, decorative = false }: { value: number | null; decorative?: boolean }) {
+function Die({ value, index, decorative = false }: { value: number | null; index: number; decorative?: boolean }) {
   return (
-    <span className={styles.die} data-hidden={value === null} role={decorative ? undefined : 'img'}
+    <span className={styles.die} data-die={index} data-value={value ?? undefined} data-hidden={value === null} role={decorative ? undefined : 'img'}
       aria-hidden={decorative || undefined} aria-label={decorative ? undefined : value === null ? '伏せたダイス' : `出目 ${value}`}>
       {value === null ? <span aria-hidden="true">?</span> : Array.from({ length: 9 }, (_, index) => (
         <span key={index} className={pips[value].includes(index) ? styles.pip : undefined} aria-hidden="true" />

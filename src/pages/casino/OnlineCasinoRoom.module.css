@@ -52,3 +52,97 @@
 @media (prefers-reduced-motion: reduce) {
   .hand * { animation: none; transition: none; }
 }
+
+/* ===========================================
+   卓の演出 — 緑のフェルトと木の縁、手番のスポットライト、残り時間バー
+   =========================================== */
+.table {
+  position: relative;
+  border: 10px solid #3a2217;
+  border-radius: 30px;
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 12%, #2a5c47, #1d4636 55%, #143126);
+  box-shadow: inset 0 0 0 2px #0006, inset 0 0 70px #0008, 0 0 0 1px #6b4630, 0 18px 40px #0009;
+}
+.table::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 40% at 50% -8%, #f0bd4f2e, transparent 70%);
+}
+.tableHeader { border-bottom: 2px dashed #3b7a5f99; }
+.round h3 {
+  font-family: 'Dela Gothic One', 'Hiragino Kaku Gothic StdN', sans-serif;
+  font-weight: 400;
+  font-size: clamp(1.15rem, 3.8vw, 1.6rem);
+  letter-spacing: .03em;
+  color: #fff6e2;
+}
+.roundNumber { font-family: 'DotGothic16', monospace; color: #f0bd4f; letter-spacing: .08em; }
+.table[data-phase='finished'] .round h3 { color: #f0bd4f; }
+
+.timer { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: #0006; border: 1px solid #ffe1a255; }
+.timer b { font-family: 'DotGothic16', monospace; font-weight: 400; font-size: 1.15rem; min-width: 2ch; text-align: end; }
+.timerBar { width: clamp(52px, 12vw, 120px); height: 6px; border-radius: 3px; background: #0008; overflow: hidden; }
+.timerBar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0bd4f, #ff985b); transition: width .3s linear; }
+.timer[data-urgent='true'] { color: #ffd1c9; border-color: #d23a2c; background: #3a0f0b99; }
+.timer[data-urgent='true'] .timerBar i { background: #d23a2c; }
+
+.seat { position: relative; background: #102a21cc; border-width: 2px; transition: border-color .25s ease-out, box-shadow .25s ease-out; }
+.seat[data-active='true'] { border-color: #f0bd4f; box-shadow: 0 0 0 1px #f0bd4f55, 0 0 26px #f0bd4f40, inset 0 0 30px #f0bd4f14; }
+.seat[data-active='true']::after {
+  content: '手番';
+  position: absolute;
+  top: -11px;
+  inset-inline-start: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f0bd4f;
+  color: #2a1904;
+  font-size: .7rem;
+  font-weight: 800;
+}
+.seat[data-won='true'] { border-color: #f0bd4f; background: linear-gradient(150deg, #4a3d1c, #1f2a1f 70%); box-shadow: 0 0 30px #f0bd4f55; }
+.seat[data-won='true']::after {
+  content: '★ WIN';
+  position: absolute;
+  top: -12px;
+  inset-inline-end: 12px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b9862b, #ffe8a3, #b9862b);
+  color: #2a1904;
+  font-family: 'Dela Gothic One', sans-serif;
+  font-size: .72rem;
+}
+.secondary[aria-pressed='true'] { border-color: #f0bd4f; color: #ffe1a2; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .timer[data-urgent='true'] { animation: cfx-urgent .5s ease-in-out infinite alternate; }
+  .seat[data-active='true'] { animation: seat-glow 1.6s ease-in-out infinite alternate; }
+  .seat[data-won='true'] { animation: seat-win .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+}
+@keyframes cfx-urgent { to { box-shadow: 0 0 14px #d23a2c99; } }
+@keyframes seat-glow { to { box-shadow: 0 0 0 1px #f0bd4f88, 0 0 36px #f0bd4f66, inset 0 0 30px #f0bd4f22; } }
+@keyframes seat-win { from { transform: scale(.94); } }
+@media (max-width: 480px) { .table { border-width: 6px; border-radius: 20px; } }
+
+/* --- 合計値のバッジ（ブラックジャック・ダイス共通） --- */
+.total {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.2em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0007;
+  border: 1px solid #3b7a5f;
+  font-family: 'DotGothic16', monospace;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.total[data-tone='bad'] { color: #ffd1c9; background: #3a0f0b; border-color: #d23a2c; text-decoration: line-through; text-decoration-thickness: 2px; }
+.total[data-tone='gold'] { color: #2a1904; background: linear-gradient(90deg, #b9862b, #ffe8a3, #b9862b); border-color: #ffe8a3; }
+.seat[data-bust='true'] { border-color: #d23a2c99; background: #2a1412cc; }
+.seat[data-bust='true'] .hand > :not(.total) { filter: grayscale(.6) brightness(.8); }

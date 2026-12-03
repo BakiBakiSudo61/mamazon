@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 type Note = [pitch: number, start: number, length: number];
-type Cue = 'spin' | 'stop' | 'hit' | 'big' | 'jackpot';
+type Cue = 'spin' | 'stop' | 'reach' | 'hit' | 'big' | 'jackpot';
 
 const preferenceKey = 'mamazon.slots.sound';
 const tones: Record<Cue, Note[]> = {
   spin: [[196, 0, .07], [294, .06, .08]],
   stop: [[160, 0, .1], [350, .01, .04]],
+  reach: [[660, 0, .09], [880, .09, .09], [660, .18, .09], [880, .27, .09], [1175, .36, .22]],
   hit: [[523, 0, .15], [659, .075, .18], [784, .15, .25]],
   big: [[392, 0, .18], [523, .08, .2], [659, .16, .24], [784, .24, .3], [1047, .35, .48]],
   jackpot: [[392, 0, .2], [523, .08, .25], [659, .16, .25], [784, .24, .3], [1047, .36, .47], [523, .49, .65], [659, .49, .58], [1319, .58, .53]],
