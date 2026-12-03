@@ -119,6 +119,7 @@ const AppRoutes: React.FC = () => {
         <Route index element={<CasinoLobby />} />
         <Route path="highlow" element={<CasinoHighLow />} />
         <Route path="slots" element={<CasinoSlots />} />
+        <Route path="slots/:machine" element={<CasinoSlots />} />
         <Route path="horseracing" element={<CasinoHorseRacing />} />
         <Route path="roulette" element={<CasinoRoulette />} />
         <Route path="blackjack" element={<CasinoBlackjack />} />

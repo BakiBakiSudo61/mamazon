@@ -1,5 +1,23 @@
 export const slotSymbols = ['🍎', '🍇', '🍒', '🔔', '💎', '7️⃣'] as const;
 export type SlotSymbol = typeof slotSymbols[number];
+export type SlotReel = [SlotSymbol, SlotSymbol, SlotSymbol];
+/** Columns from left to right, with each reel ordered from top to bottom. */
+export type SlotBoard = [SlotReel, SlotReel, SlotReel];
+
+export const slotLines = [
+  { id: 'middle', label: '中央', rows: [1, 1, 1] },
+  { id: 'descending', label: '左上から右下', rows: [0, 1, 2] },
+  { id: 'ascending', label: '左下から右上', rows: [2, 1, 0] },
+] as const;
+
+export interface SlotLineWin { id: typeof slotLines[number]['id']; multiplier: number }
+
+export interface SlotSpin {
+  board: SlotBoard;
+  lineWins: SlotLineWin[];
+  multiplier: number;
+  payout: number;
+}
 
 interface PayRule {
   symbols: readonly SlotSymbol[] | null;
@@ -54,10 +72,18 @@ export function isSlotMachine(value: unknown): value is SlotMachineId {
   return slotMachineIds.some((id) => id === value);
 }
 
-export function slotMultiplier(machine: SlotMachineId, [first, second, third]: [SlotSymbol, SlotSymbol, SlotSymbol]): number {
+export function slotMultiplier(machine: SlotMachineId, [first, second, third]: SlotReel): number {
   const cabinet: SlotMachine = slotMachines[machine];
   const triples = first === second && second === third;
   const symbol = first === second || first === third ? first : second === third ? second : null;
   if (symbol === null) return 0;
   return (triples ? cabinet.triples : cabinet.pairs).find((rule) => !rule.symbols || rule.symbols.includes(symbol))?.multiplier ?? 0;
+}
+
+export function scoreSlotBoard(machine: SlotMachineId, board: SlotBoard) {
+  const lineWins: SlotLineWin[] = slotLines.map(({ id, rows }) => ({
+    id,
+    multiplier: slotMultiplier(machine, [board[0][rows[0]], board[1][rows[1]], board[2][rows[2]]]),
+  })).filter((line) => line.multiplier > 0);
+  return { lineWins, multiplier: Math.max(0, ...lineWins.map((line) => line.multiplier)) };
 }

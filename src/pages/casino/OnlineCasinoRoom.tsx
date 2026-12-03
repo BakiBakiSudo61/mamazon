@@ -63,6 +63,7 @@ function RoomLobby({ invalidCode, pagePath, apiPath }: { invalidCode: boolean; p
 export interface GameProps<Room extends CasinoRoomView> {
   room: Room;
   seconds: number | null;
+  serverNow: number;
   busy: boolean;
   onPlay: (action: string, details?: Record<string, unknown>) => void;
 }
@@ -77,6 +78,7 @@ interface RoomProps<Room extends CasinoRoomView> {
   emptyResult: string;
   rule: string;
   nextRoundLabel?: (room: Room) => string;
+  playPollMs?: number;
   board: ComponentType<GameProps<Room>>;
 }
 
@@ -87,7 +89,7 @@ export function OnlineCasinoRoom<Room extends CasinoRoomView>(props: RoomProps<R
     : <RoomLobby invalidCode={!!code} pagePath={props.pagePath} apiPath={props.apiPath} />;
 }
 
-function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, deadline, playingMessage, finishedMessage, roundLabel, emptyResult, rule, nextRoundLabel, board: Board }: RoomProps<Room> & { code: string }) {
+function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, deadline, playingMessage, finishedMessage, roundLabel, emptyResult, rule, nextRoundLabel, playPollMs = 1400, board: Board }: RoomProps<Room> & { code: string }) {
   const navigate = useNavigate();
   const [frame, setFrame] = useState<{ room: Room; receivedAt: number } | null>();
   const [pending, setPending] = useState<string | null>(null);
@@ -99,6 +101,7 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
   const inFlight = useRef(false);
   const url = apiPath + '/' + code;
   const shouldPoll = frame !== null;
+  const pollMs = frame?.room.phase === 'playing' ? playPollMs : 1400;
 
   useEffect(() => {
     if (!shouldPoll) return;
@@ -121,12 +124,12 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
       } catch {
         if (!cancelled && before === mutation.current) setConnectionError(true);
       } finally {
-        if (!cancelled) timer = setTimeout(refresh, 1400);
+        if (!cancelled) timer = setTimeout(refresh, pollMs);
       }
     };
     void refresh();
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [url, shouldPoll]);
+  }, [url, shouldPoll, pollMs]);
 
   const room = frame?.room;
   const timed = room?.phase === 'playing';
@@ -194,9 +197,10 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
   }
 
   const endsAt = deadline(room);
+  const serverNow = room.serverTime + Math.max(0, clock - frame.receivedAt);
   const seconds = endsAt === null
     ? null
-    : Math.max(0, Math.ceil((endsAt - room.serverTime - Math.max(0, clock - frame.receivedAt)) / 1000));
+    : Math.max(0, Math.ceil((endsAt - serverNow) / 1000));
   const winners = room.players.filter((player) => player.won);
   const outcome = winners.length
     ? winners.map((player) => player.you ? 'あなた' : player.name).join('、') + 'の勝利'
@@ -226,7 +230,7 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
         </div>
         {seconds !== null && <span className={styles.timer}>残り {seconds} 秒</span>}
       </div>
-      <Board key={room.round} room={room} seconds={seconds} busy={pending !== null} onPlay={(action, details) => void send(action, details)} />
+      <Board key={room.round} room={room} seconds={seconds} serverNow={serverNow} busy={pending !== null} onPlay={(action, details) => void send(action, details)} />
       {room.phase !== 'playing' && (
         <div className={styles.controls}>
           <button type="button" className={styles.primary} disabled={room.players.length < 2 || pending !== null} onClick={() => void send('start')}>
