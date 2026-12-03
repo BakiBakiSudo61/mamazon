@@ -1,3 +1,4 @@
+import { Grid3X3 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
@@ -99,7 +100,7 @@ export function Slots() {
 
   return (
     <div className={kit.game}>
-      <GameHeader icon="🎰" title="スロット" desc="中段ラインに揃えば当たり。STOPで1リールずつ自分で止められます。" />
+      <GameHeader icon={Grid3X3} title="スロット" desc="中段ラインに揃えば当たり。STOPで1リールずつ自分で止められます。" />
 
       <section className={`${styles.machine} ${won ? styles.machineWin : ''} ${outcome && outcome.multiplier >= 20 ? styles.machineJackpot : ''}`}>
         <div className={styles.marquee}>

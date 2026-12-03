@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowRight, Loader, Pickaxe, ShoppingBag, Wallet, Timer, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowLeftRight, ChartNoAxesCombined, Dices, Loader, Pickaxe, ShoppingBag, Wallet, Timer, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { api } from '../api/client';
 import { FinanceShell } from '../components/finance/ui/FinanceShell';
@@ -139,34 +139,50 @@ export function FinancePage() {
   };
 
   return (
-    <FinanceShell title="Finance" backTo="/home" backLabel="ショップ">
+    <FinanceShell title="ファイナンス" backTo="/home" backLabel="ショップ" showBalance={false}>
       <div className={styles.page}>
-        {/* ===== Balance hero ===== */}
-        <section className={styles.hero}>
-          <span className={kit.label}>ファイナンス残高</span>
-          <AnimatedNumber value={finBal} prefix="¥" className={styles.heroValue} />
-          <div className={styles.heroSub}>
-            <ShoppingBag size={14} />
-            Mamazon残高 <AnimatedNumber value={shopBal} prefix="¥" className={styles.heroSubValue} />
+        <section className={styles.overview} aria-label="残高の概要">
+          <div className={styles.hero}>
+            <span className={styles.heroIcon}><Wallet size={23} strokeWidth={1.7} aria-hidden="true" /></span>
+            <h2>ファイナンス残高</h2>
+            <AnimatedNumber value={finBal} prefix="¥" className={styles.heroValue} />
+          </div>
+          <div className={styles.shopBalance}>
+            <span className={styles.heroIcon}><ShoppingBag size={23} strokeWidth={1.7} aria-hidden="true" /></span>
+            <h2>Mamazon残高</h2>
+            <AnimatedNumber value={shopBal} prefix="¥" className={styles.shopValue} />
           </div>
         </section>
+
+        <nav className={styles.tiles} aria-label="遊ぶ・取引する">
+          <Link to="/finance/casino" className={styles.tile}>
+            <span className={styles.tileIcon}><Dices size={23} strokeWidth={1.7} aria-hidden="true" /></span>
+            <span><strong>カジノ</strong><small>ひとりで遊ぶ・最大4人の対戦</small></span>
+            <ArrowRight size={19} aria-hidden="true" className={styles.tileGo} />
+          </Link>
+          <Link to="/finance/market" className={styles.tile}>
+            <span className={styles.tileIcon}><ChartNoAxesCombined size={23} strokeWidth={1.7} aria-hidden="true" /></span>
+            <span><strong>マーケット</strong><small>株式・仮想通貨の価格と取引</small></span>
+            <ArrowRight size={19} aria-hidden="true" className={styles.tileGo} />
+          </Link>
+        </nav>
 
         <div className={styles.grid}>
           {/* ===== Transfer ===== */}
           <section className={`${kit.panel} ${styles.card}`}>
             <div className={styles.cardHead}>
-              <h2 className={styles.cardTitle}>残高の移動</h2>
+              <h2 className={styles.cardTitle}><ArrowLeftRight size={18} aria-hidden="true" />残高の移動</h2>
             </div>
-            <div className={kit.segmented} role="tablist">
+            <div className={kit.segmented} role="group" aria-label="移動の方向">
               <button
-                role="tab"
-                aria-selected={direction === 'deposit'}
+                type="button"
+                aria-pressed={direction === 'deposit'}
                 className={`${kit.segment} ${direction === 'deposit' ? kit.segmentActive : ''}`}
                 onClick={() => { setDirection('deposit'); setAmount(''); }}
               >入金</button>
               <button
-                role="tab"
-                aria-selected={direction === 'withdraw'}
+                type="button"
+                aria-pressed={direction === 'withdraw'}
                 className={`${kit.segment} ${direction === 'withdraw' ? kit.segmentActive : ''}`}
                 onClick={() => { setDirection('withdraw'); setAmount(''); }}
               >出金</button>
@@ -176,7 +192,7 @@ export function FinancePage() {
               <div className={styles.flowRow}>
                 <span className={styles.flowIcon}>{direction === 'deposit' ? <ShoppingBag size={16} /> : <Wallet size={16} />}</span>
                 <div className={styles.flowText}>
-                  <span className={styles.flowLabel}>From</span>
+                  <span className={styles.flowLabel}>移動元</span>
                   <span>{direction === 'deposit' ? 'Mamazon残高' : 'ファイナンス'}</span>
                 </div>
                 <span className={styles.flowBal}>¥{maxAmount.toLocaleString()}</span>
@@ -185,14 +201,15 @@ export function FinancePage() {
               <div className={styles.flowRow}>
                 <span className={styles.flowIcon}>{direction === 'deposit' ? <Wallet size={16} /> : <ShoppingBag size={16} />}</span>
                 <div className={styles.flowText}>
-                  <span className={styles.flowLabel}>To</span>
+                  <span className={styles.flowLabel}>移動先</span>
                   <span>{direction === 'deposit' ? 'ファイナンス' : 'Mamazon残高'}</span>
                 </div>
                 <span className={styles.flowBal}>¥{(direction === 'deposit' ? finBal : shopBal).toLocaleString()}</span>
               </div>
             </div>
 
-            <label className={`${styles.amountField} ${amountNum > maxAmount ? styles.amountWarn : ''}`}>
+            <label className={styles.amountLabel} htmlFor="finance-transfer-amount">移動する金額</label>
+            <div className={`${styles.amountField} ${amountNum > maxAmount ? styles.amountWarn : ''}`}>
               <span className={styles.amountYen}>¥</span>
               <input
                 type="text"
@@ -201,19 +218,21 @@ export function FinancePage() {
                 value={amount ? Number(amount).toLocaleString() : ''}
                 onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, '').slice(0, 15))}
                 className={styles.amountInput}
-                aria-label="金額"
+                id="finance-transfer-amount"
+                aria-invalid={amountNum > maxAmount || undefined}
+                aria-describedby={amountNum > 0 ? "finance-transfer-preview" : undefined}
               />
-            </label>
+            </div>
             <div className={styles.quick}>
               {[0.25, 0.5, 0.75, 1].map((p) => (
                 <button key={p} className={styles.quickBtn} onClick={() => setAmount(String(Math.floor(maxAmount * p)))}>
-                  {p === 1 ? 'MAX' : `${p * 100}%`}
+                  {p === 1 ? '全額' : `${p * 100}%`}
                 </button>
               ))}
             </div>
 
             {amountNum > 0 && (
-              <p className={`${styles.preview} ${amountNum > maxAmount ? styles.previewWarn : ''}`}>
+              <p id="finance-transfer-preview" className={`${styles.preview} ${amountNum > maxAmount ? styles.previewWarn : ''}`}>
                 {amountNum > maxAmount
                   ? '残高が不足しています'
                   : <>移動後 ファイナンス <b>¥{afterFin.toLocaleString()}</b> ・ Mamazon <b>¥{afterShop.toLocaleString()}</b></>}
@@ -225,7 +244,7 @@ export function FinancePage() {
             </button>
 
             {convertNotice && (
-              <p className={`${styles.notice} ${convertNotice.kind === 'ok' ? styles.noticeOk : styles.noticeErr}`}>
+              <p role="status" className={`${styles.notice} ${convertNotice.kind === 'ok' ? styles.noticeOk : styles.noticeErr}`}>
                 {convertNotice.kind === 'ok' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
                 {convertNotice.text}
               </p>
@@ -235,7 +254,7 @@ export function FinancePage() {
           {/* ===== Mining ===== */}
           <section className={`${kit.panel} ${styles.card} ${styles.mineCard}`}>
             <div className={styles.cardHead}>
-              <h2 className={styles.cardTitle}>無料マイニング</h2>
+              <h2 className={styles.cardTitle}><Pickaxe size={18} aria-hidden="true" />無料マイニング</h2>
               <span className={styles.badge}>¥100〜¥500</span>
             </div>
             <div className={styles.mineBody}>
@@ -265,7 +284,7 @@ export function FinancePage() {
                 ) : (
                   <>
                     <span className={styles.minePhase}>採掘の準備ができました</span>
-                    <span className={styles.mineSub}>ブロックを見つけて報酬を獲得</span>
+                    <span className={styles.mineSub}>採掘するとファイナンス残高に報酬が入ります。</span>
                   </>
                 )}
               </div>
@@ -274,7 +293,7 @@ export function FinancePage() {
               {mining ? '採掘中…' : cooldown > 0 ? `あと ${cooldown} 秒` : <><Pickaxe size={18} /> マイニング開始</>}
             </button>
             {mineNotice && (
-              <p className={`${styles.notice} ${mineNotice.kind === 'ok' ? styles.noticeOk : styles.noticeErr}`}>
+              <p role="status" className={`${styles.notice} ${mineNotice.kind === 'ok' ? styles.noticeOk : styles.noticeErr}`}>
                 {mineNotice.kind === 'ok' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
                 {mineNotice.text}
               </p>
@@ -282,38 +301,6 @@ export function FinancePage() {
           </section>
         </div>
 
-        {/* ===== Destinations ===== */}
-        <div className={styles.tiles}>
-          <Link to="/finance/casino" className={`${styles.tile} ${styles.tileCasino}`}>
-            <div className={styles.tileArt} aria-hidden="true">
-              <span>🃏</span><span>🎰</span><span>🎡</span>
-            </div>
-            <div className={styles.tileBody}>
-              <span className={styles.tileKicker}>6 GAMES</span>
-              <h3 className={styles.tileTitle}>カジノ</h3>
-              <p className={styles.tileDesc}>ハイ&ロー・スロット・ルーレット・ブラックジャック・競馬・ロト6</p>
-            </div>
-            <span className={styles.tileGo}><ArrowRight size={18} /></span>
-          </Link>
-          <Link to="/finance/market" className={`${styles.tile} ${styles.tileMarket}`}>
-            <svg className={styles.tileChart} viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="fin-mkt" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2ed17f" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#2ed17f" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M0 34 L12 30 L22 32 L34 22 L46 25 L58 16 L70 19 L82 10 L94 13 L106 5 L120 7 L120 40 L0 40 Z" fill="url(#fin-mkt)" />
-              <path d="M0 34 L12 30 L22 32 L34 22 L46 25 L58 16 L70 19 L82 10 L94 13 L106 5 L120 7" fill="none" stroke="#2ed17f" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <div className={styles.tileBody}>
-              <span className={styles.tileKicker}>LIVE</span>
-              <h3 className={styles.tileTitle}>マーケット</h3>
-              <p className={styles.tileDesc}>株式・仮想通貨をリアルタイム価格でトレード</p>
-            </div>
-            <span className={styles.tileGo}><ArrowRight size={18} /></span>
-          </Link>
-        </div>
       </div>
     </FinanceShell>
   );

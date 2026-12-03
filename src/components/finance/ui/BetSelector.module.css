@@ -49,15 +49,15 @@
   cursor: pointer;
   transition: background 0.15s, transform 0.1s;
 }
-.adj:hover { background: #2a2f3e; }
+.adj:hover { background: var(--f-border-strong); }
 .adj:active { transform: scale(0.95); }
 .max { color: var(--f-gold); }
 
-.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chips { display: flex; gap: 6px; padding: 5px; margin: -5px; overflow-x: auto; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: 1 0 auto;
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 0.8rem;
   border-radius: 999px;
   border: 1px solid var(--f-border-strong);
@@ -67,7 +67,12 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
 }
 .chip:hover { color: var(--f-text); border-color: rgba(255, 255, 255, 0.28); }
 .chipActive { background: rgba(245, 196, 81, 0.14); border-color: rgba(245, 196, 81, 0.55); color: var(--f-gold); }
+
+@media (prefers-reduced-motion: reduce) {
+  .field, .adj, .chip { transition: none; }
+  .adj:active { transform: none; }
+}

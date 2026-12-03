@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, RefreshCw } from 'lucide-react';
+import { Check, RefreshCw, Dices } from 'lucide-react';
 import { diceDuelPath, diceDuelRoomsApi, type DiceDuelRoomView, type DiceDuelSeat } from '../../../shared/casinoRooms';
 import { GameHeader } from '../../components/finance/ui/GameHeader';
 import kit from '../../components/finance/ui/kit.module.css';
@@ -14,7 +14,7 @@ const pips: Record<number, number[]> = {
 export function CasinoDiceDuel() {
   return (
     <div className={kit.game}>
-      <GameHeader icon="⚄" title="ダイス・デュエル" desc="2〜4人で3つのダイスの合計を競います。1つだけ振り直すか、今の出目で勝負するかを選べます。" />
+      <GameHeader icon={Dices} title="ダイス・デュエル" desc="2〜4人で3つのダイスの合計を競います。1つだけ振り直すか、今の出目で勝負するかを選べます。" />
       <OnlineCasinoRoom<DiceDuelRoomView>
         pagePath={diceDuelPath}
         apiPath={diceDuelRoomsApi}

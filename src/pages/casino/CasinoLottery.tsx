@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Dices, Eraser, Gift, Loader, Sparkles } from 'lucide-react';
+import { Dices, Eraser, Gift, Loader, Sparkles, Ticket } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
@@ -146,7 +146,7 @@ export function CasinoLottery() {
 
   return (
     <div className={kit.game}>
-      <GameHeader icon="🎫" title="ロト6" desc="1〜45から6つの数字を選択。毎日12:00（JST）に抽選、2つ以上一致で当選。" />
+      <GameHeader icon={Ticket} title="ロト6" desc="1〜45から6つの数字を選択。毎日12:00（JST）に抽選、2つ以上一致で当選。" />
 
       {winModal && (
         <div className={styles.modalBg} onClick={() => setWinModal(null)}>

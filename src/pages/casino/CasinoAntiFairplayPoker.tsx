@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, Flag, Hand, Shuffle, TriangleAlert } from 'lucide-react';
+import { Eye, Flag, Hand, Shuffle, TriangleAlert, Layers } from 'lucide-react';
 import { pokerHandNames, pokerRaises, type PokerCard, type PokerRoomView } from '../../../shared/antiFairplayPoker';
 import { antiFairplayPokerPath, antiFairplayPokerRoomsApi } from '../../../shared/casinoRooms';
 import { GameHeader } from '../../components/finance/ui/GameHeader';
@@ -14,7 +14,7 @@ const faces: Record<number, string> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 export function CasinoAntiFairplayPoker() {
   return (
     <div className={kit.game}>
-      <GameHeader icon="♠" title="アンチ・フェアプレイ・ポーカー" desc="2〜4人のポーカー × ダウト。伏せた札で役を宣言し、ハッタリとイカサマを見破ろう。" />
+      <GameHeader icon={Layers} title="アンチ・フェアプレイ・ポーカー" desc="2〜4人のポーカー × ダウト。伏せた札で役を宣言し、ハッタリとイカサマを見破ろう。" />
       <OnlineCasinoRoom<PokerRoomView>
         pagePath={antiFairplayPokerPath}
         apiPath={antiFairplayPokerRoomsApi}

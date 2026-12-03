@@ -194,7 +194,7 @@ export function HorseRacing() {
 
   return (
     <div className={`${kit.game} ${kit.gameWide}`}>
-      <GameHeader icon="🏇" title="Mamazon 競馬" desc="1日6レース（2時間おき）。本番馬券を買うか、デモレースですぐ結果を見られます。" />
+      <GameHeader icon={Flag} title="Mamazon 競馬" desc="1日6レース（2時間おき）。本番馬券を買うか、デモレースですぐ結果を見られます。" />
 
       <div className={styles.infoRow}>
         <div className={`${kit.panel} ${styles.info}`}>

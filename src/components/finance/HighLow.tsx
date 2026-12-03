@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronUp, ChevronDown, Loader } from 'lucide-react';
+import { ChevronUp, ChevronDown, Loader, ArrowUpDown } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
@@ -68,7 +68,7 @@ export function HighLow() {
 
   return (
     <div className={kit.game}>
-      <GameHeader icon="🃏" title="ハイ&ロー" desc="次のカードが今より高いか低いかを予想。同じ数字なら引き分けで返金。" />
+      <GameHeader icon={ArrowUpDown} title="ハイ&ロー" desc="次のカードが今より高いか低いかを予想。同じ数字なら引き分けで返金。" />
 
       <section className={`${kit.panel} ${styles.table}`}>
         <div className={styles.stage}>
