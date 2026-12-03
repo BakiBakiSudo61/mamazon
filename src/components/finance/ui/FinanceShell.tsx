@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { ChevronLeft, Wallet } from 'lucide-react';
 import { useAuthStore } from '../../../stores/authStore';
 import { AnimatedNumber } from './AnimatedNumber';
@@ -10,44 +10,68 @@ interface Props {
   title: string;
   backTo: string;
   backLabel: string;
-  /** colour accent for the ambient glow */
   tone?: 'gold' | 'violet' | 'green';
+  showBalance?: boolean;
+  showNavigation?: boolean;
   children: ReactNode;
 }
 
-/** Common frame for every Finance screen: sticky glass header + live balance. */
-export function FinanceShell({ title, backTo, backLabel, tone = 'gold', children }: Props) {
-  useFinanceChrome();
+const destinations = [
+  { to: '/finance', label: 'ファイナンス' },
+  { to: '/finance/market', label: 'マーケット' },
+  { to: '/finance/casino', label: 'カジノ' },
+];
+
+export function FinanceShell({
+  title, backTo, backLabel, tone = 'gold', showBalance = true, showNavigation = true, children,
+}: Props) {
+  useFinanceChrome('#101614');
   const balance = Number(useAuthStore((s) => s.user?.finance_balance ?? 0));
-  const prev = useRef(balance);
+  const previousBalance = useRef(balance);
   const [flash, setFlash] = useState<'up' | 'down' | null>(null);
 
   useEffect(() => {
-    if (balance === prev.current) return;
-    setFlash(balance > prev.current ? 'up' : 'down');
-    prev.current = balance;
-    const t = setTimeout(() => setFlash(null), 900);
-    return () => clearTimeout(t);
+    if (balance === previousBalance.current) return;
+    const movement = balance > previousBalance.current ? 'up' : 'down';
+    previousBalance.current = balance;
+    const show = window.setTimeout(() => setFlash(movement), 0);
+    const clear = window.setTimeout(() => setFlash(null), 700);
+    return () => { window.clearTimeout(show); window.clearTimeout(clear); };
   }, [balance]);
 
   return (
     <div className={`${styles.shell} ${styles[tone]}`}>
+      <a className={styles.skipLink} href="#finance-main">メインコンテンツへ移動</a>
       <div className={styles.glow} aria-hidden="true" />
       <header className={styles.header}>
-        <Link to={backTo} className={styles.back} aria-label={backLabel}>
-          <ChevronLeft size={20} />
-          <span className={styles.backLabel}>{backLabel}</span>
-        </Link>
-        <h1 className={styles.title}>{title}</h1>
-        <div
-          className={`${styles.balance} ${flash === 'up' ? styles.flashUp : ''} ${flash === 'down' ? styles.flashDown : ''}`}
-          title="ファイナンス残高"
-        >
-          <Wallet size={14} />
-          <AnimatedNumber value={balance} prefix="¥" />
+        <div className={`${styles.headerInner} ${showNavigation ? styles.withNav : ''}`}>
+          <div className={styles.heading}>
+            <Link to={backTo} className={styles.back} aria-label={`${backLabel}へ戻る`}>
+              <ChevronLeft size={19} aria-hidden="true" />
+              <span className={styles.backLabel}>{backLabel}</span>
+            </Link>
+            <h1 className={styles.title}>{title}</h1>
+          </div>
+          {showNavigation && (
+            <nav className={styles.nav} aria-label="ファイナンスのメニュー">
+              {destinations.map(({ to, label }) => (
+                <NavLink key={to} to={to} end={to === '/finance'} className={({ isActive }) => isActive ? styles.selected : undefined}>{label}</NavLink>
+              ))}
+            </nav>
+          )}
+          {showBalance && (
+            <div
+              className={`${styles.balance} ${flash === 'up' ? styles.flashUp : flash === 'down' ? styles.flashDown : ''}`}
+              aria-label={`ファイナンス残高 ¥${balance.toLocaleString('ja-JP')}`}
+              title="ファイナンス残高"
+            >
+              <Wallet size={17} aria-hidden="true" />
+              <AnimatedNumber value={balance} prefix="¥" />
+            </div>
+          )}
         </div>
       </header>
-      <main className={styles.main}>{children}</main>
+      <main id="finance-main" className={styles.main} tabIndex={-1}>{children}</main>
     </div>
   );
 }

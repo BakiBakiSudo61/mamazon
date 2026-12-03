@@ -221,9 +221,8 @@ export function Market() {
 
   return (
     <div className={styles.market}>
-      {/* ===== Portfolio summary ===== */}
-      <section className={styles.summary}>
-        <span className={kit.label}>総資産（現金 + 評価額）</span>
+      <section className={styles.summary} aria-labelledby="market-overview">
+        <h2 className={styles.summaryTitle} id="market-overview">総資産</h2>
         <AnimatedNumber value={Math.round(cash + totalValue)} prefix="¥" className={styles.total} />
         <div className={styles.summaryRow}>
           <span className={`${styles.plPill} ${totalPL >= 0 ? styles.up : styles.down}`}>
@@ -232,25 +231,27 @@ export function Market() {
           </span>
           <span className={styles.muted}>含み損益</span>
         </div>
-        <div className={styles.split}>
-          <div><span className={styles.muted}>現金</span><b>{yen(cash)}</b></div>
-          <div><span className={styles.muted}>評価額</span><b>{yen(totalValue)}</b></div>
-          <div><span className={styles.muted}>保有銘柄</span><b>{portfolio.length}</b></div>
-        </div>
+        <dl className={styles.split}>
+          <div><dt>現金</dt><dd>{yen(cash)}</dd></div>
+          <div><dt>評価額</dt><dd>{yen(totalValue)}</dd></div>
+          <div><dt>保有銘柄</dt><dd>{portfolio.length}</dd></div>
+        </dl>
       </section>
 
-      <div className={kit.segmented} role="tablist">
-        {([['all', 'すべて'], ['stock', '株式'], ['crypto', '仮想通貨'], ['owned', '保有中']] as [Filter, string][]).map(([f, l]) => (
-          <button key={f} role="tab" aria-selected={filter === f} className={`${kit.segment} ${filter === f ? kit.segmentActive : ''}`} onClick={() => setFilter(f)}>
-            {l}
-          </button>
-        ))}
+      <div className={styles.quotes}>
+        <h2 className={styles.quotesTitle} id="market-quotes">銘柄一覧</h2>
+        <div className={kit.segmented} role="group" aria-label="銘柄の絞り込み">
+          {([['all', 'すべて'], ['stock', '株式'], ['crypto', '仮想通貨'], ['owned', '保有中']] as [Filter, string][]).map(([value, label]) => (
+            <button key={value} aria-pressed={filter === value} className={`${kit.segment} ${filter === value ? kit.segmentActive : ''}`} onClick={() => setFilter(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* ===== Asset list ===== */}
-      <section className={`${kit.panel} ${styles.list}`}>
+      <section className={`${kit.panel} ${styles.list}`} aria-labelledby="market-quotes">
         {assets.length === 0 && (
-          <div className={styles.loading}><Loader size={20} className={kit.spinner} /></div>
+          <div className={styles.loading} role="status"><Loader size={20} className={kit.spinner} aria-hidden="true" />銘柄を読み込み中</div>
         )}
         {assets.length > 0 && shown.length === 0 && (
           <p className={styles.empty}>保有している銘柄はまだありません</p>

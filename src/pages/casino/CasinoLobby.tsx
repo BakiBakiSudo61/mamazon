@@ -1,45 +1,77 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import styles from './CasinoLobby.module.css';
 
-const GAMES = [
-  { to: 'anti-fairplay-poker', icon: '♠', name: 'アンチ・フェアプレイ・ポーカー', desc: '役を宣言し、ダウトと台パンで見破る', max: '最大4人', tone: 'rose' },
-  { to: 'blackjack/online', icon: '♠', name: 'オンライン・ブラックジャック', desc: '招待リンクで友達と卓を囲む', max: '最大4人', tone: 'emerald' },
-  { to: 'dice-duel', icon: '⚄', name: 'ダイス・デュエル', desc: '3つの出目で勝負。振り直しは1つだけ', max: '最大4人', tone: 'amber' },
-  { to: 'highlow', icon: '🃏', name: 'ハイ&ロー', desc: '次のカードは上か下か。一瞬の直感勝負', max: '最大 ×11.7', tone: 'rose' },
-  { to: 'slots', icon: '🎰', name: 'スロット', desc: 'リールを自分で止める。777で大当たり', max: '最大 ×50', tone: 'violet' },
-  { to: 'roulette', icon: '🎡', name: 'ルーレット', desc: '赤・黒・番号。ヨーロピアンルール', max: '最大 ×36', tone: 'amber' },
-  { to: 'blackjack', icon: '♠️', name: 'ブラックジャック', desc: 'ディーラーより21に近づけろ', max: 'BJ ×2.5', tone: 'emerald' },
-  { to: 'horseracing', icon: '🏇', name: '競馬', desc: '18頭立て。単勝・馬連・三連単', max: '万馬券', tone: 'sky' },
-  { to: 'lottery', icon: '🎫', name: 'ロト6', desc: '毎日12時抽選。6つの数字で夢を掴め', max: '最大 ×100万', tone: 'gold' },
-] as const;
+interface Game {
+  to: string;
+  icon: LucideIcon;
+  name: string;
+  description: string;
+  note?: string;
+}
+
+const online: Game[] = [
+  { to: 'anti-fairplay-poker', icon: Layers, name: 'アンチ・フェアプレイ・ポーカー', description: '役を宣言し、ダウトと台パンでハッタリを見破る。' },
+  { to: 'blackjack/online', icon: Spade, name: 'オンライン・ブラックジャック', description: '21を超えずに、同じ卓の参加者と手の強さを競う。' },
+  { to: 'dice-duel', icon: Dices, name: 'ダイス・デュエル', description: '3つの出目で勝負。振り直しは1つだけ。' },
+];
+
+const solo: Game[] = [
+  { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×11.7' },
+  { to: 'slots', icon: Dices, name: 'スロット', description: 'リールを止めて図柄をそろえる。', note: '最大 ×50' },
+  { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
+  { to: 'blackjack', icon: Spade, name: 'ブラックジャック', description: 'ディーラーより21に近づける。', note: 'BJ ×2.5' },
+  { to: 'horseracing', icon: Flag, name: '競馬', description: '単勝・馬連・三連単に挑戦。' },
+  { to: 'lottery', icon: Ticket, name: 'ロト6', description: '6つの数字を選ぶ。毎日12時抽選。', note: '最大 ×100万' },
+];
+
+function GameLink({ game, singlePlayer }: { game: Game; singlePlayer?: boolean }) {
+  const Icon = game.icon;
+  return (
+    <Link to={`/finance/casino/${game.to}`} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''}`}>
+      <span className={styles.icon}><Icon size={23} strokeWidth={1.65} aria-hidden="true" /></span>
+      <div className={styles.body}>
+        <h3>{game.name}</h3>
+        <p>{game.description}</p>
+        {game.note && <span className={styles.note}>{game.note}</span>}
+      </div>
+      <ArrowUpRight className={styles.go} size={19} aria-hidden="true" />
+    </Link>
+  );
+}
 
 export function CasinoLobby() {
   return (
     <div className={styles.lobby}>
-      <header className={styles.head}>
-        <span className={styles.kicker}>MAMAZON CASINO</span>
-        <h2 className={styles.title}>ゲームを選ぶ</h2>
-      </header>
-      <div className={styles.grid}>
-        {GAMES.map((g, i) => (
-          <Link
-            key={g.to}
-            to={`/finance/casino/${g.to}`}
-            className={`${styles.card} ${styles[g.tone]}`}
-            style={{ animationDelay: `${i * 0.05}s` }}
-          >
-            <span className={styles.icon} aria-hidden="true">{g.icon}</span>
-            <span className={styles.max}>{g.max}</span>
-            <div className={styles.body}>
-              <h3 className={styles.name}>{g.name}</h3>
-              <p className={styles.desc}>{g.desc}</p>
-            </div>
-            <span className={styles.go} aria-hidden="true"><ArrowUpRight size={16} /></span>
-          </Link>
-        ))}
-      </div>
-      <p className={styles.note}>ひとり用のゲームは架空のポイントを使用し、勝ち分には累進課税がかかります。</p>
+      <section className={styles.hero} aria-labelledby="casino-hero">
+        <div className={styles.art} aria-hidden="true" />
+        <div className={styles.heroContent}>
+          <h2 id="casino-hero">友達と、<wbr /><span>同じ卓へ。</span></h2>
+          <p>招待リンクで最大4人。仲間と対戦するか、ひとりで好きなゲームを遊べます。</p>
+          <div className={styles.heroActions}>
+            <a href="#casino-online" className={styles.heroPrimary}><UsersRound size={17} aria-hidden="true" />オンライン対戦</a>
+            <a href="#casino-solo" className={styles.heroSecondary}>ひとりで遊ぶ <ArrowDown size={15} aria-hidden="true" /></a>
+          </div>
+        </div>
+      </section>
+
+      <section id="casino-online" className={styles.group} aria-labelledby="casino-online-title">
+        <div className={styles.groupHeading}>
+          <h2 id="casino-online-title">オンライン対戦</h2>
+          <p>2〜4人・招待制</p>
+        </div>
+        <div className={styles.grid}>{online.map((game) => <GameLink key={game.to} game={game} />)}</div>
+      </section>
+
+      <section id="casino-solo" className={styles.group} aria-labelledby="casino-solo-title">
+        <div className={styles.groupHeading}>
+          <h2 id="casino-solo-title">ひとりで遊ぶ</h2>
+          <p>ファイナンス残高を使用</p>
+        </div>
+        <div className={`${styles.grid} ${styles.soloGrid}`}>{solo.map((game) => <GameLink key={game.to} game={game} singlePlayer />)}</div>
+        <p className={styles.footnote}>ゲームには架空のポイントを使用します。ひとり用の勝ち分には累進課税がかかります。</p>
+      </section>
     </div>
   );
 }

@@ -1,102 +1,105 @@
-.lobby { display: flex; flex-direction: column; gap: 1.25rem; animation: enter 0.4s var(--f-ease) both; }
-
-.head { display: flex; flex-direction: column; gap: 0.2rem; padding-top: 0.5rem; }
-.kicker { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; color: var(--f-violet); }
-.title { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
-
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem; }
-@media (max-width: 860px) { .grid { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; } }
-
-.card {
-  --c1: #333; --c2: #111;
+.lobby { display: grid; gap: clamp(24px, 4vw, 40px); }
+.hero {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 200px;
-  padding: 1rem;
-  border-radius: var(--f-radius);
-  border: 1px solid var(--f-border);
-  overflow: hidden;
+  min-height: clamp(240px, 27vw, 365px);
+  display: grid;
+  align-items: center;
   isolation: isolate;
+  overflow: hidden;
+  border-radius: clamp(18px, 3vw, 28px);
+  border: 1px solid #48624e;
+  background: #142a22;
+}
+.art {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 32%;
+  background: #172e24 url('../../assets/casino-lobby.webp') center 57% / cover no-repeat;
+  animation: settle 760ms var(--f-ease) both;
+}
+.hero::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #142a22 28%, #142a22ed 42%, #142a2200 68%); pointer-events: none; }
+.heroContent { width: min(560px, 100%); padding: clamp(22px, 5vw, 64px); }
+.heroContent h2 { margin: 0; color: #fbf3e0; font-size: clamp(2rem, 5.2vw, 3.9rem); line-height: 1.14; font-weight: 830; letter-spacing: -.045em; }
+.heroContent h2 span { white-space: nowrap; }
+.heroContent p { max-width: 355px; margin: 12px 0 0; color: #dae8dc; line-height: 1.7; font-size: clamp(.85rem, 1.6vw, 1rem); }
+.heroActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: clamp(15px, 2.6vw, 24px); }
+.heroPrimary, .heroSecondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: .82rem;
+  font-weight: 760;
+  transition: background-color 170ms, transform 170ms;
+}
+.heroPrimary { color: #212219; background: var(--f-gold); }
+.heroPrimary:hover { color: #212219; background: #ffe5b7; }
+.heroSecondary { color: #f7f5e9; border: 1px solid #667c6b; background: #253e32; }
+.heroSecondary:hover { color: white; background: #365443; }
+.heroActions a:hover { transform: translateY(-2px); }
+.group { scroll-margin-top: 116px; }
+.groupHeading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 14px; margin: 0 0 13px; }
+.groupHeading h2 { margin: 0; color: var(--f-text); font-size: clamp(1.25rem, 3vw, 1.69rem); letter-spacing: -.045em; }
+.groupHeading p { margin: 0; color: var(--f-muted); font-size: .8rem; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  min-height: 112px;
+  min-width: 0;
+  padding: clamp(11px, 2vw, 18px);
   color: var(--f-text);
-  text-decoration: none;
-  background:
-    radial-gradient(90% 70% at 100% 0%, color-mix(in srgb, var(--c1) 55%, transparent), transparent 70%),
-    linear-gradient(165deg, color-mix(in srgb, var(--c2) 80%, #0b0c12), #0c0d13);
-  animation: enter 0.5s var(--f-ease) both;
-  transition: transform 0.3s var(--f-ease), border-color 0.3s, box-shadow 0.3s;
+  background: #253b2e;
+  border: 1px solid #496351;
+  border-radius: 15px;
+  transition: background-color 200ms, transform 200ms, border-color 200ms;
 }
-.card:hover { color: var(--f-text); transform: translateY(-4px); border-color: color-mix(in srgb, var(--c1) 60%, transparent); box-shadow: 0 20px 40px -12px color-mix(in srgb, var(--c1) 45%, transparent); }
-.card:active { transform: scale(0.98); }
-
-.rose    { --c1: #ff5d7a; --c2: #3a1320; }
-.violet  { --c1: #9b7bff; --c2: #1f1740; }
-.amber   { --c1: #ff9f43; --c2: #3a220c; }
-.emerald { --c1: #2ed17f; --c2: #0d2e1f; }
-.sky     { --c1: #4db5ff; --c2: #0d2438; }
-.gold    { --c1: #f5c451; --c2: #3a2d0c; }
-
+.card:hover { color: var(--f-text); background: #304b38; border-color: #72917b; transform: translateY(-3px); }
 .icon {
-  position: absolute;
-  top: 0.9rem;
-  left: 0.9rem;
-  width: 56px;
-  height: 56px;
   display: grid;
   place-items: center;
-  font-size: 1.9rem;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-  transition: transform 0.4s var(--f-ease);
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #445841;
+  color: #f3d49c;
 }
-.card:hover .icon { transform: rotate(-8deg) scale(1.06); }
-
-.max {
-  position: absolute;
-  top: 1rem;
-  right: 0.9rem;
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 0.25rem 0.5rem;
-  border-radius: 999px;
-  color: var(--c1);
-  background: color-mix(in srgb, var(--c1) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--c1) 35%, transparent);
-  white-space: nowrap;
+.body { display: grid; gap: 4px; min-width: 0; }
+.body h3 { margin: 0; font-size: clamp(.91rem, 1.45vw, 1.05rem); line-height: 1.43; font-weight: 760; overflow-wrap: anywhere; }
+.body p { margin: 0; color: var(--f-muted); font-size: .78rem; line-height: 1.55; overflow-wrap: anywhere; }
+.go { color: #c7dbcb; transition: transform 200ms var(--f-ease); }
+.card:hover .go { transform: translate(2px, -2px); }
+.soloCard { min-height: 105px; background: var(--f-surface); border-color: var(--f-border); }
+.soloCard:hover { background: var(--f-surface-2); }
+.soloCard .icon { background: #354039; color: #d3ded4; }
+.note { color: var(--f-gold); font-size: .74rem; }
+.footnote { color: var(--f-muted); font-size: .8rem; line-height: 1.55; margin: 12px 0 0; }
+@keyframes settle { from { transform: scale(1.06); } to { transform: scale(1); } }
+@media (max-width: 800px) {
+  .grid { grid-template-columns: 1fr; }
+  .card { align-items: center; min-height: 73px; }
+  .soloGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .soloCard { min-height: 102px; align-items: start; }
 }
-
-.body { display: flex; flex-direction: column; gap: 0.25rem; padding-right: 1.6rem; }
-.name { margin: 0; font-size: 1.12rem; font-weight: 800; letter-spacing: -0.01em; }
-.desc { margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--f-muted); }
-
-.go {
-  position: absolute;
-  right: 0.85rem;
-  bottom: 0.9rem;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--f-muted);
-  transition: all 0.25s var(--f-ease);
+@media (max-width: 570px) {
+  .hero { align-content: start; min-height: 0; }
+  .art { position: relative; inset: auto; grid-row: 2; min-height: clamp(128px, 47vw, 215px); background-position: center 56%; }
+  .hero::after { display: none; }
+  .heroContent { padding: 19px 16px; }
+  .heroContent h2 { font-size: clamp(1.65rem, 6.7vw, 2.4rem); }
+  .heroContent p { margin-top: 7px; }
+  .soloCard { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 9px; }
+  .soloCard .go { grid-area: 1 / 2; }
+  .soloCard .body { grid-column: 1 / -1; }
+  .soloCard .icon { width: 35px; height: 35px; }
+  .soloCard .icon svg { width: 19px; }
 }
-.card:hover .go { background: var(--c1); color: #0b0c10; }
-
-.note { margin: 0.25rem 0 0; text-align: center; font-size: 0.72rem; color: var(--f-faint); }
-
-@media (max-width: 480px) {
-  .card { min-height: 176px; padding: 0.85rem; }
-  .icon { width: 48px; height: 48px; font-size: 1.6rem; border-radius: 15px; top: 0.8rem; left: 0.8rem; }
-  .max { top: 0.85rem; right: 0.75rem; font-size: 0.62rem; }
-  .name { font-size: 1rem; }
-  .desc { font-size: 0.72rem; }
-  .go { display: none; }
-  .body { padding-right: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .art { animation: none; }
+  .heroActions a, .card, .go { transition: none; }
+  .heroActions a:hover, .card:hover, .card:hover .go { transform: none; }
 }
-
-@keyframes enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

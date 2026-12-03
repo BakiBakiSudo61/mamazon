@@ -1,3 +1,4 @@
+import { CircleDot } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
@@ -115,7 +116,7 @@ export function CasinoRoulette() {
 
   return (
     <div className={`${kit.game} ${kit.gameWide}`}>
-      <GameHeader icon="🎡" title="ルーレット" desc="ヨーロピアン（0が1つ）。0が出ると番号賭け以外は負けになります。" />
+      <GameHeader icon={CircleDot} title="ルーレット" desc="ヨーロピアン（0が1つ）。0が出ると番号賭け以外は負けになります。" />
 
       <section className={`${kit.panel} ${styles.stage}`}>
         <div className={styles.wheelWrap}>

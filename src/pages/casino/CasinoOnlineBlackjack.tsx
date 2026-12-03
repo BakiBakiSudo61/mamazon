@@ -1,3 +1,4 @@
+import { Spade } from 'lucide-react';
 import { blackjackRoomsApi, onlineBlackjackPath } from '../../../shared/casinoRooms';
 import type { BlackjackRoomView, BlackjackSeat } from '../../../shared/onlineBlackjack';
 import { GameHeader } from '../../components/finance/ui/GameHeader';
@@ -13,7 +14,7 @@ const seatStatus = {
 export function CasinoOnlineBlackjack() {
   return (
     <div className={kit.game}>
-      <GameHeader icon="♠" title="オンライン・ブラックジャック" desc="2〜4人で対戦。21を超えずに一番近い手が勝ちます。同点は同時に勝利です。" />
+      <GameHeader icon={Spade} title="オンライン・ブラックジャック" desc="2〜4人で対戦。21を超えずに一番近い手が勝ちます。同点は同時に勝利です。" />
       <OnlineCasinoRoom<BlackjackRoomView>
         pagePath={onlineBlackjackPath}
         apiPath={blackjackRoomsApi}
