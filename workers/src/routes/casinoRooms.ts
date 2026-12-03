@@ -109,11 +109,12 @@ export async function handleCasinoRooms(
 }
 
 function pokerMove(body: Record<string, unknown>): PokerMove | null {
-  const { action, indices, rank, raise, index, target } = body;
+  const { action, indices, rank, raise, index, target, targetIndex } = body;
   const integerIn = (value: unknown, low: number, high: number): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value >= low && value <= high;
   if (action === 'start' || action === 'call' || action === 'fold' || action === 'flip' || action === 'skim') return { action };
-  if ((action === 'doubt' || action === 'accuse') && integerIn(target, 1, roomCapacity)) return { action, target };
+  if ((action === 'doubt' || action === 'accuse' || action === 'punch') && integerIn(target, 1, roomCapacity)) return { action, target };
+  if (action === 'punch-swap' && integerIn(index, 0, 4) && integerIn(targetIndex, 0, 4)) return { action, index, targetIndex };
   if ((action === 'sleeve' || action === 'distract') && integerIn(index, 0, 4)) return { action, index };
   if (action === 'declare' && integerIn(rank, 0, pokerHandNames.length - 1) && pokerRaises.some((amount) => amount === raise)) {
     return { action, rank, raise: Number(raise) };

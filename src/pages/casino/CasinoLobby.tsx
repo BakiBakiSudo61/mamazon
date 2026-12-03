@@ -20,7 +20,7 @@ const online: Game[] = [
 
 const solo: Game[] = [
   { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×11.7' },
-  { to: 'slots', icon: Dices, name: 'スロット', description: '配当の違う3種類の台で絵柄をそろえる。', note: '最大 ×90' },
+  { to: 'slots', icon: Dices, name: 'スロット', description: '3種類の台から選び、中央と斜めの3ラインで勝負。', note: '最大 ×90' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
   { to: 'blackjack', icon: Spade, name: 'ブラックジャック', description: 'ディーラーより21に近づける。', note: 'BJ ×2.5' },
   { to: 'horseracing', icon: Flag, name: '競馬', description: '単勝・馬連・三連単に挑戦。' },

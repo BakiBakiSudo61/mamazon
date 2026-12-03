@@ -1,6 +1,8 @@
 import type { Env } from '../types';
 import { getSession } from '../middleware/auth';
-import { isSlotMachine, slotMultiplier, slotSymbols, type SlotSymbol } from '../../../shared/slots';
+import { isSlotMachine, scoreSlotBoard, slotMultiplier, slotSymbols, type SlotBoard, type SlotReel } from '../../../shared/slots';
+import { marketChange, marketHour } from '../../../shared/market';
+import { marketStories } from '../games/marketNews';
 
 interface Asset {
   id: string;
@@ -416,7 +418,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
     }
 
     // --- Casino: Slots ---
-    if (path === '/finance/gamble/slots') {
+    if (path === '/finance/gamble/slots' || path === '/finance/gamble/slots/three-lines') {
       const { amount, machine = 'classic' } = await request.json() as { amount: number; machine?: unknown };
       if (!Number.isSafeInteger(amount) || amount <= 0) return json({ error: '無効な金額です' }, 400);
       if (amount > 1_000_000) return json({ error: 'ベット上限は100万ptです' }, 400);
@@ -429,8 +431,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       }
 
       const draw = () => slotSymbols[Math.floor(Math.random() * slotSymbols.length)];
-      const reels: [SlotSymbol, SlotSymbol, SlotSymbol] = [draw(), draw(), draw()];
-      const multiplier = slotMultiplier(machine, reels);
+      const reel = (): SlotReel => [draw(), draw(), draw()];
+      const board: SlotBoard | null = path.endsWith('/three-lines') ? [reel(), reel(), reel()] : null;
+      const reels: SlotReel = board ? [board[0][1], board[1][1], board[2][1]] : reel();
+      const { lineWins, multiplier } = board ? scoreSlotBoard(machine, board) : { lineWins: [], multiplier: slotMultiplier(machine, reels) };
 
       const rawPayout = amount * multiplier;
       let actualPayout = rawPayout;
@@ -440,10 +444,14 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         taxAmount = taxed.taxAmount;
         actualPayout = amount + taxed.afterTax;
       }
-      const newBalance = finBal - amount + actualPayout;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const updated = await env.DB.prepare(`
+        UPDATE users SET finance_balance = CAST(CAST(finance_balance AS INTEGER) + ? AS TEXT)
+        WHERE id = ? AND CAST(finance_balance AS INTEGER) >= ? RETURNING finance_balance
+      `).bind(actualPayout - amount, userId, amount).first<{ finance_balance: string }>();
+      if (!updated) return json({ error: 'ファイナンス残高が不足しています' }, 400);
+      const newBalance = Number(updated.finance_balance);
 
-      return json({ reels, multiplier, payout: actualPayout, newBalance, taxAmount });
+      return json({ reels, ...(board ? { board, lineWins } : {}), multiplier, payout: actualPayout, newBalance, taxAmount });
     }
 
     // --- Casino: Horse Racing Bet ---
@@ -1115,16 +1123,18 @@ export async function handleFinance(path: string, request: Request, env: Env, se
     if (path === '/finance/market/prices') {
       const time = Date.now();
       const prices: Record<string, number> = {};
+      const changes: Record<string, number> = {};
       const halvingDaysLeft: Record<string, number> = {};
       MARKET_ASSETS.forEach(asset => {
         prices[asset.id] = getPriceAtTime(asset, time);
+        changes[asset.id] = marketChange(getPriceAtTime(asset, time - marketHour), prices[asset.id]);
         if (asset.hasHalving) {
           const halvingCycleMs = 30 * 24 * 60 * 60 * 1000;
           const msLeft = halvingCycleMs - (time % halvingCycleMs);
           halvingDaysLeft[asset.id] = Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
         }
       });
-      return json({ prices, halvingDaysLeft });
+      return json({ prices, halvingDaysLeft, changes, sampledAt: time });
     }
 
     // --- Market: History (last 60 data points, 1-min intervals) ---
@@ -1140,6 +1150,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         }
       });
       return json(history);
+    }
+
+    if (path === '/finance/market/news') {
+      return json({ stories: marketStories(MARKET_ASSETS, getPriceAtTime, Date.now()) });
     }
 
     // --- Market: Portfolio ---

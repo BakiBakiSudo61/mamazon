@@ -6,6 +6,8 @@ import { evaluatePoker, pokerDeck } from '../games/pokerHands';
 import { CasinoRoomStorage, randomIndex } from './casinoRoomStorage';
 
 const stageDuration = 20_000;
+const scuffleDuration = 5_000;
+const maxScuffleSwaps = 2;
 const accusationFine = 120;
 const lieFine = 50;
 const flipCost = 150;
@@ -18,6 +20,13 @@ interface Cheat {
   original?: PokerCard;
   inserted?: number;
   amount?: number;
+}
+interface CardSwap { index: number; targetIndex: number; fromActor: number; fromTarget: number }
+interface Scuffle {
+  attacker: number;
+  target: number;
+  endsAt: number;
+  swaps: CardSwap[];
 }
 interface Player extends Identity {
   seat: number;
@@ -34,6 +43,8 @@ interface Player extends Identity {
   cheatUsed: boolean;
   evidence: Cheat | null;
   accused: boolean;
+  punched?: boolean;
+  swapEvidence?: { target: number; swaps: CardSwap[] };
   flipped: boolean;
   wins: number;
   won: boolean;
@@ -55,6 +66,7 @@ interface Room {
   ante: number;
   offeredRaise: number;
   matchOver: boolean;
+  scuffle?: Scuffle;
 }
 
 const names = { sleeve: '袖札', distract: '視線誘導', skim: 'ポット抜き' };
@@ -87,8 +99,8 @@ function draw(room: Room): PokerCard {
   return card;
 }
 
-function addLog(room: Room, text: string, kind: PokerRoomView['logs'][number]['kind'] = 'plain') {
-  room.logs.push({ id: ++room.latestLogId, text, kind });
+function addLog(room: Room, text: string, kind: PokerRoomView['logs'][number]['kind'] = 'plain', event?: PokerRoomView['logs'][number]['event']) {
+  room.logs.push({ id: ++room.latestLogId, text, kind, event });
   if (room.logs.length > 12) room.logs.shift();
 }
 
@@ -104,19 +116,41 @@ function distribute(room: Room, players: Player[]) {
 }
 
 function canCheat(room: Room, player: Player): boolean {
-  return player.active && !player.cheatUsed && (
+  return !room.scuffle && player.active && !player.cheatUsed && (
     (room.stage === 'exchange' && !player.exchanged) ||
     (room.stage === 'declare' && player.claim === null)
   );
 }
 
-function closeRound(room: Room, result: string) {
+function canPunch(room: Room, player: Player): boolean {
+  return room.phase === 'playing' && !room.scuffle && player.active && !player.punched && player.response !== 'fold' &&
+    seated(room).some((candidate) => candidate !== player && candidate.response !== 'fold');
+}
+
+function exchangeCards(attacker: Player, target: Player, index: number, targetIndex: number) {
+  const card = attacker.hand[index];
+  attacker.hand[index] = target.hand[targetIndex];
+  target.hand[targetIndex] = card;
+  updateHand(attacker);
+  updateHand(target);
+}
+
+function undoSwaps(attacker: Player, target: Player, swaps: CardSwap[]) {
+  for (const { index, targetIndex, fromActor, fromTarget } of [...swaps].reverse()) {
+    if (attacker.hand[index]?.id === fromTarget && target.hand[targetIndex]?.id === fromActor) {
+      exchangeCards(attacker, target, index, targetIndex);
+    }
+  }
+}
+
+function closeRound(room: Room, result: string, event: 'showdown' | 'flip' = 'showdown') {
+  room.scuffle = undefined;
   room.stage = null;
   room.endsAt = null;
   room.phase = 'finished';
   room.matchOver = eligibleCount(room) < 2;
   room.result = result;
-  addLog(room, result, 'result');
+  addLog(room, result, 'result', event);
 }
 
 function settle(room: Room) {
@@ -136,7 +170,7 @@ function settle(room: Room) {
     if (caught) penalized.add(target);
     addLog(room, caught
       ? `${challenger.name}が${target.name}のハッタリを見破った。`
-      : `${challenger.name}のダウトは外れた。`, 'result');
+      : `${challenger.name}が${target.name}にかけたダウトは外れた。`, 'result', caught ? 'doubt-hit' : 'doubt-miss');
   }
 
   if (!contenders.size) {
@@ -227,7 +261,7 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
       this.start(room, now);
     } else {
       if (!player.active || room.phase !== 'playing') return { error: 'このラウンドには参加していません。', status: 409 };
-      const error = this.applyMove(room, player, move);
+      const error = this.applyMove(room, player, move, now);
       if (error) return { error, status: 409 };
       this.advanceStage(room, now);
     }
@@ -241,6 +275,9 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
     if (!room?.players.some((player) => player.userId === userId)) return;
     this.advanceExpired(room, now);
     const leaving = room.players.find((player) => player.userId === userId)!;
+    if (room.scuffle && (room.scuffle.attacker === leaving.seat || room.scuffle.target === leaving.seat)) {
+      this.endScuffle(room, now, true);
+    }
     room.players = room.players.filter((player) => player !== leaving);
     if (!room.players.length) {
       this.rooms.clear();
@@ -269,6 +306,7 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
       room.matchOver = false;
     }
     room.logs = [];
+    room.scuffle = undefined;
     room.result = '';
     room.round++;
     room.phase = 'playing';
@@ -289,16 +327,19 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
       player.cheatUsed = false;
       player.evidence = null;
       player.accused = false;
+      player.punched = false;
+      player.swapEvidence = undefined;
       player.hand = player.active ? Array.from({ length: 5 }, () => draw(room)) : [];
       if (player.active) {
         room.pot += take(player, room.ante);
         updateHand(player);
       }
     }
-    addLog(room, `参加料 ${room.ante} チップ。手札が配られました。`);
+    addLog(room, `参加料 ${room.ante} チップ。手札が配られました。`, 'plain', 'deal');
   }
 
   private advanceStage(room: Room, now: number) {
+    if (room.scuffle) return;
     if (room.stage === 'exchange' && seated(room).every((player) => player.exchanged)) {
       room.stage = 'declare';
       room.endsAt = now + stageDuration;
@@ -315,6 +356,12 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
   }
 
   private advanceExpired(room: Room, now: number) {
+    if (room.scuffle) {
+      if (room.scuffle.endsAt > now) return;
+      this.endScuffle(room, now, false);
+      this.advanceStage(room, now);
+      this.rooms.save(room, now);
+    }
     if (room.endsAt === null || room.endsAt > now) return;
     for (const player of seated(room)) {
       if (room.stage === 'exchange') player.exchanged = true;
@@ -325,7 +372,19 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
     this.rooms.save(room, now);
   }
 
-  private applyMove(room: Room, player: Player, move: PokerMove): string | undefined {
+  private applyMove(room: Room, player: Player, move: PokerMove, now: number): string | undefined {
+    if (room.scuffle) {
+      if (move.action !== 'punch-swap' || player.seat !== room.scuffle.attacker) return '砂嵐が収まるまで卓の操作は一時停止中です。';
+      const target = room.players.find((member) => member.seat === room.scuffle?.target);
+      const fromActor = player.hand[move.index];
+      const fromTarget = target?.hand[move.targetIndex];
+      if (!target || !fromActor || !fromTarget || room.scuffle.swaps.length >= maxScuffleSwaps) return 'この間に交換できるのは2回までです。';
+      room.scuffle.swaps.push({ index: move.index, targetIndex: move.targetIndex, fromActor: fromActor.id, fromTarget: fromTarget.id });
+      exchangeCards(player, target, move.index, move.targetIndex);
+      return;
+    }
+    if (move.action === 'punch-swap') return '入れ替えられる時間は終了しました。';
+
     if (move.action === 'exchange') {
       if (room.stage !== 'exchange' || player.exchanged) return 'このラウンドの交換は確定済みです。';
       for (const index of move.indices) player.hand[index] = draw(room);
@@ -345,6 +404,19 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
       } else {
         player.response = move.action;
       }
+    } else if (move.action === 'punch') {
+      const target = seated(room).find((member) => member.seat === move.target && member !== player && member.response !== 'fold');
+      if (!canPunch(room, player) || !target) return '殴れるのはラウンドごとに1回です。対戦中の相手を選んでください。';
+      player.punched = true;
+      if (randomIndex(100) < 70) {
+        this.openScuffle(room, player, target, now);
+      } else {
+        addLog(room, `${player.name}が${target.name}を狙ったが空振りした。`, 'tell', 'punch-miss');
+        if (!target.punched) {
+          target.punched = true;
+          this.openScuffle(room, target, player, now, true);
+        }
+      }
     } else if (move.action === 'accuse') {
       const target = seated(room).find((other) => other.seat === move.target && other !== player);
       if (player.accused || !target) return '告発は各ラウンド1回です。相手を選んでください。';
@@ -355,7 +427,7 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
       player.flipped = true;
       take(player, flipCost);
       distribute(room, seated(room));
-      closeRound(room, `${player.name}がちゃぶ台返し！ ポットを返金しました。`);
+      closeRound(room, `${player.name}がちゃぶ台返し！ ポットを返金しました。`, 'flip');
     } else if (move.action === 'sleeve' || move.action === 'distract' || move.action === 'skim') {
       if (!canCheat(room, player)) return 'イカサマは交換と宣言の確定前に各ラウンド1回までです。';
       if (move.action === 'skim') {
@@ -389,12 +461,49 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
     }
   }
 
+  private openScuffle(room: Room, attacker: Player, target: Player, now: number, counter = false) {
+    room.scuffle = { attacker: attacker.seat, target: target.seat, endsAt: now + scuffleDuration, swaps: [] };
+    if (room.endsAt !== null) room.endsAt += scuffleDuration;
+    addLog(room, `${attacker.name}${counter ? 'がカウンターを決め、' : 'が'}${target.name}${counter ? 'がひるんだ。' : 'を殴った。'}`, 'tell', 'punch');
+  }
+
+  private endScuffle(room: Room, now: number, cancelled: boolean) {
+    const scuffle = room.scuffle;
+    if (!scuffle) return;
+    room.scuffle = undefined;
+    if (room.endsAt !== null) room.endsAt -= Math.max(0, scuffle.endsAt - now);
+    const attacker = room.players.find((player) => player.seat === scuffle.attacker);
+    const target = room.players.find((player) => player.seat === scuffle.target);
+    if (!attacker || !target) return;
+    if (cancelled) {
+      undoSwaps(attacker, target, scuffle.swaps);
+      addLog(room, '退出により、入れ替えを取り消しました。', 'plain', 'resume');
+    } else if (scuffle.swaps.length && randomIndex(2) === 0) {
+      undoSwaps(attacker, target, scuffle.swaps);
+      const fine = take(attacker, accusationFine);
+      target.life += fine;
+      addLog(room, `${target.name}が${attacker.name}のすり替えに気づき、札を元に戻した。罰金 ${fine} チップ。`, 'result', 'swap-caught');
+    } else {
+      if (scuffle.swaps.length) attacker.swapEvidence = { target: target.seat, swaps: scuffle.swaps };
+      if (scuffle.swaps.length) addLog(room, `${target.name}が回復した。手札の並びがかすかにずれている。`, 'tell', 'resume');
+      else addLog(room, `${target.name}が回復した。卓の進行を再開します。`, 'plain', 'resume');
+    }
+  }
+
   private accuse(room: Room, accuser: Player, target: Player) {
+    if (target.swapEvidence) {
+      const victim = room.players.find((player) => player.seat === target.swapEvidence?.target);
+      if (victim) undoSwaps(target, victim, target.swapEvidence.swaps);
+      target.swapEvidence = undefined;
+      accuser.life += take(target, accusationFine);
+      addLog(room, `不正発覚！ ${accuser.name}が${target.name}のすり替えを見破った。`, 'result', 'slam-hit');
+      return;
+    }
     const proof = target.evidence;
     if (!proof) {
       target.life += take(accuser, 50);
       take(accuser, 50);
-      addLog(room, `冤罪！ ${accuser.name}の告発は外れた。`, 'result');
+      addLog(room, `冤罪！ ${accuser.name}が${target.name}を告発したが、証拠は見つからなかった。`, 'result', 'slam-miss');
       return;
     }
     if (proof.kind === 'skim') {
@@ -407,25 +516,34 @@ export class AntiFairplayPokerRoom extends DurableObject<Env> {
     }
     target.evidence = null;
     accuser.life += take(target, accusationFine);
-    addLog(room, `不正発覚！ ${target.name}の${names[proof.kind]}を${accuser.name}が見破った。`, 'result');
+    addLog(room, `不正発覚！ ${target.name}の${names[proof.kind]}を${accuser.name}が見破った。`, 'result', 'slam-hit');
   }
 
   private view(room: Room, userId: string, now: number): PokerRoomView {
+    const attacker = room.players.find((player) => player.seat === room.scuffle?.attacker);
+    const target = room.players.find((player) => player.seat === room.scuffle?.target);
+    const activeScuffle = room.scuffle && attacker && target ? room.scuffle : undefined;
     return {
       code: room.code, phase: room.phase, stage: room.stage, revision: room.revision, round: room.round, serverTime: now,
       endsAt: room.endsAt, pot: room.pot, ante: room.ante, offeredRaise: room.offeredRaise,
       matchOver: room.matchOver, logs: room.logs, result: room.result,
+      scuffle: activeScuffle && attacker && target ? {
+        attacker: attacker.name, target: target.name, endsAt: activeScuffle.endsAt,
+        role: attacker.userId === userId ? 'attacker' : target.userId === userId ? 'target' : 'observer',
+        ...(attacker.userId === userId ? { targetHand: target.hand, swapsLeft: maxScuffleSwaps - activeScuffle.swaps.length } : {}),
+      } : undefined,
       players: room.players.map((player) => {
         const you = player.userId === userId;
-        const show = you || room.phase === 'finished';
+        const show = room.phase === 'finished' || (you && (!activeScuffle || player !== target));
         return {
           seat: player.seat, name: player.name, you, life: player.life, active: player.active,
           won: player.won, wins: player.wins, exchanged: player.exchanged, responded: player.response !== null,
           claim: you || room.stage === 'respond' || room.phase === 'finished' ? player.claim : null,
           hand: show ? player.hand : player.hand.map(() => null),
-          rank: show && player.hand.length ? player.rank : null, sleeve: you ? player.sleeve : null,
+          rank: show && player.hand.length ? player.rank : null, sleeve: you && show ? player.sleeve : null,
           canCheat: you && canCheat(room, player), canAccuse: you && player.active && !player.accused && room.phase === 'playing',
           canFlip: you && player.active && !player.flipped && player.life >= flipCost && room.phase === 'playing',
+          canPunch: you && canPunch(room, player),
         };
       }),
     };

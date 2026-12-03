@@ -19,7 +19,8 @@ export type PokerMove =
   | { action: 'start' | 'call' | 'fold' | 'flip' | 'skim' }
   | { action: 'exchange'; indices: number[] }
   | { action: 'declare'; rank: number; raise: number }
-  | { action: 'doubt' | 'accuse'; target: number }
+  | { action: 'doubt' | 'accuse' | 'punch'; target: number }
+  | { action: 'punch-swap'; index: number; targetIndex: number }
   | { action: 'sleeve' | 'distract'; index: number };
 
 export interface PokerSeat extends CasinoSeat {
@@ -34,6 +35,16 @@ export interface PokerSeat extends CasinoSeat {
   canCheat: boolean;
   canAccuse: boolean;
   canFlip: boolean;
+  canPunch?: boolean;
+}
+
+export interface PokerScuffle {
+  attacker: string;
+  target: string;
+  role: 'attacker' | 'target' | 'observer';
+  endsAt: number;
+  swapsLeft?: number;
+  targetHand?: PokerCard[];
 }
 
 export interface PokerRoomView extends CasinoRoomView {
@@ -44,6 +55,14 @@ export interface PokerRoomView extends CasinoRoomView {
   offeredRaise: number;
   ante: number;
   matchOver: boolean;
-  logs: { id: number; text: string; kind: 'plain' | 'tell' | 'result' }[];
+  scuffle?: PokerScuffle;
+  logs: PokerLog[];
   result: string;
+}
+
+export interface PokerLog {
+  id: number;
+  text: string;
+  kind: 'plain' | 'tell' | 'result';
+  event?: 'deal' | 'showdown' | 'slam-hit' | 'slam-miss' | 'flip' | 'doubt-hit' | 'doubt-miss' | 'punch' | 'punch-miss' | 'swap-caught' | 'resume';
 }
