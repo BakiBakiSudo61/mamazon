@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Package, Home, ShoppingCart, User, Store, LogIn } from 'lucide-react';
+import { Package, Home, ShoppingCart, User, Store, LogIn, Search } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
 import styles from './Footer.module.css';
@@ -31,6 +31,7 @@ export const Footer: React.FC = () => {
       ]
     : [
         { to: '/home', icon: <Home size={22} />, label: 'ホーム' },
+        { to: '/search', icon: <Search size={22} />, label: '商品を探す' },
         { to: '/', icon: <LogIn size={22} />, label: 'ログイン' },
       ];
 
@@ -38,7 +39,7 @@ export const Footer: React.FC = () => {
     <>
       {/* Desktop footer */}
       <footer className={styles.footer}>
-        <button className={styles.backToTop} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+        <button className={styles.backToTop} onClick={() => window.scrollTo({ top: 0 })}>
           トップへ戻る
         </button>
         <div className={styles.inner}>
@@ -46,10 +47,11 @@ export const Footer: React.FC = () => {
             <Package size={20} />
             <span>Mamazon</span>
           </div>
-          <nav className={styles.links}>
+          <nav className={styles.links} aria-label="フッター">
             <Link to="/home">ホーム</Link>
-            <Link to="/orders">注文履歴</Link>
-            <Link to="/account">アカウント</Link>
+            <Link to="/search">商品一覧</Link>
+            {user && <Link to="/orders">注文履歴</Link>}
+            <Link to={user ? '/account' : '/'}>{user ? 'アカウント' : 'ログイン'}</Link>
             <Link to="/seller/register">出品者登録</Link>
           </nav>
           <p className={styles.copy}>&copy; 2026 Mamazon. 架空のECサイトです。</p>

@@ -4,8 +4,8 @@
   "description": "Mamazon - あなたのオンラインショッピング",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#131921",
-  "theme_color": "#131921",
+  "background_color": "#f8f6ef",
+  "theme_color": "#f8f6ef",
   "orientation": "any",
   "lang": "ja",
   "icons": [

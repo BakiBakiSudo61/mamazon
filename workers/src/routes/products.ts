@@ -41,13 +41,15 @@ export async function handleProducts(
     if (category) { where += ' AND p.category = ?'; bindings.push(category); }
     if (q) { where += ' AND (p.name LIKE ? OR p.description LIKE ?)'; bindings.push(`%${q}%`, `%${q}%`); }
 
+    // Prices are non-negative integer strings and can exceed SQLite's integer range.
+    const priceDigits = "LTRIM(p.price, '0')";
     const orderMap: Record<string, string> = {
       newest: 'p.created_at DESC',
-      price_asc: 'p.price ASC',
-      price_desc: 'p.price DESC',
+      price_asc: `LENGTH(${priceDigits}) ASC, ${priceDigits} ASC`,
+      price_desc: `LENGTH(${priceDigits}) DESC, ${priceDigits} DESC`,
       rating: 'p.rating DESC',
     };
-    const orderBy = orderMap[sort] ?? 'p.created_at DESC';
+    const orderBy = orderMap[sort] ?? orderMap.newest;
 
     let rows;
     if (sort === 'recent_bought') {
@@ -65,7 +67,7 @@ export async function handleProducts(
       rows = await env.DB.prepare(
         `SELECT p.*, s.store_name FROM products p
          LEFT JOIN stores s ON p.store_id = s.id
-         ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`
+         ${where} ORDER BY ${orderBy}, p.id ASC LIMIT ? OFFSET ?`
       ).bind(...bindings, limit, offset).all();
     }
 
