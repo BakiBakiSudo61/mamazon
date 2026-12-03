@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mamazon デザインの見直し</title>
+<!-- Fonts: Zen Kaku Gothic New (見出し・本文) + IBM Plex Mono (ラベル・数値) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME — Mamazon ショップ配色（src/index.css の --shop-* と同じ値）
+   =========================================== */
+:root{
+  --stage-bg:#14251d;
+  --slide-bg:#204636;
+  --pine:#204636; --pine-deep:#183528;
+  --orange:#ff985b; --on-orange:#26150b;
+  --cream:#f8f6ef; --paper:#fffdf8; --ink:#192c24; --muted:#506158;
+  --sage:#e3ecdf; --line:#dedfd3; --peach:#fbe6da; --rust:#a34324;
+  --font-display:'Zen Kaku Gothic New',sans-serif;
+  --font-mono:'IBM Plex Mono',monospace;
+  --pad:120px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* ===========================================
+   VIEWPORT BASE (viewport-base.css 全文)
+   =========================================== */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE SURFACES
+   緑の地（dark）と紙の地（paper）の2種類だけを交互に使う
+   =========================================== */
+.slide{font-family:var(--font-display);font-weight:500;color:var(--cream);
+  background:radial-gradient(circle at 18% 110%,rgba(255,152,91,.16),transparent 45%),
+             repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 120px),var(--pine)}
+.slide.paper{color:var(--ink);
+  background:repeating-linear-gradient(90deg,rgba(25,44,36,.045) 0 1px,transparent 1px 120px),var(--cream)}
+
+/* === CHROME: ロゴ・ページ番号 === */
+.brand{position:absolute;top:80px;left:var(--pad);font-weight:900;font-size:36px;letter-spacing:.02em}
+.brand b{color:var(--orange)}
+.paper .brand b{color:#c7612a}
+.pno{position:absolute;top:88px;right:var(--pad);font-family:var(--font-mono);font-size:22px;opacity:.7;font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--font-mono);font-size:24px;font-weight:600;color:var(--orange);margin-bottom:24px}
+.paper .eyebrow{color:#b4521e}
+
+/* === HEADINGS === */
+h1{font-weight:900;font-size:124px;line-height:1.15;letter-spacing:-.01em}
+h2{font-weight:900;font-size:76px;line-height:1.2;letter-spacing:-.01em}
+h1 em,h2 em{font-style:normal;color:var(--orange)}
+.paper h2 em{color:var(--rust)}
+.head{position:absolute;left:var(--pad);top:180px;right:var(--pad)}
+.lede{font-size:32px;line-height:1.7;margin-top:24px;max-width:1300px;opacity:.88}
+
+/* === PRICE TAG (値札) — デッキ共通のモチーフ === */
+.tag{background:var(--paper);color:var(--ink);border-radius:28px;padding:64px 52px 52px;position:relative;
+  box-shadow:0 24px 48px rgba(0,0,0,.18)}
+.paper .tag{box-shadow:0 0 0 1px var(--line),0 18px 36px rgba(25,44,36,.10)}
+.tag::before{content:"";position:absolute;top:26px;left:50%;width:30px;height:30px;margin-left:-15px;border-radius:50%;
+  background:var(--pine);box-shadow:inset 0 0 0 6px var(--line)}
+.row{display:flex;justify-content:space-between;gap:24px;font-size:28px;padding:16px 0;border-bottom:1px dashed #b9bcae}
+.row:last-child{border-bottom:0}
+.row b{font-family:var(--font-mono);font-weight:600;white-space:nowrap}
+.stamp{display:inline-block;background:var(--orange);color:var(--on-orange);font-weight:900;font-size:26px;padding:10px 22px;border-radius:999px}
+.mono{font-family:var(--font-mono)}
+.num{font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+
+/* === 1. TITLE === */
+.s-title h1{position:absolute;left:var(--pad);top:300px}
+.s-title .lede{position:absolute;left:124px;top:680px;width:880px}
+.s-title .tag{position:absolute;right:130px;top:250px;width:500px;height:640px;transform:rotate(4deg)}
+.s-title .tag .label{margin-top:40px;font-family:var(--font-mono);font-size:24px;color:var(--muted)}
+.s-title .tag .num{font-size:120px;color:var(--pine)}
+.s-title .tag .stamp{position:absolute;right:40px;bottom:44px}
+.foot{position:absolute;left:var(--pad);bottom:80px;font-family:var(--font-mono);font-size:22px;opacity:.6}
+
+/* === 2. 3つの売り場 === */
+.cards3{position:absolute;left:var(--pad);right:var(--pad);top:520px;display:grid;grid-template-columns:repeat(3,1fr);gap:48px}
+.cards3 .tag{min-height:380px}
+.cards3 .tag:nth-child(1){transform:rotate(-2deg)}
+.cards3 .tag:nth-child(3){transform:rotate(2deg)}
+.cards3 h3{font-size:38px;white-space:nowrap;font-weight:900;margin:8px 0 16px}
+.cards3 p{font-size:28px;line-height:1.65;color:var(--muted)}
+.cards3 .mono{font-size:22px;color:#b4521e}
+
+/* === 3. 配色の置き換え === */
+.swap{position:absolute;left:var(--pad);right:var(--pad);top:470px;display:grid;grid-template-columns:1fr 1fr;gap:64px}
+.swap .tag{padding-top:72px}
+.tok{display:grid;grid-template-columns:72px 1fr auto;align-items:center;gap:24px;padding:18px 0;border-bottom:1px dashed #b9bcae;font-size:28px}
+.tok:last-child{border-bottom:0}
+.chip{width:72px;height:72px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.tok code{font-family:var(--font-mono);font-size:24px;color:var(--muted)}
+.tok b{font-family:var(--font-mono);font-size:24px}
+.note{font-size:26px;line-height:1.7;color:var(--muted);margin-top:8px}
+
+/* === 4. 7つの観点 === */
+.seven{position:absolute;left:var(--pad);right:var(--pad);top:440px;display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.seven .item{border-top:2px solid rgba(248,246,239,.35);padding-top:20px}
+.seven .mono{font-size:22px;color:var(--orange)}
+.seven h3{font-size:38px;font-weight:900;margin:10px 0 10px}
+.seven p{font-size:25px;line-height:1.6;opacity:.82}
+.seven .last{grid-column:4;grid-row:1 / span 2;align-self:stretch;display:flex;flex-direction:column;justify-content:center;
+  background:var(--paper);color:var(--ink);border-radius:28px;padding:44px}
+.seven .last .num{font-size:150px;color:var(--pine)}
+.seven .last p{opacity:1;color:var(--muted)}
+
+/* === 5. 直したこと（レシート） === */
+.receipt{position:absolute;right:var(--pad);top:150px;width:1000px;padding-top:60px;padding-bottom:36px;transform:rotate(-1.5deg)}
+.receipt .row{font-size:27px;padding:12px 0}
+.receipt .row span small{display:block;font-size:22px;color:var(--muted);margin-top:4px}
+.receipt .total{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:20px;border-top:2px solid var(--ink)}
+.receipt .total span{font-size:30px;font-weight:900}
+.s-fix .head{right:auto;width:620px}
+
+/* === 6. 確認の結果 === */
+.stats{position:absolute;left:var(--pad);right:var(--pad);top:470px;display:grid;grid-template-columns:repeat(4,1fr);gap:40px}
+.stat{border-top:2px solid var(--ink);padding-top:28px}
+.stat .num{font-size:168px;color:var(--pine)}
+.stat .num small{font-size:48px;margin-left:6px}
+.stat h3{font-size:32px;font-weight:900;margin:20px 0 12px}
+.stat p{font-size:25px;line-height:1.6;color:var(--muted)}
+
+/* === 7. 残っていること === */
+.left2{position:absolute;left:var(--pad);top:460px;width:1060px}
+.left2 .row{font-size:30px;color:var(--cream);border-bottom-color:rgba(248,246,239,.3);padding:22px 0}
+.left2 .row b{color:var(--orange);font-size:24px}
+.unver{position:absolute;right:var(--pad);top:460px;width:500px;transform:rotate(3deg)}
+.unver h3{font-size:34px;font-weight:900;margin-bottom:12px}
+.unver p{font-size:26px;line-height:1.65;color:var(--muted)}
+
+/* === 8. CLOSING === */
+.s-end h2{position:absolute;left:var(--pad);top:300px;font-size:112px}
+.s-end .steps{position:absolute;left:var(--pad);top:600px;width:1000px}
+.s-end .steps li{list-style:none;font-size:32px;line-height:1.6;padding:14px 0 14px 64px;position:relative}
+.s-end .steps li::before{content:attr(data-n);position:absolute;left:0;top:18px;font-family:var(--font-mono);font-size:24px;color:var(--orange)}
+.s-end .tag{position:absolute;right:140px;top:560px;width:600px;transform:rotate(-3deg)}
+.s-end .tag .mono{font-size:22px;white-space:nowrap;color:var(--muted);word-break:break-all;line-height:1.6}
+
+/* ===========================================
+   ANIMATIONS — 表示中のスライドだけ順番に浮かび上がる
+   動きを減らす設定では、ぼかし・移動なしの不透明度だけに切り替える
+   =========================================== */
+.reveal{opacity:0}
+.slide.visible .reveal{opacity:1}
+@media (prefers-reduced-motion: no-preference){
+  .reveal{transform:translateY(12px);filter:blur(4px);
+    transition:opacity .6s cubic-bezier(.2,0,0,1),transform .6s cubic-bezier(.2,0,0,1),filter .6s cubic-bezier(.2,0,0,1)}
+  .slide.visible .reveal{transform:none;filter:none}
+  .tag.reveal{transform:translateY(12px) rotate(var(--rot,0deg))}
+  .slide.visible .tag.reveal{transform:rotate(var(--rot,0deg))}
+}
+@media (prefers-reduced-motion: reduce){.reveal{transition:opacity .3s ease-out}}
+.slide.visible .d1{transition-delay:.1s}.slide.visible .d2{transition-delay:.2s}
+.slide.visible .d3{transition-delay:.3s}.slide.visible .d4{transition-delay:.4s}.slide.visible .d5{transition-delay:.5s}
+
+/* ===========================================
+   DECK CONTROLS (ステージ外の操作UI)
+   =========================================== */
+.deck-controls{display:flex;gap:8px;align-items:center;font-family:var(--font-mono);font-size:14px;color:#f8f6ef;
+  background:rgba(20,37,29,.72);padding:6px 8px;border-radius:999px}
+.deck-controls button{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer}
+.deck-controls button:focus-visible{outline:2px solid #ff985b;outline-offset:2px}
+@media (hover:hover){.deck-controls button:hover{background:rgba(255,255,255,.12)}}
+.deck-controls output{min-width:56px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* === INLINE EDITING === */
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:16px;left:16px;z-index:10001;width:44px;height:44px;border-radius:50%;border:0;
+  background:#ff985b;color:#26150b;font-size:20px;opacity:0;pointer-events:none;transition:opacity .3s ease}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+body.editing [contenteditable="true"]{outline:2px dashed rgba(255,152,91,.7);outline-offset:4px}
+</style>
+</head>
+<body>
+<div class="edit-hotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" title="編集モード (E)" aria-label="編集モードを切り替える">✎</button>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ========== 1. TITLE ========== -->
+<section class="slide s-title active" aria-label="1枚目：表紙">
+  <div class="brand reveal">mam<b>a</b>zon</div><div class="pno reveal">2026.12 / 01</div>
+  <h1 class="reveal d1">ショップの<br>デザインを<em>整える</em></h1>
+  <p class="lede reveal d2">古い配色の置き換えと、7つの観点で行ったUIレビューの結果をまとめました。</p>
+  <div class="tag reveal d3" style="--rot:4deg">
+    <div class="row"><span>配色の統一</span><b>済</b></div>
+    <div class="row"><span>カート削除の取り消し</span><b>済</b></div>
+    <div class="row"><span>320px幅の表示崩れ</span><b>0</b></div>
+    <div class="label">axe の違反件数</div><div class="num">0</div>
+    <div class="stamp">レビュー完了</div>
+  </div>
+  <div class="foot">shop / seller / account</div>
+</section>
+
+<!-- ========== 2. MAMAZON とは ========== -->
+<section class="slide paper" aria-label="2枚目：Mamazonとは">
+  <div class="brand">mam<b>a</b>zon</div><div class="pno">02</div>
+  <div class="head">
+    <div class="eyebrow reveal">01 — 対象</div>
+    <h2 class="reveal d1">架空の通販サイト。<br>3つの場所を<em>同じ見た目</em>に揃えた</h2>
+  </div>
+  <div class="cards3">
+    <div class="tag reveal d2" style="--rot:-2deg"><div class="mono">shop</div><h3>ショップ</h3><p>ホーム、商品一覧、商品詳細、カート。買い物をする人が通る道。</p></div>
+    <div class="tag reveal d3"><div class="mono">seller</div><h3>出品者ダッシュボード</h3><p>出品・在庫・注文の管理。表とボタンが多い画面。</p></div>
+    <div class="tag reveal d4" style="--rot:2deg"><div class="mono">account</div><h3>アカウント</h3><p>注文履歴や残高の確認。お金の表示がある画面。</p></div>
+  </div>
+</section>
+
+<!-- ========== 3. 配色の置き換え ========== -->
+<section class="slide" aria-label="3枚目：配色の置き換え">
+  <div class="brand">mam<b>a</b>zon</div><div class="pno">03</div>
+  <div class="head">
+    <div class="eyebrow reveal">02 — 配色</div>
+    <h2 class="reveal d1">古い色の名前はそのままに、<br>中身を<em>ショップ配色</em>へ</h2>
+  </div>
+  <div class="swap">
+    <div class="tag reveal d2">
+      <div class="tok"><span class="chip" style="background:#204636"></span><span>主な色<br><code>--accent</code></span><b>#204636</b></div>
+      <div class="tok"><span class="chip" style="background:#ff985b"></span><span>目立たせる色<br><code>--amazon-yellow</code></span><b>#ff985b</b></div>
+      <div class="tok"><span class="chip" style="background:#a34324"></span><span>削除・エラー<br><code>--red</code></span><b>#a34324</b></div>
+    </div>
+    <div class="tag reveal d3">
+      <div class="tok"><span class="chip" style="background:#f8f6ef"></span><span>背景<br><code>--shop-bg</code></span><b>#f8f6ef</b></div>
+      <div class="tok"><span class="chip" style="background:#e3ecdf"></span><span>補助の面<br><code>--shop-sage</code></span><b>#e3ecdf</b></div>
+      <p class="note">角の丸みは 6 / 10 / 16px の3段階に。各画面に直書きされていた古い色も、この表の色に置き換えた。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 4. 7つの観点 ========== -->
+<section class="slide" aria-label="4枚目：7つの観点">
+  <div class="brand">mam<b>a</b>zon</div><div class="pno">04</div>
+  <div class="head">
+    <div class="eyebrow reveal">03 — レビューの方法</div>
+    <h2 class="reveal d1">7つの観点で、<em>同じ画面</em>を順番に見た</h2>
+  </div>
+  <div class="seven">
+    <div class="item reveal d2"><div class="mono">01</div><h3>アクセシビリティ</h3><p>キーボード操作、読み上げ名、フォーカス表示</p></div>
+    <div class="item reveal d2"><div class="mono">02</div><h3>レイアウト</h3><p>端の揃い、320px幅での崩れ</p></div>
+    <div class="item reveal d3"><div class="mono">03</div><h3>文言</h3><p>エラーの直し方、空のときの案内</p></div>
+    <div class="last reveal d4"><div class="num">7</div><p>問題は観点ごとに分けず、影響の大きい順に1つの表にまとめた。</p></div>
+    <div class="item reveal d3"><div class="mono">04</div><h3>文字</h3><p>価格の数字幅、行間、大きさ</p></div>
+    <div class="item reveal d3"><div class="mono">05</div><h3>色</h3><p>コントラスト、色の意味の一貫性</p></div>
+    <div class="item reveal d4"><div class="mono">06・07</div><h3>見た目と動き</h3><p>押した感触、動きを減らす設定への対応</p></div>
+  </div>
+</section>
+
+<!-- ========== 5. 直したこと ========== -->
+<section class="slide paper s-fix" aria-label="5枚目：直したこと">
+  <div class="brand">mam<b>a</b>zon</div><div class="pno">05</div>
+  <div class="head">
+    <div class="eyebrow reveal">04 — 直したこと</div>
+    <h2 class="reveal d1">使う人が<br><em>困る所</em>から<br>先に直した</h2>
+    <p class="lede reveal d2" style="font-size:30px">見た目の好みより、操作できない・取り返せない・誤解する所を優先した。</p>
+  </div>
+  <div class="tag receipt reveal d2" style="--rot:-1.5deg">
+    <div class="row"><span>カートから消した商品を戻せる<small>削除後のお知らせに「元に戻す」ボタン</small></span><b>カート</b></div>
+    <div class="row"><span>アイコンだけのボタンに名前を付けた<small>「〇〇をカートから削除」「〇〇の数量」など</small></span><b>全体</b></div>
+    <div class="row"><span>エラーに直し方を書いた<small>何が起きたかと、次にすること</small></span><b>カート</b></div>
+    <div class="row"><span>レビュー0件のとき空の棒グラフを出さない<small>代わりに案内文を表示</small></span><b>商品詳細</b></div>
+    <div class="row"><span>ページの横幅をヘッダーと揃えた<small>5画面で同じ幅の指定を使う</small></span><b>5画面</b></div>
+    <div class="row"><span>削除ボタンを削除の色に<small>出品者の表で、編集と見分けがつくように</small></span><b>出品者</b></div>
+    <div class="total"><span>直した項目</span><span class="stamp">優先度 高 すべて対応</span></div>
+  </div>
+</section>
+
+<!-- ========== 6. 確認の結果 ========== -->
+<section class="slide paper" aria-label="6枚目：確認の結果">
+  <div class="brand">mam<b>a</b>zon</div><div class="pno">06</div>
+  <div class="head">
+    <div class="eyebrow reveal">05 — 確かめた結果</div>
+    <h2 class="reveal d1">実際にブラウザで動かして<em>確かめた</em></h2>
+  </div>
+  <div class="stats">
+    <div class="stat reveal d2"><div class="num">0</div><h3>自動チェックの違反</h3><p>axe-core で、ホーム・商品詳細・カート・検索の4画面</p></div>
+    <div class="stat reveal d3"><div class="num">0</div><h3>320px幅の横スクロール</h3><p>小さいスマホ幅でも、ページ全体がはみ出さない</p></div>
+    <div class="stat reveal d4"><div class="num">100<small>%</small></div><h3>フォーカスが見える</h3><p>Tab で全部たどり、どこにいるか常に見えた</p></div>
+    <div class="stat reveal d5"><div class="num">80<small>px</small></div><h3>左右の端が一致</h3><p>ヘッダーと本文の左端が、1440px幅で同じ位置</p></div>
+  </div>
+</section>
+
+<!-- ========== 7. 残っていること ========== -->
+<section class="slide" aria-label="7枚目：残っていること">
+  <div class="brand">mam<b>a</b>zon</div><div class="pno">07</div>
+  <div class="head">
+    <div class="eyebrow reveal">06 — 残っていること</div>
+    <h2 class="reveal d1">小さな課題が4つ、<br><em>未確認</em>が2つ</h2>
+  </div>
+  <div class="left2">
+    <div class="row reveal d2"><span>フォーカスの枠の色が2種類ある</span><b>優先度 低</b></div>
+    <div class="row reveal d2"><span>検索欄のフォーカスが、細い枠の色の変化だけ</span><b>優先度 低</b></div>
+    <div class="row reveal d3"><span>お気に入りボタンの押せる範囲が小さい（18px）</span><b>優先度 低</b></div>
+    <div class="row reveal d3"><span>タッチ端末を想定していない hover 指定が46か所</span><b>優先度 低</b></div>
+  </div>
+  <div class="tag unver reveal d4" style="--rot:3deg">
+    <h3>まだ確かめていない</h3>
+    <p>・実際の商品画像での見え方（画像の配信元に、確認用の環境から届かなかった）</p>
+    <p style="margin-top:12px">・スクリーンリーダーでの読み上げ</p>
+  </div>
+</section>
+
+<!-- ========== 8. CLOSING ========== -->
+<section class="slide s-end" aria-label="8枚目：次の一歩">
+  <div class="brand">mam<b>a</b>zon</div><div class="pno">08</div>
+  <div class="eyebrow reveal" style="position:absolute;left:120px;top:240px">07 — 次の一歩</div>
+  <h2 class="reveal d1">次は、<em>残り</em>を片づける</h2>
+  <ol class="steps">
+    <li class="reveal d2" data-n="01">ブランチを確認して、main に取り込む</li>
+    <li class="reveal d3" data-n="02">優先度 低 の4つをまとめて直す</li>
+    <li class="reveal d4" data-n="03">実際の画像とスクリーンリーダーで確かめる</li>
+  </ol>
+  <div class="tag reveal d3" style="--rot:-3deg">
+    <div class="row"><span>変更のある場所</span><b>ブランチ</b></div>
+    <p class="mono" style="margin-top:20px">claude/add-skills-github-repos-3ktzyh</p>
+    <div style="margin-top:28px"><span class="stamp">確認待ち</span></div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<nav class="deck-controls" aria-label="スライド操作">
+  <button id="prevBtn" aria-label="前のスライド">‹</button>
+  <output id="counter" aria-live="polite">1 / 8</output>
+  <button id="nextBtn" aria-label="次のスライド">›</button>
+</nav>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   キーボード（矢印・Space・PageUp/Down・Home/End）、スワイプ、ホイールで移動
+   =========================================== */
+class SlidePresentation{
+  constructor(){
+    this.slides=[...document.querySelectorAll('.slide')];
+    this.stage=document.getElementById('deckStage');
+    this.counter=document.getElementById('counter');
+    this.current=0;this.wheelLock=false;
+    this.setupStageScale();this.setupKeyboardNav();this.setupTouchNav();this.setupWheelNav();
+    document.getElementById('prevBtn').addEventListener('click',()=>this.go(this.current-1));
+    document.getElementById('nextBtn').addEventListener('click',()=>this.go(this.current+1));
+    const start=parseInt(location.hash.slice(1),10);
+    this.go(Number.isFinite(start)?start-1:0);
+    addEventListener('hashchange',()=>{const n=parseInt(location.hash.slice(1),10);if(Number.isFinite(n)&&n-1!==this.current)this.go(n-1);});
+  }
+  /* --- 1920×1080 のステージを画面に合わせて丸ごと拡大縮小 --- */
+  setupStageScale(){
+    const fit=()=>{const k=Math.min(innerWidth/1920,innerHeight/1080);
+      this.stage.style.transform=`translate(${(innerWidth-1920*k)/2}px,${(innerHeight-1080*k)/2}px) scale(${k})`;};
+    fit();addEventListener('resize',fit);
+  }
+  setupKeyboardNav(){
+    document.addEventListener('keydown',e=>{
+      if(document.body.classList.contains('editing'))return;
+      if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();this.go(this.current+1);}
+      else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();this.go(this.current-1);}
+      else if(e.key==='Home')this.go(0);else if(e.key==='End')this.go(this.slides.length-1);
+    });
+  }
+  setupTouchNav(){
+    let x0=null;
+    addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+    addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;
+      if(Math.abs(dx)>50)this.go(this.current+(dx<0?1:-1));x0=null;});
+  }
+  setupWheelNav(){
+    addEventListener('wheel',e=>{if(this.wheelLock||Math.abs(e.deltaY)<30)return;
+      this.wheelLock=true;this.go(this.current+(e.deltaY>0?1:-1));setTimeout(()=>this.wheelLock=false,700);},{passive:true});
+  }
+  go(i){
+    this.current=Math.max(0,Math.min(i,this.slides.length-1));
+    this.slides.forEach((s,n)=>{const on=n===this.current;s.classList.toggle('active',on);s.classList.toggle('visible',on);s.setAttribute('aria-hidden',String(!on));});
+    this.counter.textContent=`${this.current+1} / ${this.slides.length}`;
+    history.replaceState(null,'',`#${this.current+1}`);
+  }
+}
+const deck=new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITING
+   E キーか左上の角で編集モード。内容は localStorage に自動保存、Ctrl+S で HTML を書き出し
+   =========================================== */
+const editor={
+  isActive:false,key:'mamazon-deck-edits',
+  targets(){return document.querySelectorAll('.slide h1,.slide h2,.slide h3,.slide p,.slide li,.slide .row span,.slide .row b,.slide .eyebrow,.slide .stamp')},
+  toggleEditMode(){
+    this.isActive=!this.isActive;document.body.classList.toggle('editing',this.isActive);
+    document.getElementById('editToggle').classList.toggle('active',this.isActive);
+    this.targets().forEach(el=>this.isActive?el.setAttribute('contenteditable','true'):el.removeAttribute('contenteditable'));
+    if(!this.isActive)this.save();
+  },
+  save(){localStorage.setItem(this.key,JSON.stringify([...this.targets()].map(el=>el.innerHTML)));},
+  load(){try{const d=JSON.parse(localStorage.getItem(this.key)||'null');if(!d)return;
+    const t=this.targets();if(d.length===t.length)t.forEach((el,i)=>el.innerHTML=d[i]);}catch(e){}},
+  exportFile(){
+    this.save();const clone=document.documentElement.cloneNode(true);
+    clone.querySelectorAll('[contenteditable]').forEach(el=>el.removeAttribute('contenteditable'));
+    clone.querySelector('body').classList.remove('editing');
+    const blob=new Blob(['<!DOCTYPE html>\n'+clone.outerHTML],{type:'text/html'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mamazon-design-review.html';a.click();
+  }
+};
+editor.load();
+document.addEventListener('input',()=>{if(editor.isActive)editor.save();});
+const hotzone=document.querySelector('.edit-hotzone'),editToggle=document.getElementById('editToggle');let hideTimeout=null;
+editToggle.addEventListener('click',()=>editor.toggleEditMode());
+hotzone.addEventListener('click',()=>editor.toggleEditMode());
+hotzone.addEventListener('mouseenter',()=>{clearTimeout(hideTimeout);editToggle.classList.add('show');});
+hotzone.addEventListener('mouseleave',()=>{hideTimeout=setTimeout(()=>{if(!editor.isActive)editToggle.classList.remove('show')},400);});
+editToggle.addEventListener('mouseenter',()=>clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave',()=>{hideTimeout=setTimeout(()=>{if(!editor.isActive)editToggle.classList.remove('show')},400);});
+document.addEventListener('keydown',e=>{
+  if((e.key==='e'||e.key==='E')&&!e.target.getAttribute('contenteditable')&&!e.ctrlKey&&!e.metaKey)editor.toggleEditMode();
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();editor.exportFile();}
+});
+</script>
+</body>
+</html>
