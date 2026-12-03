@@ -1,46 +1,44 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
-  /* Amazon-like Light Theme */
-  --bg-main: #eaeded;
-  --surface-0: #ffffff;
-  --surface-1: #ffffff;
-  --surface-2: #f3f3f3;
-  --surface-3: #e7e9ec;
-  
+  /* 共通トークン。ショップ側（--shop-*）の配色に揃え、
+     古いページが使っている名前もここで同じ色に読み替える */
+  --bg-main: #f8f6ef;
+  --surface-0: #fffdf8;
+  --surface-1: #fffdf8;
+  --surface-2: #f1efe6;
+  --surface-3: #e8e7dc;
+
   /* Borders */
-  --border: #d5d9d9;
-  --border-glow: #007185;
+  --border: #dedfd3;
+  --border-glow: #204636;
 
   /* Text Colors */
-  --text: #0f1111;
-  --text-muted: #565959;
-  
-  /* Brand Accents */
-  --accent: #007185;
-  --accent-hover: #00596b;
-  --amazon-orange: #febd69;
-  --amazon-orange-hover: #f3a847;
-  --amazon-yellow: #ffd814;
-  --amazon-yellow-hover: #f7ca00;
-  --red: #B12704;
-  --deal-red: #CC0C39;
-  --link: #007185;
+  --text: #192c24;
+  --text-muted: #506158;
 
-  /* Amazon app (mobile) header */
-  --app-header-grad: linear-gradient(90deg, #88dae4 0%, #a6e5d0 100%);
-  --app-subbar: #c7ebe9;
+  /* Brand Accents */
+  --accent: #204636;
+  --accent-hover: #17352a;
+  --amazon-orange: #ff985b;
+  --amazon-orange-hover: #ffb27a;
+  --amazon-yellow: #ff985b;
+  --amazon-yellow-hover: #ffb27a;
+  --red: #a34324;
+  --deal-red: #a34324;
+  --link: #204636;
 
   /* Bottom tab bar height (without safe-area) */
   --tabbar-h: 56px;
-  --green: #007600;
-  
+  --green: #2f6b46;
+
   /* Layout */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
   --radius-full: 9999px;
-  --transition: all 0.2s ease-in-out;
+  /* all を避け、変わる見た目のプロパティだけを動かす */
+  --transition: color 0.2s ease-out, background-color 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out, opacity 0.2s ease-out;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -54,7 +52,7 @@ html {
 
 body {
   margin: 0;
-  font-family: 'Amazon Ember', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -115,7 +113,7 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(0, 113, 133, 0.2);
+  box-shadow: 0 0 0 3px rgba(32, 70, 54, 0.18);
 }
 
 /* Glassmorphism utility */

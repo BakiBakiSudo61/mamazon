@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useCartStore } from '../stores/cartStore';
+import { useUIStore } from '../stores/uiStore';
 import { Button } from '../components/ui/Button';
 import { formatPrice, multiplyPrice } from '../utils/price';
 import styles from './Cart.module.css';
@@ -9,8 +10,30 @@ import styles from './Cart.module.css';
 const PLACEHOLDER = 'https://placehold.co/80x80/1a1a2e/e0e0e0?text=?';
 
 export const Cart: React.FC = () => {
-  const { items, updateItem, removeItem, totalPrice, loading } = useCartStore();
+  const { items, updateItem, removeItem, addItem, totalPrice, loading } = useCartStore();
+  const addToast = useUIStore((s) => s.addToast);
   const navigate = useNavigate();
+
+  // 削除はすぐ実行し、トーストから元に戻せるようにする（確認ダイアログは挟まない）
+  const handleRemove = async (productId: string, name: string, quantity: number) => {
+    try {
+      await removeItem(productId);
+      addToast({
+        type: 'info',
+        message: `「${name}」をカートから削除しました`,
+        action: {
+          label: '元に戻す',
+          onClick: () => {
+            addItem(productId, quantity).catch(() =>
+              addToast({ type: 'error', message: `「${name}」をカートに戻せませんでした。商品ページからもう一度追加してください` }),
+            );
+          },
+        },
+      });
+    } catch {
+      addToast({ type: 'error', message: `「${name}」を削除できませんでした。通信状況を確認して、もう一度お試しください` });
+    }
+  };
 
   if (items.length === 0) {
     return (
@@ -50,6 +73,7 @@ export const Cart: React.FC = () => {
                   <div className={styles.itemControls}>
                     <select
                       className={styles.qtySelect}
+                      aria-label={`${item.product?.name ?? '商品'}の数量`}
                       value={item.quantity}
                       onChange={(e) => updateItem(item.product_id, Number(e.target.value))}
                       disabled={loading}
@@ -63,9 +87,10 @@ export const Cart: React.FC = () => {
                     </span>
                     <button
                       className={styles.removeBtn}
-                      onClick={() => removeItem(item.product_id)}
+                      type="button"
+                      onClick={() => handleRemove(item.product_id, item.product?.name ?? '商品', item.quantity)}
                       disabled={loading}
-                      aria-label="削除"
+                      aria-label={`${item.product?.name ?? '商品'}をカートから削除`}
                     >
                       <Trash2 size={16} />
                     </button>

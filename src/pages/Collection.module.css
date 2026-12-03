@@ -1,6 +1,6 @@
 .page {
-  padding: 40px 20px;
-  max-width: 1200px;
+  padding: 40px 0;
+  width: var(--shop-width);
   margin: 0 auto;
   min-height: 80vh;
 }
@@ -105,7 +105,7 @@
 
 .info {
   padding: 24px;
-  background: linear-gradient(to bottom, #ffffff, #f8f9fa);
+  background: linear-gradient(to bottom, #ffffff, var(--surface-2));
   flex: 1;
   display: flex;
   flex-direction: column;

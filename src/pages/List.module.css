@@ -1,6 +1,6 @@
 .page {
-  padding: 40px 20px;
-  max-width: 1200px;
+  padding: 40px 0;
+  width: var(--shop-width);
   margin: 0 auto;
   min-height: 60vh;
 }

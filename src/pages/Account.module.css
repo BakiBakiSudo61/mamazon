@@ -102,8 +102,8 @@
 .sellerCta p { margin: 0; font-size: 0.88rem; color: var(--text-muted); }
 
 .financeCard {
-  background: linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(168,85,247,0.12) 100%);
-  border: 1px solid rgba(99, 102, 241, 0.35);
+  background: var(--shop-sage);
+  border: 1px solid #cedfca;
   border-radius: var(--radius-lg);
   padding: 1.25rem;
   display: flex;
@@ -114,7 +114,7 @@
   transition: background 0.2s, transform 0.15s;
 }
 .financeCard:hover {
-  background: linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(168,85,247,0.2) 100%);
+  background: #d8e6d3;
   transform: translateY(-2px);
 }
 .financeCardArrow {

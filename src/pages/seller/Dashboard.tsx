@@ -221,9 +221,9 @@ export const Dashboard: React.FC = () => {
                           </button>
                         )}
                         <Link to={`/seller/product/${p.id}/edit`}>
-                          <Button size="sm" variant="secondary"><Edit size={14} /></Button>
+                          <Button size="sm" variant="secondary" aria-label={`${p.name}を編集`}><Edit size={14} /></Button>
                         </Link>
-                        <Button size="sm" variant="danger" onClick={() => handleDelete(p.id, p.name)}>
+                        <Button size="sm" variant="secondary" className={styles.deleteBtn} onClick={() => handleDelete(p.id, p.name)} aria-label={`${p.name}を削除`}>
                           <Trash2 size={14} />
                         </Button>
                       </div>

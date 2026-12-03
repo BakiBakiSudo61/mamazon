@@ -19,7 +19,11 @@
   box-shadow: 0 4px 20px rgba(0,0,0,0.15);
   min-width: 260px;
   max-width: 380px;
-  animation: slideIn 0.2s ease;
+}
+
+/* 動きは「視差効果を減らす」が無効のときだけ */
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: slideIn 0.2s ease-out; }
 }
 
 @keyframes slideIn {
@@ -27,9 +31,9 @@
   to   { transform: translateX(0);    opacity: 1; }
 }
 
-.success .icon { color: #00c864; }
+.success .icon { color: #2f6b46; }
 .error   .icon { color: var(--red); }
-.info    .icon { color: #5a96ff; }
+.info    .icon { color: var(--shop-pine); }
 
 .message { flex: 1; font-size: 0.88rem; }
 
@@ -40,9 +44,27 @@
   color: var(--text-muted);
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px 0;
+  border-radius: 8px;
   padding: 0;
 }
-.close:hover { color: var(--text); }
+.close:hover { color: var(--text); background: var(--surface-3); }
+
+.action {
+  min-height: 32px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--shop-line);
+  border-radius: 8px;
+  background: var(--shop-paper);
+  color: var(--shop-pine);
+  font-size: 0.82rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.action:hover { background: var(--shop-sage); }
 
 @media (max-width: 640px) {
   .container {
@@ -52,7 +74,10 @@
     right: 0.75rem;
     align-items: stretch;
   }
-  .toast { min-width: 0; max-width: none; animation-name: dropIn; }
+  .toast { min-width: 0; max-width: none; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .toast { animation-name: dropIn; }
 }
 
 @keyframes dropIn {

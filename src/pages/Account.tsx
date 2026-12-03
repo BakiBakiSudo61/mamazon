@@ -99,7 +99,7 @@ export const Account: React.FC = () => {
               ) : (
                 <>
                   <h2 className={styles.name}>{user.display_name}</h2>
-                  <button className={styles.editBtn} onClick={() => setEditing(true)}>
+                  <button className={styles.editBtn} onClick={() => setEditing(true)} aria-label="表示名を編集">
                     <Edit size={14} />
                   </button>
                 </>
@@ -139,7 +139,7 @@ export const Account: React.FC = () => {
             <Coins size={24} className={styles.statIcon} />
             <div>
               <p className={styles.statLabel}>ファイナンス残高 (カジノ・マーケット)</p>
-              <p className={styles.statValue}>¥{(user.finance_balance ?? 0).toLocaleString()}</p>
+              <p className={styles.statValue}>¥{Number(user.finance_balance ?? 0).toLocaleString('ja-JP')}</p>
             </div>
           </div>
           <span className={styles.financeCardArrow}>カジノ・マーケットを開く →</span>

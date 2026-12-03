@@ -21,7 +21,7 @@
 .name a:focus-visible::after { outline: 2px solid var(--shop-rust); outline-offset: 3px; }
 .rating { display: flex; align-items: center; gap: 5px; color: var(--shop-rust); font-size: .75rem; font-weight: 700; }
 .reviewCount { color: var(--shop-muted); font-weight: 450; }
-.price { margin: auto 0 1px; padding-top: 4px; font-size: clamp(1rem, 2vw, 1.34rem); font-weight: 820; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.price { margin: auto 0 1px; padding-top: 4px; font-size: clamp(1rem, 2vw, 1.34rem); font-weight: 820; letter-spacing: -.035em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .card .cartBtn { position: relative; z-index: 2; min-height: 44px; padding-inline: 6px; font-size: .78rem; border-radius: 9px; background: var(--shop-sage); color: var(--shop-pine); border: 1px solid #d5e3d2; box-shadow: none; transition: background-color 180ms; }
 .card .cartBtn:hover:not(:disabled) { background: #cedfca; color: var(--shop-pine); }
 @media (hover: hover) {

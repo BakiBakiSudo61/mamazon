@@ -4,9 +4,11 @@
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
+  width: fit-content;
+  max-width: 100%;
 }
-.default { background: var(--surface-3); color: var(--text-muted); }
-.success { background: rgba(0,200,100,0.15); color: #00c864; }
-.warning { background: rgba(255,180,0,0.15); color: #ffb400; }
-.danger  { background: rgba(220,50,50,0.15); color: var(--red); }
-.info    { background: rgba(90,150,255,0.15); color: #5a96ff; }
+.default { background: var(--surface-2); color: var(--shop-muted); }
+.success { background: var(--shop-sage); color: #2f6b46; }
+.warning { background: #f6ead2; color: #7a5410; }
+.danger  { background: var(--shop-peach); color: var(--shop-rust); }
+.info    { background: #e4ecea; color: var(--shop-pine); }
