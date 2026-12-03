@@ -161,9 +161,8 @@ function PokerRound({ room, seconds, busy, onPlay }: GameProps<PokerRoomView>) {
   const canPickCards = room.stage === 'exchange' && !you?.exchanged || room.stage === 'declare' && you?.canCheat;
   const oneCard = selected.length === 1 ? selected[0] : null;
   const targetSeat = opponents.some((opponent) => opponent.seat === Number(target)) ? Number(target) : opponents.length === 1 ? opponents[0].seat : null;
-  const gameResult = room.matchOver
-    ? room.players.find((player) => player.life > 0)
-    : undefined;
+  const survivors = room.matchOver ? room.players.filter((player) => player.life > 0) : [];
+  const gameResult = survivors.length === 1 ? survivors[0] : undefined;
 
   function play(action: string, details?: Record<string, unknown>) {
     onPlay(action, { stage: room.stage, ...details });
@@ -298,6 +297,9 @@ function PokerRound({ room, seconds, busy, onPlay }: GameProps<PokerRoomView>) {
       )}
 
       {room.phase === 'finished' && room.matchOver && gameResult && <p className={styles.result} role="status">{gameResult.name}が対局に勝利しました。</p>}
+      {room.phase === 'finished' && room.matchOver && !gameResult && !you.life && room.players.some((player) => player.bot) && (
+        <p className={styles.result} role="status">チップが尽きたので、Botとの対局は終了です。</p>
+      )}
       {room.phase === 'playing' && !you.active && <p className={styles.result}>チップが尽きたので観戦中です。</p>}
 
       {room.logs.length > 0 && (

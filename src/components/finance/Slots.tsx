@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowUpRight, Grid3X3, Play, Square } from 'lucide-react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowUpRight, Grid3X3, Play, Sparkles, Square, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { slotLines, slotMachineIds, slotMachines, slotSymbols, type SlotBoard, type SlotMachineId, type SlotSpin, type SlotSymbol } from '../../../shared/slots';
 import { api } from '../../api/client';
@@ -8,6 +8,8 @@ import { useUIStore } from '../../stores/uiStore';
 import { GameHeader } from './ui/GameHeader';
 import { BetSelector } from './ui/BetSelector';
 import { ResultBanner } from './ui/ResultBanner';
+import { AnimatedNumber } from './ui/AnimatedNumber';
+import { useSlotSound } from './useSlotSound';
 import kit from './ui/kit.module.css';
 import styles from './Slots.module.css';
 
@@ -18,6 +20,47 @@ const displaySymbols: Record<SlotMachineId, SlotSymbol[]> = {
   classic: ['🔔', '7️⃣', '💎'], ruby: ['🍎', '🍇', '🍒'], cosmic: ['💎', '7️⃣', '💎'],
 };
 const rnd = () => slotSymbols[Math.floor(Math.random() * slotSymbols.length)];
+const winLabels = { hit: '的中', big: '大当たり', jackpot: 'ジャックポット' };
+const winDurations = { hit: 550, big: 960, jackpot: 1450 };
+type WinTier = keyof typeof winLabels;
+
+function winTier(multiplier: number, maximum: number): WinTier {
+  return multiplier === maximum ? 'jackpot' : multiplier >= 10 ? 'big' : 'hit';
+}
+
+function WinEffect({ tier, multiplier }: { tier: Exclude<WinTier, 'hit'>; multiplier: number }) {
+  const Icon = tier === 'jackpot' ? Trophy : Sparkles;
+  return (
+    <div className={styles.celebration} data-tier={tier} aria-hidden="true">
+      <div className={styles.winHalo} />
+      {Array.from({ length: 12 }, (_, index) => <i key={index} style={{ '--spark': index } as CSSProperties} />)}
+      <div className={styles.cutIn}>
+        <Icon size={28} />
+        <span>{winLabels[tier]}</span>
+        <strong>×{multiplier}</strong>
+      </div>
+    </div>
+  );
+}
+
+function SlotWinResult({ tier, spin }: { tier: WinTier; spin: SlotSpin & { bet: number } }) {
+  const net = spin.payout - spin.bet;
+  const Icon = tier === 'hit' ? Sparkles : Trophy;
+  return (
+    <section className={styles.winReceipt} data-tier={tier} aria-label="スロットの結果">
+      <span role="status" className={styles.srOnly}>{winLabels[tier]}。{spin.multiplier}倍。払い戻し {spin.payout.toLocaleString('ja-JP')}円。</span>
+      <div className={styles.winReceiptTitle}><Icon size={19} aria-hidden="true" /><strong>{winLabels[tier]}</strong><span>×{spin.multiplier}</span></div>
+      <div className={styles.winCash} aria-hidden="true"><span>払い戻し</span><AnimatedNumber value={spin.payout} initialValue={0} prefix="¥" duration={winDurations[tier]} /></div>
+      <p className={styles.net}>差引 <b>{net >= 0 ? '+' : '−'}¥{Math.abs(net).toLocaleString('ja-JP')}</b></p>
+      <ul className={styles.winsByLine} aria-label="的中したライン">
+        {slotLines.flatMap((line) => {
+          const result = spin.lineWins.find((winner) => winner.id === line.id);
+          return result ? [<li key={line.id} data-best={result.multiplier === spin.multiplier}>{line.label} ×{result.multiplier}</li>] : [];
+        })}
+      </ul>
+    </section>
+  );
+}
 
 function ReelSymbol({ value }: { value: SlotSymbol }) {
   const index = slotSymbols.indexOf(value);
@@ -50,6 +93,8 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
   const { user, fetchMe } = useAuthStore();
   const addToast = useUIStore((s) => s.addToast);
   const machine = slotMachines[machineId];
+  const maximum = Math.max(...machine.triples.map((rule) => rule.multiplier));
+  const { soundOn, prepareSound, playSound, toggleSound } = useSlotSound();
   const [bet, setBet] = useState(100);
   const [reels, setReels] = useState<SlotBoard>([
     ['🍇', '🍒', '🔔'],
@@ -93,6 +138,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
     setReels((prev) => { const next: SlotBoard = [...prev]; next[ri] = res.board[ri]; return next; });
     stoppedRef.current[ri] = true;
     setStopped([...stoppedRef.current]);
+    playSound('stop', ri);
 
     if (stoppedRef.current.every(Boolean)) {
       pendingRef.current = null;
@@ -102,6 +148,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
         setOutcome({ ...res, bet: betRef.current });
         setSpinning(false);
         setResultReady(false);
+        if (res.multiplier > 0) playSound(winTier(res.multiplier, maximum));
         fetchMe();
       }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
     }
@@ -110,6 +157,8 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
   const spin = async () => {
     if (bet <= 0 || bet > balance || spinLock.current) return;
     spinLock.current = true;
+    prepareSound();
+    playSound('spin');
     betRef.current = bet;
     stoppedRef.current = [false, false, false];
     setStopped([false, false, false]);
@@ -149,7 +198,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
   const onSpace = useEffectEvent((event: KeyboardEvent) => {
     if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
     const target = event.target;
-    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, summary, a, [role="textbox"]'))) return;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, summary, a, [role="textbox"], [data-slot-sound]'))) return;
     event.preventDefault();
     if (!event.repeat) stopNext();
   });
@@ -161,16 +210,21 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
     return () => document.removeEventListener('keydown', handleKey);
   }, [spinning]);
 
-  const won = outcome && outcome.multiplier > 0;
+  const tier = outcome && outcome.multiplier > 0 ? winTier(outcome.multiplier, maximum) : null;
   const winningLines = slotLines.filter((line) => outcome?.lineWins.some((win) => win.id === line.id));
   const hit = (column: number, row: number) => winningLines.some((line) => line.rows[column] === row);
   const reelCount = stopped.filter(Boolean).length;
 
   return (
     <div className={styles.slots} data-cabinet={machineId}>
-      <Link to="/finance/casino/slots" className={styles.back}><ArrowLeft size={16} aria-hidden="true" /> 台を選び直す</Link>
+      <div className={styles.toolbar}>
+        <Link to="/finance/casino/slots" className={styles.back}><ArrowLeft size={16} aria-hidden="true" /> 台を選び直す</Link>
+        <button type="button" data-slot-sound aria-pressed={soundOn} className={styles.sound} onClick={toggleSound}>
+          {soundOn ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />} 効果音 {soundOn ? 'ON' : 'OFF'}
+        </button>
+      </div>
       <div className={styles.playLayout}>
-        <section className={`${styles.machine} ${won ? styles.machineWin : ''} ${outcome && outcome.multiplier >= 20 ? styles.machineJackpot : ''}`} data-spinning={spinning} aria-labelledby="slot-machine-title">
+        <section className={styles.machine} data-win={tier ?? undefined} data-spinning={spinning} aria-labelledby="slot-machine-title">
           <div className={styles.plaque}>
             <h2 id="slot-machine-title">{machine.name}</h2>
             <p>{machine.description}</p>
@@ -186,6 +240,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
                 key={ri}
                 type="button"
                 className={styles.reel}
+                data-stopping={spinning && stopped[ri]}
                 onClick={() => stopCol(ri)}
                 disabled={stopped[ri] || !resultReady}
                 aria-label={stopped[ri] ? `リール${ri + 1}、上から ${reels[ri].map((symbol) => symbolLabels[symbol]).join('、')}` : `リール窓${ri + 1}を止める`}
@@ -204,10 +259,14 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
               </button>
             ))}
             <div className={styles.paylines} aria-hidden="true">
-              {slotLines.map((line) => <span key={line.id} data-line={line.id} data-hit={winningLines.includes(line)} />)}
+              {slotLines.map((line) => (
+                <span key={line.id} data-line={line.id} data-hit={winningLines.includes(line)}
+                  style={{ animationDelay: `${Math.max(0, winningLines.indexOf(line)) * 90}ms` }} />
+              ))}
             </div>
             <div className={styles.shadeTop} aria-hidden="true" />
             <div className={styles.shadeBottom} aria-hidden="true" />
+            {outcome && (tier === 'big' || tier === 'jackpot') && <WinEffect tier={tier} multiplier={outcome.multiplier} />}
           </div>
 
           <div className={styles.stops}>
@@ -229,9 +288,8 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
 
         <div className={styles.actionColumn}>
           {outcome && !spinning && (
-            won
-              ? <ResultBanner kind="win" big={outcome.multiplier >= 20} title={`${outcome.multiplier}倍の当たり`} sub={`${winningLines.map((line) => line.label).join('・')} ／ 払戻 ¥${outcome.payout.toLocaleString()}`} amount={outcome.payout - outcome.bet} />
-              : <ResultBanner kind="lose" title="ハズレ" sub="もう一度回してみよう" amount={-outcome.bet} />
+            tier ? <SlotWinResult tier={tier} spin={outcome} />
+              : <ResultBanner kind="lose" title="ハズレ" amount={-outcome.bet} />
           )}
 
           <section className={`${kit.panel} ${styles.controls}`}>

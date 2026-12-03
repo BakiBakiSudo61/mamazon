@@ -1,4 +1,5 @@
 export const roomCapacity = 4;
+export const maxPracticeBots = roomCapacity - 1;
 export const roomCodePattern = /^[A-F0-9]{16}$/;
 export const onlineBlackjackPath = '/finance/casino/blackjack/online';
 export const diceDuelPath = '/finance/casino/dice-duel';
@@ -16,6 +17,7 @@ export interface CasinoSeat {
   you: boolean;
   wins: number;
   won: boolean;
+  bot?: boolean;
 }
 
 export interface CasinoRoomView {
