@@ -2,7 +2,7 @@
 .inner { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 4rem; display: flex; flex-direction: column; gap: 1.5rem; }
 
 .muted { color: var(--text-muted); }
-.errorMsg { color: var(--error, #d32f2f); font-weight: 600; }
+.errorMsg { color: var(--error, var(--shop-rust)); font-weight: 600; }
 
 .backBtn {
   display: inline-flex;
@@ -181,16 +181,16 @@
 .returnBtn {
   padding: 0.5rem 1.25rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--error, #d32f2f);
+  border: 1px solid var(--error, var(--shop-rust));
   background: transparent;
-  color: var(--error, #d32f2f);
+  color: var(--error, var(--shop-rust));
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, color 0.15s;
 }
-.returnBtn:hover:not(:disabled) { background: var(--error, #d32f2f); color: #fff; }
+.returnBtn:hover:not(:disabled) { background: var(--error, var(--shop-rust)); color: #fff; }
 .returnBtn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .returnedNotice {
@@ -202,5 +202,5 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.88rem;
-  color: var(--error, #d32f2f);
+  color: var(--error, var(--shop-rust));
 }

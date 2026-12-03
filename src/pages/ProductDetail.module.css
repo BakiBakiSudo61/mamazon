@@ -24,7 +24,7 @@
 .loading div {
   width: 40px;
   height: 40px;
-  border: 3px solid rgba(14, 165, 233, 0.2);
+  border: 3px solid rgba(32, 70, 54, 0.2);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 1s linear infinite;
@@ -114,7 +114,7 @@
   font-weight: 400;
   margin: 0;
   line-height: 1.45;
-  color: #565959;
+  color: var(--shop-muted);
 }
 
 .mobileBrand {
@@ -181,7 +181,7 @@
   backdrop-filter: blur(4px);
   border: 1px solid var(--border);
   color: var(--text);
-  box-shadow: 0 2px 6px rgba(15, 17, 17, 0.15);
+  box-shadow: 0 2px 6px rgba(25, 44, 36, 0.15);
   cursor: pointer;
   padding: 0.75rem;
   border-radius: var(--radius-sm);
@@ -191,7 +191,7 @@
 }
 
 .navBtn:hover {
-  background: #ffffff;
+  background: var(--shop-paper);
   color: var(--accent);
   border-color: var(--accent);
 }
@@ -213,7 +213,7 @@
   border: 2px solid var(--border);
   cursor: pointer;
   padding: 4px;
-  background: #ffffff;
+  background: var(--shop-paper);
   transition: var(--transition);
 }
 
@@ -316,7 +316,7 @@
 
 .pointsBadge {
   background: var(--shop-orange);
-  color: #111;
+  color: var(--shop-ink);
   padding: 2px 8px;
   border-radius: 4px;
   font-weight: 700;
@@ -370,19 +370,20 @@
 }
 
 .primeBanner {
-  background: #ffffff;
-  border: 1px solid var(--border);
+  background: var(--shop-sage);
+  border: 1px solid #cedfca;
+  border-radius: 12px;
   padding: 0.75rem 1rem;
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: #0f1111;
+  color: var(--shop-ink);
   font-size: 0.95rem;
   margin: 0.5rem 0;
 }
 
 .primeLogo {
-  color: var(--accent);
+  color: var(--shop-pine);
   font-weight: 800;
   font-size: 1.1rem;
 }
@@ -513,11 +514,11 @@
 
 .addToCartBtn {
   background: var(--shop-orange);
-  color: #111111;
+  color: var(--shop-ink);
   font-weight: 400;
   border-radius: 100px;
   border: 1px solid transparent;
-  box-shadow: 0 2px 5px rgba(15,17,17,.15);
+  box-shadow: 0 2px 5px rgba(25, 44, 36,.15);
 }
 
 .addToCartBtn:hover:not(:disabled) {
@@ -526,11 +527,11 @@
 
 .buyNowBtn {
   background: var(--shop-sage);
-  color: #111111;
+  color: var(--shop-ink);
   font-weight: 400;
   border-radius: 100px;
   border: 1px solid transparent;
-  box-shadow: 0 2px 5px rgba(15,17,17,.15);
+  box-shadow: 0 2px 5px rgba(25, 44, 36,.15);
 }
 
 .buyNowBtn:hover:not(:disabled) {
@@ -680,7 +681,7 @@
     left: 0;
     right: 0;
     z-index: 100;
-    background: #fff;
+    background: var(--shop-paper);
     border-top: 1px solid var(--border);
     padding: 0.75rem 1rem;
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
@@ -701,14 +702,14 @@
   gap: 0.4rem;
   white-space: nowrap;
   background: var(--shop-orange);
-  color: #111;
+  color: var(--shop-ink);
   border: none;
   padding: 0.75rem 1.5rem;
   border-radius: 100px;
   font-weight: 700;
   font-size: 0.95rem;
   cursor: pointer;
-  box-shadow: 0 2px 5px rgba(15, 17, 17, 0.15);
+  box-shadow: 0 2px 5px rgba(25, 44, 36, 0.15);
   transition: background 0.2s;
 }
 
@@ -717,10 +718,10 @@
 }
 
 .mobileFooterBuy {
-  background: #ffa41c;
+  background: var(--shop-orange);
 }
 .mobileFooterBuy:hover:not(:disabled) {
-  background: #fa8900;
+  background: #f2874a;
 }
 
 .mobileFooterBtn:disabled {
@@ -737,7 +738,7 @@
 }
 
 @media (max-width: 800px) {
-  .reviewSection { margin-top: 0.5rem; padding-top: 1.25rem; border-top-width: 6px; border-top-color: #eaeded; margin-left: -0.75rem; margin-right: -0.75rem; padding-left: 0.75rem; padding-right: 0.75rem; }
+  .reviewSection { margin-top: 0.5rem; padding-top: 1.25rem; border-top-width: 6px; border-top-color: var(--shop-bg); margin-left: -0.75rem; margin-right: -0.75rem; padding-left: 0.75rem; padding-right: 0.75rem; }
   .buyBoxInner { padding: 1rem; gap: 0.9rem; }
 }
 
@@ -889,7 +890,7 @@
 .reviewCtaHint a { color: var(--accent); }
 .reviewedBadge {
   display: inline-flex; align-items: center; gap: 0.4rem;
-  color: #00c864; font-size: 0.88rem; font-weight: 600;
+  color: #2f6b46; font-size: 0.88rem; font-weight: 600;
 }
 
 /* Star input */
@@ -915,7 +916,7 @@
 .reviewFormTitle { font-size: 1rem; font-weight: 700; margin: 0; }
 .reviewFormField { display: flex; flex-direction: column; gap: 0.4rem; }
 .reviewFormLabel { font-size: 0.85rem; font-weight: 500; color: var(--text-muted); }
-.required { color: var(--error, #d32f2f); }
+.required { color: var(--error, var(--shop-rust)); }
 .reviewFormInput {
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--radius-md); color: var(--text);

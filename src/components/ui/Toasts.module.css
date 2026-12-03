@@ -27,9 +27,9 @@
   to   { transform: translateX(0);    opacity: 1; }
 }
 
-.success .icon { color: #00c864; }
+.success .icon { color: #2f6b46; }
 .error   .icon { color: var(--red); }
-.info    .icon { color: #5a96ff; }
+.info    .icon { color: var(--shop-pine); }
 
 .message { flex: 1; font-size: 0.88rem; }
 
