@@ -6,7 +6,12 @@ import { handleOrders } from './routes/orders';
 import { handleSeller } from './routes/seller';
 import { handleUpload } from './routes/upload';
 import { handleFinance } from './routes/finance';
+import { handleCasinoRooms } from './routes/casinoRooms';
 import { getSession } from './middleware/auth';
+
+export { BlackjackRoom } from './durable-objects/BlackjackRoom';
+export { DiceDuelRoom } from './durable-objects/DiceDuelRoom';
+export { AntiFairplayPokerRoom } from './durable-objects/AntiFairplayPokerRoom';
 
 const FALLBACK_ORIGINS = [
   'https://mamazon.seatail.net',
@@ -161,6 +166,8 @@ export default {
 
       // Finance & Market
       if (path.startsWith('/finance')) {
+        const onlineRes = await handleCasinoRooms(path, request, env, session);
+        if (onlineRes) return withHeaders(onlineRes, origin, env);
         const financeRes = await handleFinance(path, request, env, session);
         if (financeRes) return withHeaders(financeRes, origin, env);
       }

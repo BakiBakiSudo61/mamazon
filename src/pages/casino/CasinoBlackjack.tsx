@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Loader } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { onlineBlackjackPath } from '../../../shared/casinoRooms';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
@@ -109,6 +111,7 @@ export function CasinoBlackjack() {
   return (
     <div className={kit.game}>
       <GameHeader icon="♠️" title="ブラックジャック" desc="21を超えずにディーラーより21に近づけば勝ち。ブラックジャックは2.5倍。" />
+      <Link to={onlineBlackjackPath} className={styles.onlineLink}>友達とオンライン対戦</Link>
 
       <section className={styles.table}>
         <div className={styles.side}>

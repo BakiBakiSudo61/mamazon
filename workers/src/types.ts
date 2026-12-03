@@ -1,8 +1,15 @@
+import type { BlackjackRoom } from './durable-objects/BlackjackRoom';
+import type { DiceDuelRoom } from './durable-objects/DiceDuelRoom';
+import type { AntiFairplayPokerRoom } from './durable-objects/AntiFairplayPokerRoom';
+
 export interface Env {
   DB: D1Database;
   SESSIONS: KVNamespace;
   CARTS: KVNamespace;
   IMAGES: R2Bucket;
+  BLACKJACK_ROOMS: DurableObjectNamespace<BlackjackRoom>;
+  DICE_DUEL_ROOMS: DurableObjectNamespace<DiceDuelRoom>;
+  POKER_ROOMS: DurableObjectNamespace<AntiFairplayPokerRoom>;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   JWT_SECRET: string;
