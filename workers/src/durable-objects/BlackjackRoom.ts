@@ -6,16 +6,12 @@ import {
 import { roomCapacity } from '../../../shared/casinoRooms';
 import type { Env } from '../types';
 import { CasinoRoomStorage, randomIndex } from './casinoRoomStorage';
+import { createRoomPlayers, practiceRoomOnly, type CasinoIdentity } from './casinoRoomPlayers';
 
 const turnDuration = 30_000;
 const suits = ['♠', '♥', '♦', '♣'] as const;
 
-interface PlayerIdentity {
-  userId: string;
-  name: string;
-}
-
-interface Player extends PlayerIdentity {
+interface Player extends CasinoIdentity {
   seat: number;
   wins: number;
   status: BlackjackSeat['status'];
@@ -52,7 +48,7 @@ function shuffledDeck(): OnlineCard[] {
   return deck;
 }
 
-function createPlayer(identity: PlayerIdentity, seat: number): Player {
+function createPlayer(identity: CasinoIdentity, seat: number): Player {
   return { ...identity, seat, wins: 0, status: 'waiting', cards: [], won: false };
 }
 
@@ -64,13 +60,14 @@ export class BlackjackRoom extends DurableObject<Env> {
     this.rooms = new CasinoRoomStorage(ctx.storage);
   }
 
-  async create(code: string, identity: PlayerIdentity): Promise<BlackjackRoomView | null> {
+  async create(code: string, identity: CasinoIdentity, botCount = 0): Promise<BlackjackRoomView | null> {
     if (this.rooms.read()) return null;
     const now = Date.now();
     const room: Room = {
-      code, revision: 0, round: 0, phase: 'waiting', players: [createPlayer(identity, 1)],
+      code, revision: 0, round: 0, phase: 'waiting', players: createRoomPlayers(identity, botCount, createPlayer),
       deck: [], turnSeat: null, turnEndsAt: null, expiresAt: 0,
     };
+    if (room.players.length > 1) this.start(room, now);
     this.rooms.save(room, now);
     await this.rooms.schedule(room);
     return this.view(room, identity.userId, now);
@@ -79,19 +76,20 @@ export class BlackjackRoom extends DurableObject<Env> {
   getRoom(userId: string): BlackjackRoomView | null {
     const now = Date.now();
     const room = this.rooms.active(now);
-    if (!room?.players.some((player) => player.userId === userId)) return null;
+    if (!room?.players.some((player) => !player.bot && player.userId === userId)) return null;
     this.advanceExpiredTurn(room, now);
     return this.view(room, userId, now);
   }
 
-  join(identity: PlayerIdentity): RoomResult {
+  join(identity: CasinoIdentity): RoomResult {
     const now = Date.now();
     const room = this.rooms.active(now);
     if (!room) return { error: 'ルームが見つかりません。招待コードをご確認ください。', status: 404 };
-    if (room.players.some((player) => player.userId === identity.userId)) {
+    if (room.players.some((player) => !player.bot && player.userId === identity.userId)) {
       this.advanceExpiredTurn(room, now);
       return { room: this.view(room, identity.userId, now) };
     }
+    if (room.players.some((player) => player.bot)) return practiceRoomOnly;
     if (room.players.length >= roomCapacity) return { error: '満席です。1ルームにつき最大4人です。', status: 409 };
     if (room.phase === 'playing') return { error: '対戦中です。ラウンド終了後に参加できます。', status: 409 };
     let seat = 1;
@@ -106,7 +104,7 @@ export class BlackjackRoom extends DurableObject<Env> {
     const now = Date.now();
     const room = this.rooms.active(now);
     if (!room) return { error: 'ルームの有効期限が切れました。', status: 404 };
-    const player = room.players.find((member) => member.userId === userId);
+    const player = room.players.find((member) => !member.bot && member.userId === userId);
     if (!player) return { error: 'ルームに参加してください。', status: 403 };
     this.advanceExpiredTurn(room, now);
     if (room.revision !== revision) return { error: '卓の状態が更新されました。もう一度お試しください。', status: 409 };
@@ -115,26 +113,12 @@ export class BlackjackRoom extends DurableObject<Env> {
       if (room.phase === 'playing' || room.players.length < 2) {
         return { error: '対戦を開始するには2人以上が必要です。', status: 409 };
       }
-      room.phase = 'playing';
-      room.round++;
-      room.deck = shuffledDeck();
-      for (const member of room.players) {
-        member.cards = [this.draw(room), this.draw(room)];
-        member.status = score(member) === 21 ? 'stood' : 'playing';
-        member.won = false;
-      }
-      this.nextTurn(room, now);
+      this.start(room, now);
     } else {
       if (room.phase !== 'playing' || room.turnSeat !== player.seat) {
         return { error: 'あなたの順番ではありません。', status: 409 };
       }
-      if (action === 'hit') {
-        player.cards.push(this.draw(room));
-        const total = score(player);
-        if (total >= 21) player.status = total === 21 ? 'stood' : 'bust';
-      } else {
-        player.status = 'stood';
-      }
+      this.move(room, player, action);
       if (player.status !== 'playing') this.nextTurn(room, now);
     }
 
@@ -145,9 +129,9 @@ export class BlackjackRoom extends DurableObject<Env> {
   leave(userId: string): void {
     const now = Date.now();
     const room = this.rooms.active(now);
-    if (!room?.players.some((player) => player.userId === userId)) return;
+    if (!room?.players.some((player) => !player.bot && player.userId === userId)) return;
     room.players = room.players.filter((player) => player.userId !== userId);
-    if (!room.players.length) {
+    if (!room.players.some((player) => !player.bot)) {
       this.rooms.clear();
       return;
     }
@@ -169,14 +153,42 @@ export class BlackjackRoom extends DurableObject<Env> {
     return card;
   }
 
-  private nextTurn(room: Room, now: number) {
-    const next = room.players.length >= 2
-      ? room.players.find((player) => player.status === 'playing')
-      : undefined;
-    room.turnSeat = next?.seat ?? null;
-    room.turnEndsAt = next ? now + turnDuration : null;
-    if (next) return;
+  private start(room: Room, now: number) {
+    room.phase = 'playing';
+    room.round++;
+    room.deck = shuffledDeck();
+    for (const member of room.players) {
+      member.cards = [this.draw(room), this.draw(room)];
+      member.status = score(member) === 21 ? 'stood' : 'playing';
+      member.won = false;
+    }
+    this.nextTurn(room, now);
+  }
 
+  private move(room: Room, player: Player, action: 'hit' | 'stand') {
+    if (action === 'stand') {
+      player.status = 'stood';
+      return;
+    }
+    player.cards.push(this.draw(room));
+    const total = score(player);
+    if (total >= 21) player.status = total === 21 ? 'stood' : 'bust';
+  }
+
+  private nextTurn(room: Room, now: number) {
+    if (room.players.length >= 2) {
+      for (const player of room.players.filter((member) => member.status === 'playing')) {
+        if (!player.bot) {
+          room.turnSeat = player.seat;
+          room.turnEndsAt = now + turnDuration;
+          return;
+        }
+        while (player.status === 'playing') this.move(room, player, score(player) < 17 ? 'hit' : 'stand');
+      }
+    }
+
+    room.turnSeat = null;
+    room.turnEndsAt = null;
     room.phase = 'finished';
     const safePlayers = room.players.filter((player) => score(player) <= 21);
     const best = Math.max(0, ...safePlayers.map(score));
@@ -200,7 +212,7 @@ export class BlackjackRoom extends DurableObject<Env> {
       const you = player.userId === userId;
       const showCards = you || room.phase === 'finished';
       return {
-        seat: player.seat, name: player.name, you, wins: player.wins, status: player.status,
+        seat: player.seat, name: player.name, you, wins: player.wins, status: player.status, bot: player.bot,
         cards: showCards ? player.cards : player.cards.map(() => null),
         total: showCards && player.cards.length > 0 ? score(player) : null,
         won: player.won,

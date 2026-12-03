@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
-import { Copy, LogOut, Plus, Users } from 'lucide-react';
+import { Bot, Copy, LogOut, Plus, Users } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { roomCapacity, roomCodePattern, type CasinoRoomView } from '../../../shared/casinoRooms';
+import { maxPracticeBots, roomCapacity, roomCodePattern, type CasinoRoomView } from '../../../shared/casinoRooms';
 import { api } from '../../api/client';
 import styles from './OnlineCasinoRoom.module.css';
 
@@ -11,19 +11,22 @@ const feedback = (error: unknown) => error instanceof Error ? error.message : '�
 function RoomLobby({ invalidCode, pagePath, apiPath }: { invalidCode: boolean; pagePath: string; apiPath: string }) {
   const navigate = useNavigate();
   const [code, setCode] = useState('');
-  const [creating, setCreating] = useState(false);
+  const [botCount, setBotCount] = useState(1);
+  const [creating, setCreating] = useState<'invite' | 'practice' | null>(null);
   const [error, setError] = useState(invalidCode ? '招待コードは16桁の英数字です。' : '');
 
-  async function createRoom() {
+  async function createRoom(mode: 'invite' | 'practice') {
     setError('');
-    setCreating(true);
+    setCreating(mode);
     try {
-      const { room } = await api.post<{ room: CasinoRoomView }>(apiPath, {});
+      const { room } = mode === 'practice'
+        ? await api.post<{ room: CasinoRoomView }>(apiPath + '/practice', { botCount })
+        : await api.post<{ room: CasinoRoomView }>(apiPath, {});
       navigate(roomLink(pagePath, room.code));
     } catch (err) {
       setError(feedback(err));
     } finally {
-      setCreating(false);
+      setCreating(null);
     }
   }
 
@@ -39,12 +42,26 @@ function RoomLobby({ invalidCode, pagePath, apiPath }: { invalidCode: boolean; p
 
   return (
     <div className={styles.lobby}>
+      <section className={`${styles.panel} ${styles.practice}`} aria-labelledby="practice-table">
+        <div className={styles.practiceHeading}>
+          <Bot size={24} aria-hidden="true" />
+          <div><h3 id="practice-table">Botと対戦</h3><p>相手の数を選んで、ひとりで対戦を始められます。</p></div>
+        </div>
+        <form className={styles.practiceForm} onSubmit={(event) => { event.preventDefault(); void createRoom('practice'); }}>
+          <label>Botの人数
+            <select value={botCount} onChange={(event) => setBotCount(Number(event.target.value))} disabled={creating !== null}>
+              {Array.from({ length: maxPracticeBots }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count}人</option>)}
+            </select>
+          </label>
+          <button type="submit" className={styles.primary} disabled={creating !== null}>{creating === 'practice' ? '開始中…' : 'Bot対戦を始める'}</button>
+        </form>
+      </section>
       <section className={styles.panel} aria-labelledby="create-table">
         <Users size={24} aria-hidden="true" />
         <h3 id="create-table">友達と卓を囲む</h3>
         <p>ルームを作り、招待リンクかコードを友達に送ってください。勝ち数はこの卓の中で記録されます。</p>
-        <button type="button" className={styles.primary} onClick={createRoom} disabled={creating}>
-          <Plus size={18} aria-hidden="true" />{creating ? '作成中…' : 'ルームを作る'}
+        <button type="button" className={styles.primary} onClick={() => void createRoom('invite')} disabled={creating !== null}>
+          <Plus size={18} aria-hidden="true" />{creating === 'invite' ? '作成中…' : 'ルームを作る'}
         </button>
       </section>
       <section className={styles.panel} aria-labelledby="join-table">
@@ -52,7 +69,7 @@ function RoomLobby({ invalidCode, pagePath, apiPath }: { invalidCode: boolean; p
         <form className={styles.joinForm} onSubmit={openInvite}>
           <label htmlFor="casino-room-code">招待コード</label>
           <input id="casino-room-code" maxLength={16} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} spellCheck={false} autoCapitalize="characters" autoComplete="off" />
-          <button type="submit" className={styles.secondary} disabled={creating}>ルームを開く</button>
+          <button type="submit" className={styles.secondary} disabled={creating !== null}>ルームを開く</button>
         </form>
       </section>
       {error && <p className={styles.error} role="alert">{error}</p>}
@@ -209,16 +226,21 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
     ? (room.players.length < 2 ? '参加者を待っています' : '開始できます')
     : room.phase === 'finished' ? finishedMessage?.(room, outcome) ?? outcome : playingMessage(room);
   const roundText = roundLabel ? roundLabel(room) : room.round > 0 ? `ラウンド ${room.round}` : null;
+  const bots = room.players.filter((player) => player.bot).length;
 
   return (
-    <section className={styles.table} aria-label="オンライン対戦卓">
+    <section className={styles.table} aria-label={bots ? 'Bot対戦卓' : 'オンライン対戦卓'}>
       <div className={styles.tableHeader}>
         <div>
-          <strong><Users size={18} aria-hidden="true" />{room.players.length} / {roomCapacity} 人</strong>
-          <span className={styles.inviteCode}>招待コード <span className={styles.code}>{code}</span></span>
+          {bots ? (
+            <strong><Bot size={18} aria-hidden="true" />Bot対戦 · Bot {bots}人</strong>
+          ) : (
+            <><strong><Users size={18} aria-hidden="true" />{room.players.length} / {roomCapacity} 人</strong>
+              <span className={styles.inviteCode}>招待コード <span className={styles.code}>{code}</span></span></>
+          )}
         </div>
         <div className={styles.tableActions}>
-          <button type="button" className={styles.secondary} onClick={() => void copyInvite()}><Copy size={16} aria-hidden="true" />招待リンクをコピー</button>
+          {!bots && <button type="button" className={styles.secondary} onClick={() => void copyInvite()}><Copy size={16} aria-hidden="true" />招待リンクをコピー</button>}
           <button type="button" className={styles.secondary} onClick={() => void send('leave')} disabled={pending !== null}><LogOut size={16} aria-hidden="true" />退出</button>
         </div>
       </div>

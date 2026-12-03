@@ -1,6 +1,7 @@
 import { antiFairplayPokerRoomsApi, blackjackRoomsApi, blindBidRoomsApi, diceDuelRoomsApi, roomCapacity, roomCodePattern } from '../../../shared/casinoRooms';
 import { blindBidBudget, type BlindBidMove } from '../../../shared/blindBid';
 import type { Env, SessionData } from '../types';
+import { practiceBotCount } from '../durable-objects/casinoRoomPlayers';
 import { pokerHandNames, pokerRaises, type PokerMove } from '../../../shared/antiFairplayPoker';
 
 const roomPath = [blackjackRoomsApi, diceDuelRoomsApi, antiFairplayPokerRoomsApi, blindBidRoomsApi];
@@ -34,18 +35,26 @@ export async function handleCasinoRooms(
     }
   }
 
-  if (method === 'POST' && (path === roomsPath || (roomCodePattern.test(code) && operation === 'join' && extra === undefined))) {
+  const practice = path === roomsPath + '/practice';
+  const createsRoom = path === roomsPath || practice;
+  if (method === 'POST' && (createsRoom || (roomCodePattern.test(code) && operation === 'join' && extra === undefined))) {
+    let botCount = 0;
+    if (practice) {
+      const body = await request.json<{ botCount?: unknown }>().catch(() => null);
+      if (!practiceBotCount(body?.botCount)) return reply({ error: 'Botの人数は1〜3人で指定してください。' }, 400);
+      botCount = body.botCount;
+    }
     const user = await env.DB.prepare('SELECT display_name FROM users WHERE id = ?')
       .bind(userId).first<{ display_name: string }>();
     if (!user) return reply({ error: 'ユーザーが見つかりません。' }, 404);
     const identity = { userId, name: Array.from(user.display_name.trim()).slice(0, 40).join('') || 'プレイヤー' };
 
-    if (path === roomsPath) {
+    if (createsRoom) {
       for (let attempt = 0; attempt < 3; attempt++) {
         const invite = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
           byte.toString(16).padStart(2, '0'),
         ).join('').toUpperCase();
-        const room = await getRoom(invite).create(invite, identity);
+        const room = await getRoom(invite).create(invite, identity, botCount);
         if (room) return reply({ room }, 201);
       }
       return reply({ error: 'ルームを作成できませんでした。もう一度お試しください。' }, 503);
