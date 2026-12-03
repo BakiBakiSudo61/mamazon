@@ -67,8 +67,13 @@
   font-weight: 750;
   transition: background-color 180ms, border-color 180ms, transform 180ms;
 }
-.restockBtn:hover { background: var(--shop-sage); border-color: #cedfca; color: var(--shop-ink); transform: translateY(-2px); }
-.restockBtn:active { transform: translateY(0) scale(0.98); }
+@media (hover: hover) {
+  .restockBtn:hover { background: var(--shop-sage); border-color: #cedfca; color: var(--shop-ink); transform: translateY(-2px); }
+}
+.restockBtn:active { transform: translateY(0) scale(0.96); }
+@media (prefers-reduced-motion: reduce) {
+  .restockBtn, .restockBtn:hover, .restockBtn:active { transform: none; }
+}
 
 /* 削除は普段は目立たせず、ホバーで注意色にする */
 .rowActions .deleteBtn { color: var(--shop-rust); }

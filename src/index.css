@@ -37,7 +37,8 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-full: 9999px;
-  --transition: all 0.2s ease-in-out;
+  /* all を避け、変わる見た目のプロパティだけを動かす */
+  --transition: color 0.2s ease-out, background-color 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out, opacity 0.2s ease-out;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

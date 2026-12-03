@@ -484,11 +484,11 @@ export const ProductDetail: React.FC = () => {
                   <span className={styles.summaryScore}>{product.rating.toFixed(1)}</span>
                 </div>
                 <p className={styles.summaryCount}>星5つ中の{product.rating.toFixed(1)}</p>
-                <p className={styles.summaryTotal}>{product.review_count}件のグローバル評価</p>
+                <p className={styles.summaryTotal}>{product.review_count.toLocaleString('ja-JP')}件の評価</p>
               </div>
 
-              {/* Star distribution bars */}
-              {product.review_count > 0 && (
+              {/* 星ごとの内訳は、書かれたレビューがあるときだけ出す（0件で全部0%と出ると評価と矛盾するため） */}
+              {reviews.length > 0 && (
                 <div className={styles.starBars}>
                   {[5, 4, 3, 2, 1].map((star) => {
                     const count = reviews.filter((r) => r.rating === star).length;
@@ -573,8 +573,9 @@ export const ProductDetail: React.FC = () => {
 
               {reviews.length === 0 ? (
                 <div className={styles.noReviewBox}>
-                  <Shield size={32} className={styles.noReviewIcon} />
-                  <p>まだレビューはありません。最初のレビューを書いてみませんか？</p>
+                  <Shield size={32} className={styles.noReviewIcon} aria-hidden="true" />
+                  <p>この商品のレビューは、まだ書かれていません。</p>
+                  {user && eligibleOrderId && !alreadyReviewed && <p>購入済みの方は「レビューを書く」から最初のレビューを投稿できます。</p>}
                 </div>
               ) : (
                 <div className={styles.reviewList}>

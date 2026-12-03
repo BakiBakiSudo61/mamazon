@@ -16,6 +16,15 @@ export const Toasts: React.FC = () => {
             {t.type === 'info' && <Info size={16} />}
           </span>
           <span className={styles.message}>{t.message}</span>
+          {t.action && (
+            <button
+              type="button"
+              className={styles.action}
+              onClick={() => { t.action?.onClick(); removeToast(t.id); }}
+            >
+              {t.action.label}
+            </button>
+          )}
           <button type="button" className={styles.close} onClick={() => removeToast(t.id)} aria-label="通知を閉じる">
             <X size={14} />
           </button>

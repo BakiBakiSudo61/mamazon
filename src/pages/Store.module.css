@@ -4,12 +4,12 @@
 .header {
   background: var(--surface-1);
   border-bottom: 1px solid var(--border);
-  padding: 2rem 1rem;
-  transition: background 0.3s;
+  padding: 2rem 0;
+  transition: background-color 0.3s ease-out;
 }
 
 .headerInner {
-  max-width: 1100px;
+  width: var(--shop-width);
   margin: 0 auto;
   display: flex;
   gap: 1.25rem;
@@ -46,7 +46,7 @@
 .desc h1, .desc h2, .desc h3 { font-size: 1em; font-weight: 700; margin: 0.5em 0 0.2em; }
 .desc code { font-family: monospace; background: rgba(128,128,128,0.15); padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.95em; }
 
-.inner { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 3rem; }
+.inner { width: var(--shop-width); margin: 0 auto; padding: 2rem 0 3rem; }
 .sectionTitle { font-size: 1.1rem; font-weight: 700; margin: 0 0 1.25rem; }
 .empty { color: var(--text-muted); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.25rem; }
