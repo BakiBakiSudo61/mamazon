@@ -11,6 +11,7 @@ export function useScratchAccount() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [generation, setGeneration] = useState(0);
+  const lastTick = useRef(0);
   const current = useRef<ScratchAccount | null>(null);
   const queue = useRef<ScratchAction[]>([]);
   const running = useRef(false);
@@ -21,6 +22,7 @@ export function useScratchAccount() {
       mounted.current &&
       (!current.current || value.revision >= current.current.revision)
     ) {
+      value.skew = value.now ? value.now - Date.now() : 0;
       current.current = value;
       setAccount(value);
     }
@@ -55,7 +57,7 @@ export function useScratchAccount() {
         action.serial === last.serial
       )
         last.mask = action.mask;
-      else if (action.type === 'tick' && running.current) return;
+      else if (action.type === 'tick' && (running.current || Date.now() - lastTick.current < 800)) return;
       else pending.push(action);
       if (running.current) return;
       running.current = true;
@@ -65,9 +67,11 @@ export function useScratchAccount() {
           const next = pending.shift()!;
           const ticket = current.current.game.ticket;
           if (next.type === 'scratch' && (ticket?.serial !== next.serial || ticket.ready)) continue;
+          if (next.type === 'tick') lastTick.current = Date.now();
           const value = await scratchApi.act(current.current.revision, next);
           if (!mounted.current) break;
           if (value.revision >= current.current.revision) {
+            value.skew = value.now ? value.now - Date.now() : 0;
             current.current = value;
             setAccount(value);
           }

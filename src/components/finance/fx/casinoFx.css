@@ -110,6 +110,11 @@
 .cfx-pop[data-theme='cyber'] { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 900; color: #00f0ff; text-shadow: -2px 0 #ff003c, 2px 0 #00f0ff, 0 0 12px #00f0ff; }
 .cfx-pop[data-theme='cyber'][data-tone='good'] { color: #8aff76; }
 .cfx-pop[data-theme='cyber'][data-tone='bad'] { color: #ff5375; }
+.cfx-coin[data-shape='glyph'] {
+  width: auto; height: auto; border-radius: 0; background: none; box-shadow: none;
+  color: var(--cfx-c); font: 900 22px/1 'Dela Gothic One', 'Segoe UI Symbol', sans-serif;
+  text-shadow: 0 0 10px var(--cfx-c), 0 2px 0 #0008;
+}
 .cfx-coin[data-shape='bit'] {
   width: auto; height: auto; border-radius: 0; background: none; box-shadow: none;
   color: var(--cfx-c); font: 900 18px 'JetBrains Mono', ui-monospace, monospace; text-shadow: 0 0 8px var(--cfx-c);

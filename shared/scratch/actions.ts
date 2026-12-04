@@ -19,4 +19,8 @@ export interface ScratchAccount {
   finance: string;
   owned: boolean[];
   vouchers: boolean[];
+  /** 応答を作ったときのサーバー時刻（端末の時計のずれを補正するため） */
+  now?: number;
+  /** 端末側で付ける、サーバー時刻 − 端末時刻（ミリ秒） */
+  skew?: number;
 }

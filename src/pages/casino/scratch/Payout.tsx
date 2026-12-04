@@ -3,6 +3,7 @@ import { card } from '../../../../shared/scratch/catalog';
 import { type Game } from '../../../../shared/scratch/game';
 import { AnimatedNumber } from '../../../components/finance/ui/AnimatedNumber';
 import { coinBurst, cutIn, flash, popText, prefersReducedMotion, sfx, shake } from '../../../components/finance/fx/casinoFx';
+import { frameOf } from './frames';
 
 type Award = 'lose' | 'partial' | 'win' | 'big' | 'jackpot';
 
@@ -20,6 +21,15 @@ function parse(game: Game) {
     : ratio >= 1 || id === 'rescue' ? 'win'
     : 'partial';
   return { name: match[1], won, points: Number(match[3]), critical: !!match[4], ratio, award };
+}
+
+/** 額縁の上の演出（.scratch-fx）を最初から流し直す */
+function playFrame(panel: Element, mode: 'win' | 'big' | 'lose') {
+  const fx = panel.querySelector<HTMLElement>('.scratch-fx');
+  if (!fx) return;
+  delete fx.dataset.play;
+  void fx.offsetWidth;
+  fx.dataset.play = mode;
 }
 
 const titles: Record<Award, string> = {
@@ -44,28 +54,34 @@ export function Payout({ game, panel }: { game: Game; panel: RefObject<HTMLEleme
     const target = panel.current ?? plate.current;
     if (!target) return;
     const amount = `+${result.won.toLocaleString('ja-JP')} G`;
+    const { glyphs, colors } = frameOf(game.lastId ?? '');
+    const theme = { glyphs, colors };
     if (prefersReducedMotion()) {
       sfx(result.award === 'lose' ? 'bad' : 'coin');
       return;
     }
     switch (result.award) {
       case 'lose':
+        playFrame(target, 'lose');
         shake(target, 4, 260);
         sfx('bad');
         break;
       case 'partial':
+        playFrame(target, 'win');
         popText(target, amount, { size: 20 });
         sfx('chime');
         break;
       case 'win':
-        coinBurst(target, 16, { spread: .9 });
+        playFrame(target, 'win');
+        coinBurst(target, 18, { spread: .9, ...theme });
         popText(target, amount, { tone: 'good', size: 24 });
         cutIn('当たり', { image: '/scratch/cutins/win.webp', size: 'small', duration: 900 });
         sfx('coin');
         break;
       case 'big':
         flash('#ffe6a6', .35);
-        coinBurst(target, 34, { spread: 1.3 });
+        playFrame(target, 'big');
+        coinBurst(target, 36, { spread: 1.3, ...theme });
         popText(target, amount, { tone: 'good', size: 30 });
         cutIn('大当たり', { image: '/scratch/cutins/big-win.webp', sub: `${result.name} ×${trim(result.ratio)}`, duration: 1300 });
         sfx('good');
@@ -73,8 +89,9 @@ export function Payout({ game, panel }: { game: Game; panel: RefObject<HTMLEleme
       case 'jackpot':
         flash('#fff1c2', .75);
         shake(target.closest('.scratch-desk'), 8, 520);
-        coinBurst(target, 64, { spread: 1.8, confetti: true });
-        window.setTimeout(() => coinBurst(target, 40, { spread: 1.4, confetti: true }), 380);
+        playFrame(target, 'big');
+        coinBurst(target, 64, { spread: 1.8, confetti: true, ...theme });
+        window.setTimeout(() => coinBurst(target, 40, { spread: 1.4, ...theme }), 380);
         cutIn('JACKPOT', { image: '/scratch/cutins/jackpot.webp', sub: `${result.name} ${amount}`, duration: 2000 });
         sfx('fanfare');
         break;
