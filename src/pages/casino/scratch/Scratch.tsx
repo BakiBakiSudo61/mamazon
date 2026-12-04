@@ -22,6 +22,7 @@ import {
   progress,
   CELLS,
 } from '../../../../shared/scratch/game';
+import { Payout } from './Payout';
 import { Foil } from './Foil';
 import './scratch.css';
 
@@ -101,7 +102,7 @@ function Desk() {
           </div>
         ))}
       </div>
-      <div className="scratch-buffs">
+      <div className="scratch-buffs" data-fever={now < g.feverEnd}>
         フィーバー{' '}
         {remaining(g.feverEnd) ? remaining(g.feverEnd) + '秒' : g.gauge + '%'}／
         コイン {['10円', '100円', '500円', '金貨', 'ダイヤ'][g.levels.material]}
@@ -143,10 +144,19 @@ function Desk() {
         <section className="scratch-work">
           <h3>手削りデスク</h3>
           <article className="scratch-ticket">
-            <div className="scratch-print">
-              MAMAZON LOTTERY <span>✦</span>
+            <div
+              className="scratch-cover"
+              key={id}
+              style={{
+                backgroundImage:
+                  'linear-gradient(90deg, #0b211df2, #0b211dd9 45%, transparent), url(/scratch/cards/' +
+                  id +
+                  '.webp)',
+              }}
+            >
+              <img src={'/scratch/cards/' + id + '.webp'} alt="" />
+              <h4>{card(id).name}</h4>
             </div>
-            <h4>{card(id).name}</h4>
             <p>{card(id).rule}</p>
             {t ? (
               <>
@@ -254,9 +264,7 @@ function Desk() {
               </>
             )}
           </article>
-          <p className="scratch-result" role="status">
-            {g.result}
-          </p>
+          <Payout game={g} />
           {!t && g.money < 100 && (
             <button onClick={() => buy('rescue')}>
               無料の救済スクラッチを引く
@@ -302,6 +310,14 @@ function Desk() {
                     disabled={!!t || g.lifetime < threshold[group - 1]}
                     onClick={() => setSelected(c.id)}
                   >
+                    <img
+                      className="scratch-thumb"
+                      src={'/scratch/cards/' + c.id + '.webp'}
+                      width="52"
+                      height="52"
+                      alt=""
+                      loading="lazy"
+                    />
                     <div>
                       <strong>{c.name}</strong>
                       <small>{c.auto ? '手動・自動' : '手動専用'}</small>
