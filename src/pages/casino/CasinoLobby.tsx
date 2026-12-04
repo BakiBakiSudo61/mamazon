@@ -19,6 +19,7 @@ const online: Game[] = [
 ];
 
 const solo: Game[] = [
+  { to: 'scratch', icon: Ticket, name: 'スクラッチ工房', description: '15種類のカードを削って賞金を集める。Mamazonの自動機で同時進行。', note: 'スクラッチ専用G' },
   { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×12.35' },
   { to: 'slots', icon: Dices, name: 'スロット', description: '5台から選択。電脳ハッキングや、残高を丸ごと賭けるハイリスク台も。' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
@@ -68,7 +69,7 @@ export function CasinoLobby() {
       <section id="casino-solo" className={styles.group} aria-labelledby="casino-solo-title">
         <div className={styles.groupHeading}>
           <h2 id="casino-solo-title">ひとりで遊ぶ</h2>
-          <p>ファイナンス残高を使用</p>
+          <p>ファイナンス残高・ゲーム専用通貨</p>
         </div>
         <div className={`${styles.grid} ${styles.soloGrid}`}>{solo.map((game) => <GameLink key={game.to} game={game} singlePlayer />)}</div>
         <p className={styles.footnote}>ゲームには架空のポイントを使用します。ファイナンス残高を直接使うゲームでは勝ち分に累進課税がかかる場合があります。</p>

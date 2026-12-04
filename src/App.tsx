@@ -21,6 +21,7 @@ import { Dashboard } from './pages/seller/Dashboard';
 import { ProductForm } from './pages/seller/ProductForm';
 import { FinancePage } from './pages/FinancePage';
 import { CasinoLayout } from './pages/casino/CasinoLayout';
+import { Scratch } from './pages/casino/scratch/Scratch';
 import { CasinoLobby } from './pages/casino/CasinoLobby';
 import { CasinoHighLow } from './pages/casino/CasinoHighLow';
 import { CasinoSlots } from './pages/casino/CasinoSlots';
@@ -117,6 +118,7 @@ const AppRoutes: React.FC = () => {
       {/* Casino Nested Routes */}
       <Route path="/finance/casino" element={<RequireAuth><CasinoLayout /></RequireAuth>}>
         <Route index element={<CasinoLobby />} />
+        <Route path="scratch" element={<Scratch />} />
         <Route path="highlow" element={<CasinoHighLow />} />
         <Route path="slots" element={<CasinoSlots />} />
         <Route path="slots/:machine" element={<CasinoSlots />} />
