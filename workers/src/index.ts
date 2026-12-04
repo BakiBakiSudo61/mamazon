@@ -6,6 +6,7 @@ import { handleCart } from './routes/cart';
 import { handleOrders } from './routes/orders';
 import { handleSeller } from './routes/seller';
 import { handleUpload } from './routes/upload';
+import { handleSoloCasino, settleDueCrashRounds } from './routes/soloCasino';
 import { handleFinance } from './routes/finance';
 import { handleCasinoRooms } from './routes/casinoRooms';
 import { getSession } from './middleware/auth';
@@ -63,7 +64,12 @@ function json(data: unknown, status = 200, origin = '') {
 }
 
 export default {
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(settleDueCrashRounds(env.DB));
+  },
+
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const received = Date.now();
     const url = new URL(request.url);
     const origin = request.headers.get('Origin') ?? '';
 
@@ -170,6 +176,10 @@ export default {
 
       // Finance & Market
       if (path.startsWith('/finance')) {
+        if (path.startsWith('/finance/solo/')) {
+          const res = await handleSoloCasino(path, request, env, session.userId, received);
+          return withHeaders(res, origin, env);
+        }
         const onlineRes = await handleCasinoRooms(path, request, env, session);
         if (onlineRes) return withHeaders(onlineRes, origin, env);
         const financeRes = await handleFinance(path, request, env, session);

@@ -104,3 +104,12 @@
   .heroActions a, .card, .go { transition: none; }
   .heroActions a:hover, .card:hover, .card:hover .go { transform: none; }
 }
+
+.card[data-game=crash] { --scene: 0%; }
+.card[data-game=mines] { --scene: 50%; }
+.card[data-game=sic-bo] { --scene: 100%; }
+.card:is([data-game=crash],[data-game=mines],[data-game=sic-bo]) {
+  background-image: linear-gradient(90deg,#101613ec,#101613a8 72%,#10161355), url('../../assets/solo-casino.webp');
+  background-size: cover, auto 300%;
+  background-position: center, right var(--scene);
+}

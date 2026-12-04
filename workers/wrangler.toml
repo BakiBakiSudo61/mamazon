@@ -71,3 +71,6 @@ port = 8787
 local_protocol = "http"
 
 
+
+[triggers]
+crons = ["* * * * *"]

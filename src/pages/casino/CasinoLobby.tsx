@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Coins, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
+import { Gem, Rocket, ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Coins, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import styles from './CasinoLobby.module.css';
 
@@ -20,6 +20,9 @@ const online: Game[] = [
 
 const solo: Game[] = [
   { to: 'scratch', icon: Ticket, name: 'スクラッチ工房', description: '15種類のカードを削って賞金を集める。Mamazonの自動機で同時進行。', note: '1G = 10,000円で交換・換金' },
+  { to: 'crash', icon: Rocket, name: 'クラッシュ', description: '飛行倍率が上昇。墜落する前に利確を。', note: '最大 ×1,000' },
+  { to: 'mines', icon: Gem, name: 'マインズ', description: '地雷を避け、25マスに眠る宝石を掘り出す。', note: '地雷1〜24個' },
+  { to: 'sic-bo', icon: Dices, name: 'シックボー', description: '3つのサイコロの大小やゾロ目を予想。', note: '特定ゾロ目 ×181' },
   { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×12.35' },
   { to: 'slots', icon: Dices, name: 'スロット', description: '5台から選択。電脳ハッキングや、残高を丸ごと賭けるハイリスク台も。' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
@@ -31,7 +34,7 @@ const solo: Game[] = [
 function GameLink({ game, singlePlayer }: { game: Game; singlePlayer?: boolean }) {
   const Icon = game.icon;
   return (
-    <Link to={`/finance/casino/${game.to}`} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''}`}>
+    <Link to={`/finance/casino/${game.to}`} data-game={game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''}`}>
       <span className={styles.icon}><Icon size={23} strokeWidth={1.65} aria-hidden="true" /></span>
       <div className={styles.body}>
         <h3>{game.name}</h3>
