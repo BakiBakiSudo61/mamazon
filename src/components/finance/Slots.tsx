@@ -257,14 +257,12 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
     void spin();
   };
 
-  /* オート：結果が出たら少し見せてから次を回す。大当たり・残高不足・回数切れで止まる */
+  /* オート：結果が出たら少し見せてから次を回す。残高不足・回数切れで止まる */
   const continueAuto = useEffectEvent(() => {
     if (autoLeft === null || !outcome) return;
     const left = autoLeft - 1;
-    const bigWin = outcome.multiplier >= 10;
-    if (left <= 0 || bigWin || bet <= 0 || bet > balance) {
+    if (left <= 0 || bet <= 0 || bet > balance) {
       setAutoLeft(null);
-      if (bigWin) addToast({ type: 'success', message: '大当たりが出たのでオートを止めました' });
       return;
     }
     setAutoLeft(left);
@@ -272,7 +270,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
   });
   useEffect(() => {
     if (autoLeft === null || spinning || !outcome) return;
-    const timer = setTimeout(continueAuto, outcome.multiplier > 0 ? 1600 : 900);
+    const timer = setTimeout(continueAuto, outcome.multiplier >= 10 ? 2800 : outcome.multiplier > 0 ? 1600 : 900);
     return () => clearTimeout(timer);
   }, [autoLeft, spinning, outcome]);
 
@@ -421,7 +419,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
                   <Square size={14} aria-hidden="true" /> オートを止める
                 </button>
               )}
-              <p className={styles.autoNote}>×10以上の大当たり、残高不足で自動的に止まります。</p>
+              <p className={styles.autoNote}>残高が足りなくなると自動的に止まります。</p>
             </div>
             <details className={styles.payTable}>
               <summary>{machine.name}の配当表</summary>
