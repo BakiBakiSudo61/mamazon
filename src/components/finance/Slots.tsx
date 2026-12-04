@@ -270,7 +270,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
   });
   useEffect(() => {
     if (autoLeft === null || spinning || !outcome) return;
-    const timer = setTimeout(continueAuto, outcome.multiplier > 0 ? 1600 : 900);
+    const timer = setTimeout(continueAuto, outcome.multiplier >= 10 ? 2800 : outcome.multiplier > 0 ? 1600 : 900);
     return () => clearTimeout(timer);
   }, [autoLeft, spinning, outcome]);
 
