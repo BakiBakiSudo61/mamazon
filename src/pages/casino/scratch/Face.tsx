@@ -47,9 +47,9 @@ export function Face({ id, face, settled }: { id: CardId; face: string[]; settle
             {entries.map(({ number, prize }, index) => {
               const hit = number === target;
               return (
-                <li key={index} data-hit={settled && hit} aria-label={`${number}番 ${fmt(prize)} G${hit ? ' 的中' : ''}`}>
+                <li key={index} data-hit={settled && hit} aria-label={`${number}番 ${fmt(prize)} 円${hit ? ' 的中' : ''}`}>
                   <img className="hunt-number" src={`/scratch/balls/${number}.webp`} alt="" />
-                  <span className="hunt-prize">{fmt(prize)} G</span>
+                  <span className="hunt-prize">{fmt(prize)} 円</span>
                   {settled && hit && <em>的中</em>}
                 </li>
               );
@@ -63,11 +63,11 @@ export function Face({ id, face, settled }: { id: CardId; face: string[]; settle
       const mult = digits(face[1] ?? '');
       return (
         <div className="face face-boost" data-win={settled && base > 0}>
-          <span className="boost-plate"><small>賞金</small><b>{fmt(base)} G</b></span>
+          <span className="boost-plate"><small>賞金</small><b>{fmt(base)} 円</b></span>
           <span className="boost-op" aria-hidden="true">×</span>
           <span className="boost-plate" data-hot={mult >= 5}><small>倍率</small><b>×{mult}</b></span>
           <span className="boost-op" aria-hidden="true">=</span>
-          <span className="boost-plate boost-total"><small>獲得</small><b>{fmt(base * mult)} G</b></span>
+          <span className="boost-plate boost-total"><small>獲得</small><b>{fmt(base * mult)} 円</b></span>
         </div>
       );
     }
@@ -112,7 +112,7 @@ export function Face({ id, face, settled }: { id: CardId; face: string[]; settle
     case 'devil':
       return <Stamp tone={face[0] === '当たり' ? 'gold' : 'bad'} text={face[0] === '当たり' ? '資産 ×5' : '全額没収'} />;
     case 'jackpot':
-      return <Stamp tone={face[0] === 'JACKPOT' ? 'gold' : 'plain'} text={face[0] === 'JACKPOT' ? 'JACKPOT' : '×0.3'} />;
+      return <Stamp tone={face[0] === 'JACKPOT' ? 'gold' : 'plain'} text={face[0] === 'JACKPOT' ? 'JACKPOT' : face[0] === '？' ? '？' : '×0.2'} />;
     case 'blackjack': {
       const count = digits(face[0] ?? '');
       if (!count) return <Stamp tone="plain" text="？" />;
@@ -130,15 +130,19 @@ export function Face({ id, face, settled }: { id: CardId; face: string[]; settle
         : face[0] === '？' ? <Stamp tone="plain" text="？" />
         : <Stamp tone="gold" text={face[0]} sub="ダブルアップ成功" />;
     case 'chain':
-      return <Stamp tone="good" text={`CHAIN ${face[0]}`} sub="継続するとさらに +0.5倍" />;
+      return <Stamp tone="good" text={`CHAIN ${face[0]}`} sub="継続するとさらに +0.4倍" />;
     case 'clock':
-      return <Stamp tone="gold" text="30秒 ×2" sub="配当と自動機が加速" />;
+      return <Stamp tone="gold" text="30秒 加速" sub="90%払い戻し・自動機が2倍速" />;
     case 'speed':
-      return <Stamp tone="good" text="FINISH" />;
+      return face[0]?.startsWith('×') ? <Stamp tone="good" text={face[0]} sub="スピード達成" />
+        : face[0] === 'FINISH' || !face[0] ? <Stamp tone="good" text="FINISH" />
+        : <Stamp tone="bad" text={face[0]} />;
     case 'area':
-      return <Stamp tone={face[0] === 'STOP' ? 'bad' : 'good'} text={face[0] === 'STOP' ? 'STOP' : `削った面積 ${face[0]}`} />;
+      return face[0] === 'STOP' ? <Stamp tone="bad" text="STOP" />
+        : face[0] === '爆発' ? <Stamp tone="bad" text="爆発" sub={face[1] ? `爆発ライン ${face[1]}` : undefined} />
+        : <Stamp tone="good" text={`削った面積 ${face[0]}`} sub={face[1] ? `爆発ライン ${face[1]}` : undefined} />;
     case 'rescue':
-      return <Stamp tone="good" text={face[0]} sub="救済スクラッチ" />;
+      return <Stamp tone="plain" text="廃止" />;
   }
 }
 

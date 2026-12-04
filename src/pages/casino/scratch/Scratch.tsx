@@ -1,4 +1,3 @@
-import { parseFinance } from '../../../../shared/financeAmount';
 import { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { useCasinoSound } from '../../../components/finance/fx/casinoFx';
@@ -10,7 +9,6 @@ import {
   card,
   machineId,
   ticketCosts,
-  financeRate,
   tier,
   threshold,
   upgrades,
@@ -22,6 +20,7 @@ import {
   price,
   canBuy,
   progress,
+  rouletteStep,
   CELLS,
 } from '../../../../shared/scratch/game';
 import { Payout } from './Payout';
@@ -40,7 +39,6 @@ export function Scratch() {
 function Desk() {
   const { account, send, busy, error, reload, generation } =
     useScratchAccount();
-  const [amount, setAmount] = useState('100');
   const [clock, setClock] = useState(Date.now);
   // 自動機の完了時刻はサーバーの時計で決まるので、端末の時計のずれを補正して比べる
   const now = clock + (account?.skew ?? 0);
@@ -74,17 +72,12 @@ function Desk() {
         {error && <button onClick={reload}>再読み込み</button>}
       </p>
     );
-  const { game: g, owned, vouchers, finance } = account;
+  const { game: g, owned, vouchers } = account;
   const t = g.ticket;
   const id = t?.id ?? selected;
-  const gold = /^[1-9]\d*$/.test(amount) ? Number(amount) : 0;
-  const cost = Number.isSafeInteger(gold)
-    ? BigInt(gold) * BigInt(financeRate)
-    : 0n;
-  const balance = parseFinance(finance);
   const remaining = (end: number) => Math.max(0, Math.ceil((end - now) / 1000));
   const buy = (id: CardId) => {
-    setSelected(id === 'rescue' ? 'lucky' : id);
+    setSelected(id);
     void send({ type: 'buy', id });
   };
   function buyUpgrade(key: Upgrade) {
@@ -95,7 +88,7 @@ function Desk() {
       <header className="scratch-hero">
         <div>
           <h2>スクラッチ工房</h2>
-          <p>銀箔を削って賞金を集め、15種類のカードを解放しよう。</p>
+          <p>ファイナンス残高で券を買い、銀箔を削って賞金を受け取ろう。</p>
         </div>
         <button type="button" className="scratch-sound" aria-pressed={soundOn} onClick={toggleSound}>
           {soundOn ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />} 効果音
@@ -103,10 +96,10 @@ function Desk() {
       </header>
       <div className="scratch-stats">
         {[
-          ['所持金', fmt(g.money), 'G', 'money'],
+          ['ファイナンス残高', fmt(g.money), '円', 'money'],
           ['プレイポイント', fmt(g.pp), 'PP', 'pp'],
           ['累計PP', fmt(g.lifetime), 'PP', 'life'],
-          ['ジャックポット', fmt(g.pool), 'G', 'pool'],
+          ['ジャックポット', fmt(g.pool), '円', 'pool'],
         ].map(([label, v, unit, kind]) => (
           <div key={label} data-kind={kind}>
             <small>{label}</small>
@@ -118,7 +111,7 @@ function Desk() {
         <span className="buff-chip buff-fever" data-on={now < g.feverEnd}>
           <b>フィーバー</b>
           {now < g.feverEnd ? (
-            <span>残り {remaining(g.feverEnd)} 秒 · 配当2倍</span>
+            <span>残り {remaining(g.feverEnd)} 秒 · PP2倍</span>
           ) : (
             <>
               <span className="buff-gauge" aria-hidden="true"><i style={{ width: g.gauge + '%' }} /></span>
@@ -131,7 +124,7 @@ function Desk() {
           <b>コイン</b> {['10円玉', '100円玉', '500円玉', '金貨', 'ダイヤ'][g.levels.material]}
         </span>
         {remaining(g.clockEnd) > 0 && (
-          <span className="buff-chip" data-on="true"><b>オーバークロック</b> 残り {remaining(g.clockEnd)} 秒</span>
+          <span className="buff-chip" data-on="true"><b>オーバークロック</b> 残り {remaining(g.clockEnd)} 秒 · 自動機2倍速</span>
         )}
       </div>
       {error && (
@@ -139,32 +132,6 @@ function Desk() {
           {error} <button onClick={reload}>再確認</button>
         </p>
       )}
-      <details className="scratch-charge">
-        <summary>ファイナンスからGに交換</summary>
-        <p>
-          ファイナンス残高 {finance} 円 · {financeRate}円で1 G
-        </p>
-        <label>
-          受け取るG{' '}
-          <input
-            inputMode="numeric"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </label>
-        <button
-          disabled={
-            busy ||
-            cost === 0n ||
-            !balance ||
-            cost * balance.scale > balance.units ||
-            !Number.isSafeInteger(g.money + gold)
-          }
-          onClick={() => void send({ type: 'charge', gold })}
-        >
-          {cost.toLocaleString()} 円を {fmt(gold || 0)} G に交換
-        </button>
-      </details>
       <div className="scratch-columns">
         <section className="scratch-work">
           <h3>手削りデスク</h3>
@@ -200,7 +167,7 @@ function Desk() {
                         >
                           <b>{label}</b>
                           <small>
-                            {t.opened === i ? 'ハズレ' : t.used.includes(i) ? '+200万G'
+                            {t.opened === i ? 'ハズレ' : t.used.includes(i) ? `+${fmt(rouletteStep / 10000)}万円`
                               : id === 'roulette' ? '引く'
                               : t.choice === i ? 'このまま' : t.choice >= 0 ? '乗り換え' : '選ぶ'}
                           </small>
@@ -234,7 +201,7 @@ function Desk() {
                   <p className="scratch-hint">{t.choice < 0 ? '扉を1つ選んでください。' : 'ハズレの扉が開きました。このまま続けるか、乗り換えるか選んでください。'}</p>
                 )}
                 {t.ready && id === 'roulette' && (
-                  <p className="scratch-hint">ドクロ以外を引くたびに +200万G。いつでも利確できます。</p>
+                  <p className="scratch-hint">ドクロ以外を引くたびに +{fmt(rouletteStep / 10000)}万円。いつでも利確できます。ドクロを引くとファイナンス残高が半分になります。</p>
                 )}
                 <div className="scratch-actions">
                 {t.ready && ['double', 'blackjack'].includes(id) && (
@@ -256,7 +223,7 @@ function Desk() {
                       void send({ type: 'cash', serial: t.serial })
                     }
                   >
-                    利確する {id !== 'area' && fmt(t.prize) + ' G'}
+                    利確する {id !== 'area' && fmt(t.prize) + ' 円'}
                   </button>
                 )}
                 </div>
@@ -274,21 +241,21 @@ function Desk() {
                   onClick={() => buy(id)}
                 >
                   {g.money < card(id).cost && id === 'devil'
-                    ? '参加には1,000万G必要です'
+                    ? '参加にはファイナンス残高1,000万円が必要です'
                     : g.money < price(g, id)
-                      ? '残高不足 · ' + fmt(price(g, id)) + ' G必要'
-                      : fmt(price(g, id)) + ' Gで購入して削る'}
+                      ? '残高不足 · ' + fmt(price(g, id)) + ' 円必要'
+                      : id === 'devil'
+                        ? '全額（' + fmt(price(g, id)) + ' 円）で勝負する'
+                        : fmt(price(g, id)) + ' 円で購入して削る'}
                 </button>
               </>
             )}
           </article>
           <Payout game={g} panel={panel} />
-          {!t && g.money < 100 && (
-            <button className="scratch-rescue" onClick={() => buy('rescue')}>
-              無料の救済スクラッチを引く
-            </button>
+          <small className="scratch-note">券の代金と配当はファイナンス残高から直接やり取りします。PPはスクラッチ専用です。</small>
+          {g.legacy && g.legacy.money > 0 && (
+            <small className="scratch-note">旧版の {fmt(g.legacy.money)} G は記録として残していますが、ファイナンスには換算されません。</small>
           )}
-          <small className="scratch-note">アカウントに自動保存。GとPPはスクラッチ専用です。</small>
         </section>
         <section className="scratch-catalog">
           <nav aria-label="工房メニュー">
@@ -341,7 +308,7 @@ function Desk() {
                       <small>{c.auto ? '手動・自動' : '手動専用'}</small>
                     </div>
                     <b>
-                      {c.id === 'devil' ? '全額' : fmt(price(g, c.id)) + ' G'}
+                      {c.id === 'devil' ? '全額' : fmt(price(g, c.id)) + ' 円'}
                     </b>
                   </button>
                 ))}

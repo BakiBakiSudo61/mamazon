@@ -7,8 +7,8 @@ import { coinBurst, prefersReducedMotion, sfx } from '../../../components/financ
 import { frameOf } from './frames';
 
 const fmt = (n: number) => n.toLocaleString('ja-JP');
-/** 自動機の結果（「カード名 1,234 G ／ +2 PP」）から獲得Gを読む */
-const wonOf = (result: string) => Number(/ ([\d,]+) G ／/.exec(result)?.[1]?.replaceAll(',', '') ?? 0);
+/** 自動機の結果（「カード名 1,234 円 ／ +2 PP」）から獲得額を読む */
+const wonOf = (result: string) => Number(/ ([\d,]+) (?:円|G) ／/.exec(result)?.[1]?.replaceAll(',', '') ?? 0);
 
 /**
  * 自動削り機1台分。稼働中は真鍮のホイールが回り、削っている券が取り出し口から少しずつ出てくる。
@@ -40,7 +40,7 @@ export function AutoLane({
     if (!lane.result || !won) return;
     sfx('coin');
     if (prefersReducedMotion()) return;
-    const id = /^(.*) [\d,]+ G ／/.exec(lane.result)?.[1];
+    const id = /^(.*) [\d,]+ (?:円|G) ／/.exec(lane.result)?.[1];
     const theme = frameOf(cards.find((c) => c.name === id)?.id ?? '');
     coinBurst(machine.current, 10, { spread: 0.6, glyphs: theme.glyphs, colors: theme.colors });
   }, [lane.next, lane.result, won]);
@@ -64,7 +64,7 @@ export function AutoLane({
         )}
         {fresh && (
           <span className="lane-pop" key={lane.next} data-win={won > 0}>
-            {won > 0 ? `+${fmt(won)} G` : 'ハズレ'}
+            {won > 0 ? `+${fmt(won)} 円` : 'ハズレ'}
           </span>
         )}
       </div>
@@ -91,7 +91,7 @@ export function AutoLane({
                   .filter((c) => c.auto && game.lifetime >= threshold[tier(c.id) - 1])
                   .map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} · {fmt(price(game, c.id))} G
+                      {c.name} · {fmt(price(game, c.id))} 円
                     </option>
                   ))}
               </select>
