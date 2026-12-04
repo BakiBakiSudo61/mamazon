@@ -25,7 +25,6 @@ import {
   CELLS,
 } from '../../../../shared/scratch/game';
 import { Payout } from './Payout';
-import { Exchange } from './Exchange';
 import { Playfield } from './Playfield';
 import { Foil } from './Foil';
 import { AutoLane } from './Lanes';
@@ -90,7 +89,7 @@ function Desk() {
       <header className="scratch-hero">
         <div>
           <h2>スクラッチ工房</h2>
-          <p>ファイナンスをGに交換して券を買い、銀箔を削って賞金を集めよう。Gはいつでも換金できます。</p>
+          <p>Gで券を買い、銀箔を削って賞金を集めよう。</p>
         </div>
         <button type="button" className="scratch-sound" aria-pressed={soundOn} onClick={toggleSound}>
           {soundOn ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />} 効果音
@@ -134,7 +133,9 @@ function Desk() {
           {error} <button onClick={reload}>再確認</button>
         </p>
       )}
-      <Exchange gold={g.money} finance={account.finance} busy={busy} send={(action) => void send(action)} />
+      <p className="scratch-exchange-link">
+        Gの交換・換金は <Link to="/finance">ファイナンスの換金所</Link> で（1G = {fmt(financeRate)}円）
+      </p>
       <div className="scratch-columns">
         <section className="scratch-work">
           <h3>手削りデスク</h3>
@@ -255,7 +256,7 @@ function Desk() {
             )}
           </article>
           <Payout game={g} panel={panel} />
-          <small className="scratch-note">アカウントに自動保存。Gは1G = {fmt(financeRate)}円でファイナンスと交換・換金できます。PPはスクラッチ専用です。</small>
+          <small className="scratch-note">アカウントに自動保存。PPはスクラッチ専用です。</small>
           {g.legacy && g.legacy.money > 0 && (
             <small className="scratch-note">旧ルール（100円 = 1G）時代の {fmt(g.legacy.money)} G は記録として残していますが、現在のGには換算されません。</small>
           )}

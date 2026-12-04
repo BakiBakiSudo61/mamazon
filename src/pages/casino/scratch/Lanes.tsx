@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { card, cards, machineId, threshold, tier, type CardId } from '../../../../shared/scratch/catalog';
 import { canBuy, price, type Game, type Lane } from '../../../../shared/scratch/game';
@@ -7,12 +7,15 @@ import { coinBurst, prefersReducedMotion, sfx } from '../../../components/financ
 import { frameOf } from './frames';
 
 const fmt = (n: number) => n.toLocaleString('ja-JP');
+/** 自動機が券を削る段数 */
+const ROWS = 4;
+const coinFiles = ['10-yen', '100-yen', '500-yen', 'gold', 'diamond'];
 /** 自動機の結果（「カード名 1,234 G ／ +2 PP」）から獲得額を読む */
 const wonOf = (result: string) => Number(/ ([\d,]+) (?:円|G) ／/.exec(result)?.[1]?.replaceAll(',', '') ?? 0);
 
 /**
- * 自動削り機1台分。稼働中は真鍮のホイールが回り、削っている券が取り出し口から少しずつ出てくる。
- * 1枚削り終わると、その結果を機械の上に浮かべ、当たりなら金貨を飛ばす。
+ * 自動削り機1台分。稼働中は、券の上をコインが1段ずつ左右に往復し、通ったところから銀箔がはがれる。
+ * 1枚削り終わると、その結果を券の上に浮かべ、当たりなら金貨を飛ばす。
  */
 export function AutoLane({
   lane, index, owned, voucher, game, now, send, openUpgrades,
@@ -45,23 +48,51 @@ export function AutoLane({
     coinBurst(machine.current, 10, { spread: 0.6, glyphs: theme.glyphs, colors: theme.colors });
   }, [lane.next, lane.result, won]);
 
+  // 券を ROWS 段に分け、コインが1段ずつ左右に往復しながら銀箔をはがしていく
+  const sweep = progress * ROWS;
+  const row = Math.min(ROWS - 1, Math.floor(sweep));
+  const along = Math.min(1, sweep - row);
+  const coinX = row % 2 ? 1 - along : along;
+  const shown = lane.ticket?.id ?? lane.selected;
   return (
     <div className="scratch-lane" data-owned={owned}>
       <div
         ref={machine}
-        className="lane-machine"
+        className="lane-stage"
         data-running={running}
-        style={{ '--p': progress } as CSSProperties}
         aria-hidden="true"
       >
-        <img className="lane-body" src="/scratch/machine.webp" alt="" />
-        <span className="lane-wheel" />
-        {running && lane.ticket && (
-          <span className="lane-card" key={lane.ticket.serial}>
-            <img src={`/scratch/cards/${lane.ticket.id}.webp`} alt="" />
-            <i />
-          </span>
-        )}
+        <div className="lane-ticket" key={lane.ticket?.serial ?? 'idle'}>
+          <img src={`/scratch/cards/${shown}.webp`} alt="" />
+          {running ? (
+            <>
+              {Array.from({ length: ROWS }, (_, r) => {
+                const scraped = Math.max(0, Math.min(1, sweep - r));
+                const left = r % 2 ? 0 : scraped;
+                return (
+                  <span
+                    key={r}
+                    className="lane-foil"
+                    style={{
+                      top: `${(r * 100) / ROWS}%`,
+                      height: `${100 / ROWS + 0.5}%`,
+                      left: `${left * 100}%`,
+                      width: `${(1 - scraped) * 100}%`,
+                    }}
+                  />
+                );
+              })}
+              <img
+                className="lane-coin"
+                src={`/scratch/coins/${coinFiles[game.levels.material] ?? 'gold'}.webp`}
+                alt=""
+                style={{ left: `${coinX * 100}%`, top: `${((row + 0.5) * 100) / ROWS}%` }}
+              />
+            </>
+          ) : (
+            <span className="lane-idle">{owned ? '待機中' : '未取得'}</span>
+          )}
+        </div>
         {fresh && (
           <span className="lane-pop" key={lane.next} data-win={won > 0}>
             {won > 0 ? `+${fmt(won)} G` : 'ハズレ'}

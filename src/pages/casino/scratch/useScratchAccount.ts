@@ -12,6 +12,9 @@ export function useScratchAccount() {
   const [busy, setBusy] = useState(false);
   const [generation, setGeneration] = useState(0);
   const lastTick = useRef(0);
+  // 自分で押した操作のうち、まだ終わっていない数。自動機の進行確認（tick）は数えないので、
+  // 自動機が動いている間も手削りのボタンは押せる
+  const own = useRef(0);
   const current = useRef<ScratchAccount | null>(null);
   const queue = useRef<ScratchAction[]>([]);
   const running = useRef(false);
@@ -58,15 +61,29 @@ export function useScratchAccount() {
       )
         last.mask = action.mask;
       else if (action.type === 'tick' && (running.current || Date.now() - lastTick.current < 800)) return;
-      else pending.push(action);
+      else {
+        pending.push(action);
+        if (action.type !== 'tick') {
+          own.current++;
+          setBusy(true);
+        }
+      }
       if (running.current) return;
       running.current = true;
-      setBusy(true);
       try {
         while (mounted.current && pending.length) {
           const next = pending.shift()!;
+          const finished = () => {
+            if (next.type !== 'tick' && --own.current <= 0) {
+              own.current = 0;
+              if (mounted.current) setBusy(false);
+            }
+          };
           const ticket = current.current.game.ticket;
-          if (next.type === 'scratch' && (ticket?.serial !== next.serial || ticket.ready)) continue;
+          if (next.type === 'scratch' && (ticket?.serial !== next.serial || ticket.ready)) {
+            finished();
+            continue;
+          }
           if (next.type === 'tick') lastTick.current = Date.now();
           const value = await scratchApi.act(current.current.revision, next);
           if (!mounted.current) break;
@@ -75,10 +92,14 @@ export function useScratchAccount() {
             current.current = value;
             setAccount(value);
           }
+          // 新しい状態を反映してからボタンを戻す（古い状態のまま二重に買えないように）
+          finished();
           setError('');
         }
       } catch (e) {
         pending.length = 0;
+        own.current = 0;
+        if (mounted.current) setBusy(false);
         if (mounted.current) {
           setError(e instanceof Error ? e.message : '更新できませんでした');
           try {
@@ -91,7 +112,6 @@ export function useScratchAccount() {
         }
       } finally {
         running.current = false;
-        if (mounted.current) setBusy(false);
       }
     },
     [refresh],
