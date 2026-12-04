@@ -9,10 +9,10 @@ import { CyberExchange } from './CyberExchange';
 import { CyberReel } from './CyberReel';
 import { CyberSymbol } from './CyberSymbols';
 import {
-  cyberCreditRate, cyberOverrideName, lines, normal, spin, symbols,
+  cyberCreditRate, cyberOverrideName, lines, normal, symbols,
   type CyberAction, type CyberReceipt, type CyberWallet, type Mode, type SpinResult,
 } from '../../../../shared/cyberSlot';
-import { loadSession, saveSession } from './cyberSlot';
+import { reelSettleTime } from '../useSlotReelMotion';
 import { coinBurst, cutIn, ensureCasinoFonts, flash, popText, shake } from '../fx/casinoFx';
 
 /** OVERCLOCK 中に画面端を流れるハッキングログ（装飾） */
@@ -21,11 +21,11 @@ import styles from './CyberOverride.module.css';
 
 const columns = [0, 1, 2] as const;
 const demo = [[symbols[3], symbols[0], symbols[5]], [symbols[5], symbols[1], symbols[4]], [symbols[6], symbols[2], symbols[3]]];
-const practiceWagers = ['1', '3', 'MAX'] as const;
-const exchangeWagers = ['1', '3', '10', '30', '100', 'MAX'] as const;
+const wagers = ['1', '3', '10', '30', '100', 'MAX'] as const;
 const walletPath = '/finance/gamble/slots/cyber-override';
 const reducedMotion = '(prefers-reduced-motion: reduce)';
-const stopDuration = 360;
+/** 最後のリールが止まりきるまでの待ち時間 */
+const stopDuration = reelSettleTime(2, symbols.length);
 const rewriteDuration = 470;
 
 type Round = {
@@ -117,19 +117,17 @@ function consoleStatus(round: Round | null, mode: Mode) {
   }
 }
 
-export function CyberOverride({ storageKey }: { storageKey: string }) {
-  const [practice, setPractice] = useState(() => loadSession(storageKey));
+export function CyberOverride() {
   const [wallet, setWallet] = useState<CyberWallet | null>(null);
-  const [paid, setPaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const fetchMe = useAuthStore((store) => store.fetchMe);
   const requestRef = useRef<{ key: string; id: string } | null>(null);
   const exchangeLock = useRef(false);
-  const session = paid ? { credits: BigInt(wallet?.credits ?? '0'), mode: wallet?.mode ?? normal } : practice;
+  const session = { credits: BigInt(wallet?.credits ?? '0'), mode: wallet?.mode ?? normal };
   const [round, setRound] = useState<Round | null>(null);
-  const [wager, setWager] = useState<typeof exchangeWagers[number]>('1');
+  const [wager, setWager] = useState<typeof wagers[number]>('1');
   const [auto, setAuto] = useState(false);
   const [reduceEffects, setReduceEffects] = useState(false);
   const [systemReduced, setSystemReduced] = useState(() => window.matchMedia(reducedMotion).matches);
@@ -150,8 +148,7 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
   const bonus = mode.name === 'OVERCLOCK' || mode.name === 'ROOT ACCESS';
   const bet = wager === 'MAX' ? session.credits : BigInt(wager);
   const [tone, log] = consoleStatus(round, mode);
-  const wagers = paid ? exchangeWagers : practiceWagers;
-  const betCost = paid ? (bet * cyberCreditRate).toLocaleString('ja-JP') : null;
+  const betCost = (bet * cyberCreditRate).toLocaleString('ja-JP');
   const canPlay = bet > 0n && bet <= session.credits;
 
   useEffect(() => {
@@ -206,43 +203,29 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
     }
   }
 
-  function selectCreditMode(nextPaid: boolean) {
-    if (nextPaid === paid) return;
-    setPaid(nextPaid);
-    setWager('1');
-    setRound(null);
-  }
-
   async function start() {
     if (launchLock.current || exchangeLock.current || active || !canPlay) return;
     launchLock.current = true;
     prepareSound();
     let result: SpinResult;
-    let settledWallet: CyberWallet | undefined;
-    if (paid) {
-      setBusy(true);
-      setError('');
-      setMessage('');
-      try {
-        const receipt = await send({ kind: 'spin', amount: wager });
-        if (!receipt.spin) throw new Error('抽選結果を取得できませんでした。');
-        const { bet: staked, payout, ...details } = receipt.spin;
-        settledWallet = receipt.wallet;
-        result = { ...details, bet: BigInt(staked), payout: BigInt(payout),
-          next: { credits: BigInt(receipt.wallet.credits), mode: receipt.wallet.mode } };
-      } catch (err) {
-        launchLock.current = false;
-        setAuto(false);
-        setError(err instanceof Error ? err.message : '抽選結果を取得できませんでした。');
-        return;
-      } finally {
-        setBusy(false);
-      }
-    } else {
-      const played = spin(session, bet);
-      if (!played) { launchLock.current = false; return; }
-      result = played;
-      saveSession(storageKey, result.next);
+    let settledWallet: CyberWallet;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const receipt = await send({ kind: 'spin', amount: wager });
+      if (!receipt.spin) throw new Error('抽選結果を取得できませんでした。');
+      const { bet: staked, payout, ...details } = receipt.spin;
+      settledWallet = receipt.wallet;
+      result = { ...details, bet: BigInt(staked), payout: BigInt(payout),
+        next: { credits: BigInt(receipt.wallet.credits), mode: receipt.wallet.mode } };
+    } catch (err) {
+      launchLock.current = false;
+      setAuto(false);
+      setError(err instanceof Error ? err.message : '抽選結果を取得できませんでした。');
+      return;
+    } finally {
+      setBusy(false);
     }
     if (!result.freeze) playSound(result.alert ? 'breach' : 'spin');
     setRound({
@@ -254,7 +237,6 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
   function finish(current: Round) {
     const { result } = current;
     if (current.wallet) setWallet(current.wallet);
-    else setPractice(result.next);
     setRound({ ...current, stage: 'result' });
     if (result.freeze) {
       if (reduced) playSound('override');
@@ -547,14 +529,8 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
 
         <div className={styles.side}>
           <section className={styles.controls} aria-label="スロット操作">
-            <div className={styles.playChoices} role="group" aria-label="使用するクレジット">
-              <button type="button" aria-pressed={!paid} disabled={active || busy || auto}
-                onClick={() => selectCreditMode(false)}>試遊用</button>
-              <button type="button" aria-pressed={paid} disabled={!wallet || active || busy || auto}
-                onClick={() => selectCreditMode(true)}>交換用</button>
-            </div>
-            <div className={styles.credits}><span>{paid ? '交換用クレジット' : '試遊用クレジット'}</span><strong>{session.credits.toLocaleString('ja-JP')}</strong></div>
-            <p className={styles.note}>{paid ? '払い出しは交換用残高に加算されます。試遊用とは抽選確率が異なります。' : '0になると1,000クレジットを無料補充。ファイナンス残高への交換対象外。'}</p>
+            <div className={styles.credits}><span>交換用クレジット</span><strong>{session.credits.toLocaleString('ja-JP')}</strong></div>
+            <p className={styles.note}>ファイナンス残高からチャージして遊びます。払い出しはクレジットに加算され、いつでも残高へ戻せます。</p>
             <fieldset className={styles.bets} disabled={active || auto || busy}>
               <legend>BET</legend>
               {wagers.map((choice) => (
@@ -563,9 +539,9 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
             </fieldset>
             <div className={styles.wager}>
               <span>1回のBET</span>
-              <span><strong>{bet.toLocaleString('ja-JP')} クレジット</strong>{betCost !== null && `（${betCost} pt相当）`}</span>
+              <span><strong>{bet.toLocaleString('ja-JP')} クレジット</strong>（{betCost} pt相当）</span>
             </div>
-            {!canPlay && <p className={styles.note}>クレジットが不足しています。</p>}
+            {!canPlay && wallet && <p className={styles.note}>クレジットが不足しています。下の「クレジット交換」でチャージしてください。</p>}
             <div className={styles.mainControls}>
               {active ? (
                 <button type="button" className={styles.primary} onClick={() => stop()} disabled={stage !== 'rolling'}>
@@ -573,7 +549,7 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
                 </button>
               ) : (
                 <button type="button" className={styles.primary} onClick={start} disabled={auto || busy || !canPlay}>
-                  <Play size={16} aria-hidden="true" /> {busy && paid ? '処理中…' : 'SPIN'}
+                  <Play size={16} aria-hidden="true" /> {busy ? '処理中…' : 'SPIN'}
                 </button>
               )}
               <button type="button" onClick={skip} disabled={!active}><SkipForward size={16} aria-hidden="true" /> SKIP</button>
@@ -590,7 +566,6 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
               {result ? <>
                 <span>{settled ? `${result.wins.length}ライン的中 · ×${result.multiplier}` : '当たりなし'}</span>
                 <b className={styles.srOnly}>払い出し {winnings} クレジット</b>
-                {result.refilled && <p>1,000クレジットを補充しました。</p>}
               </> : <span>{active ? '結果待ち' : '回転待ち'}</span>}
             </div>
             {result && <strong aria-hidden="true" className={styles.payout}>

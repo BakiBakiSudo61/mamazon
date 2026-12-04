@@ -1,4 +1,5 @@
-import { useSlotReelMotion, type ReelMotion } from '../useSlotReelMotion';
+import { useState } from 'react';
+import { reelCells, useSlotReelMotion, type ReelMotion } from '../useSlotReelMotion';
 import { symbols } from '../../../../shared/cyberSlot';
 import { CyberSymbol } from './CyberSymbols';
 import styles from './CyberOverride.module.css';
@@ -20,7 +21,11 @@ export function CyberReel({ column, result, hits, corrupted, motion, reduced, du
 }) {
   const strip = strips[column];
   const rows = corrupted ? [corrupted, corrupted, corrupted] : result;
-  const motionRows = motion === 'rewrite' ? [...rows, ...strip, ...result] : [...result, ...strip, ...strip];
+  // 回り始めは直前に見えていた図柄から動かす
+  const [shown, setShown] = useState(rows);
+  if (motion === 'still' && shown.some((symbol, index) => symbol !== rows[index])) setShown(rows);
+  const motionRows = motion === 'rewrite' ? [strip[strip.length - 1], ...rows, ...strip, ...result, strip[0]]
+    : reelCells(result, strip, shown);
 
   const track = useSlotReelMotion(motion, reduced, column, duration, result.length, strip.length);
 
@@ -33,7 +38,7 @@ export function CyberReel({ column, result, hits, corrupted, motion, reduced, du
         </div>
       ))}
       {motion !== 'still' && (
-        <div ref={track} className={styles.track} data-spinning={motion === 'spin'} aria-hidden="true">
+        <div ref={track} className={styles.track} aria-hidden="true">
           {motionRows.map((symbol, index) => (
             <div className={styles.cell} key={index}><CyberSymbol symbol={symbol} decorative /></div>
           ))}
