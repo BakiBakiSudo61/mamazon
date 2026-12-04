@@ -44,7 +44,7 @@ export function flash(color = '#fff', opacity = .7) {
 /* ---------- cut-in ---------- */
 let cutEl: HTMLDivElement | null = null;
 let cutTimer: ReturnType<typeof setTimeout> | undefined;
-export function cutIn(text: string, { tone = 'plain', sub, size, duration = 1300, theme }: { tone?: FxTone; sub?: string; size?: 'small'; duration?: number; theme?: FxTheme } = {}) {
+export function cutIn(text: string, { tone = 'plain', sub, size, duration = 1300, theme, image }: { tone?: FxTone; sub?: string; size?: 'small'; duration?: number; theme?: FxTheme; image?: string } = {}) {
   if (typeof document === 'undefined') return;
   ensureCasinoFonts();
   cutEl?.remove();
@@ -55,10 +55,18 @@ export function cutIn(text: string, { tone = 'plain', sub, size, duration = 1300
   if (size) el.dataset.size = size;
   el.setAttribute('aria-hidden', 'true');
   el.style.setProperty('--cfx-dur', `${duration}ms`);
-  const big = document.createElement('b');
-  big.textContent = text;
-  big.dataset.text = text;
-  el.appendChild(big);
+  if (image) {
+    el.dataset.image = 'true';
+    const img = document.createElement('img');
+    img.src = image;
+    img.alt = text;
+    el.appendChild(img);
+  } else {
+    const big = document.createElement('b');
+    big.textContent = text;
+    big.dataset.text = text;
+    el.appendChild(big);
+  }
   if (sub) {
     const small = document.createElement('small');
     small.textContent = sub;
