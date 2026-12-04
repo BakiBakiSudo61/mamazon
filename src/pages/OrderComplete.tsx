@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { CheckCircle, Package } from 'lucide-react';
+import { machineId, ticketCosts } from '../../shared/scratch/catalog';
 import { ordersApi } from '../api/orders';
 import { formatPrice } from '../utils/price';
 import type { Order } from '../types';
@@ -57,6 +58,7 @@ export const OrderComplete: React.FC = () => {
           </div>
         )}
         <div className={styles.actions}>
+          {order?.items?.some(item => ticketCosts.some((_, i) => machineId(i) === item.product_id)) && <Link to="/finance/casino/scratch" className={styles.primaryBtn}>スクラッチ工房で自動機を使う</Link>}
           <Link to="/orders" className={styles.primaryBtn}>
             <Package size={16} /> 注文履歴を確認
           </Link>

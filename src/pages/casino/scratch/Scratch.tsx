@@ -1,0 +1,458 @@
+import { parseFinance } from '../../../../shared/financeAmount';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthStore } from '../../../stores/authStore';
+import { useScratchAccount } from './useScratchAccount';
+import {
+  cards,
+  card,
+  machineId,
+  ticketCosts,
+  financeRate,
+  tier,
+  threshold,
+  upgrades,
+  type Upgrade,
+  type CardId,
+} from '../../../../shared/scratch/catalog';
+import {
+  upgradeCost,
+  price,
+  canBuy,
+  progress,
+  CELLS,
+} from '../../../../shared/scratch/game';
+import { Foil } from './Foil';
+import './scratch.css';
+
+const upgradeKeys = Object.keys(upgrades) as Upgrade[];
+const fmt = (n: number) => n.toLocaleString('ja-JP');
+export function Scratch() {
+  const id = useAuthStore((s) => s.user?.id);
+  return id ? <Desk key={id} /> : null;
+}
+function Desk() {
+  const { account, send, busy, error, reload, generation } =
+    useScratchAccount();
+  const [amount, setAmount] = useState('100');
+  const [now, setNow] = useState(Date.now);
+  const [tab, setTab] = useState<'cards' | 'upgrades' | 'machines'>('cards');
+  const [group, setGroup] = useState(1);
+  const [selected, setSelected] = useState<CardId>('lucky');
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 150);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (!account || busy || error) return;
+    const { game: g, owned } = account;
+    if (
+      (g.ticket?.id === 'speed' &&
+        g.ticket.started &&
+        now - g.ticket.started > 5000) ||
+      g.lanes.some(
+        (l, i) =>
+          owned[i] && (l.ticket ? now >= l.due : l.repeat && now >= l.next),
+      )
+    )
+      void send({ type: 'tick' });
+  }, [account, now, send, busy, error]);
+  if (!account)
+    return (
+      <p role="status">
+        {error || '工房を読み込み中…'}{' '}
+        {error && <button onClick={reload}>再読み込み</button>}
+      </p>
+    );
+  const { game: g, owned, vouchers, finance } = account;
+  const t = g.ticket;
+  const id = t?.id ?? selected;
+  const gold = /^[1-9]\d*$/.test(amount) ? Number(amount) : 0;
+  const cost = Number.isSafeInteger(gold)
+    ? BigInt(gold) * BigInt(financeRate)
+    : 0n;
+  const balance = parseFinance(finance);
+  const remaining = (end: number) => Math.max(0, Math.ceil((end - now) / 1000));
+  const buy = (id: CardId) => {
+    setSelected(id === 'rescue' ? 'lucky' : id);
+    void send({ type: 'buy', id });
+  };
+  function buyUpgrade(key: Upgrade) {
+    void send({ type: 'upgrade', key });
+  }
+  return (
+    <div className="scratch-desk">
+      <header className="scratch-hero">
+        <div>
+          <h2>スクラッチ工房</h2>
+          <p>銀箔を削って賞金を集め、15種類のカードを解放しよう。</p>
+        </div>
+      </header>
+      <div className="scratch-stats">
+        {[
+          ['所持金', fmt(g.money) + ' G'],
+          ['プレイポイント', fmt(g.pp) + ' PP'],
+          ['累計PP', fmt(g.lifetime)],
+          ['ジャックポット', fmt(g.pool) + ' G'],
+        ].map(([label, v]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <strong>{v}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="scratch-buffs">
+        フィーバー{' '}
+        {remaining(g.feverEnd) ? remaining(g.feverEnd) + '秒' : g.gauge + '%'}／
+        コイン {['10円', '100円', '500円', '金貨', 'ダイヤ'][g.levels.material]}
+        {remaining(g.clockEnd) > 0 &&
+          'オーバークロック ' + remaining(g.clockEnd) + '秒'}
+      </div>
+      {error && (
+        <p role="alert">
+          {error} <button onClick={reload}>再確認</button>
+        </p>
+      )}
+      <details className="scratch-charge">
+        <summary>ファイナンスからGに交換</summary>
+        <p>
+          ファイナンス残高 {finance} 円 · {financeRate}円で1 G
+        </p>
+        <label>
+          受け取るG{' '}
+          <input
+            inputMode="numeric"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
+        <button
+          disabled={
+            busy ||
+            cost === 0n ||
+            !balance ||
+            cost * balance.scale > balance.units ||
+            !Number.isSafeInteger(g.money + gold)
+          }
+          onClick={() => void send({ type: 'charge', gold })}
+        >
+          {cost.toLocaleString()} 円を {fmt(gold || 0)} G に交換
+        </button>
+      </details>
+      <div className="scratch-columns">
+        <section className="scratch-work">
+          <h3>手削りデスク</h3>
+          <article className="scratch-ticket">
+            <div className="scratch-print">
+              MAMAZON LOTTERY <span>✦</span>
+            </div>
+            <h4>{card(id).name}</h4>
+            <p>{card(id).rule}</p>
+            {t ? (
+              <>
+                <div
+                  className={'scratch-panel ' + (id === 'bingo' ? 'bingo' : '')}
+                >
+                  <div>
+                    {t.face.map((s, i) => (
+                      <b key={i}>{t.ready || progress(t) > 0 ? s : '✦'}</b>
+                    ))}
+                  </div>
+                  {!t.ready && (
+                    <Foil
+                      key={t.serial + generation}
+                      ticket={t}
+                      size={g.levels.size}
+                      reveal={(mask) =>
+                        void send({ type: 'scratch', serial: t.serial, mask })
+                      }
+                    />
+                  )}
+                </div>
+                <small>
+                  {t.ready
+                    ? '銀箔を削りました'
+                    : '指・マウスで削る ' +
+                      Math.floor((progress(t) * 100) / CELLS) +
+                      '%'}
+                  {id === 'speed' &&
+                    t.started > 0 &&
+                    ' ／ 残り' + remaining(t.started + 5000) + '秒'}
+                </small>
+                {t.ready && (id === 'monty' || id === 'roulette') && (
+                  <div className="scratch-choices">
+                    {t.face.map((_, i) => (
+                      <button
+                        key={i}
+                        disabled={t.opened === i || t.used.includes(i)}
+                        onClick={() =>
+                          void send({ type: 'choose', serial: t.serial, n: i })
+                        }
+                      >
+                        {i + 1}{' '}
+                        {t.opened === i
+                          ? 'ハズレ'
+                          : t.choice === i
+                            ? '続投'
+                            : t.used.includes(i)
+                              ? '獲得済'
+                              : t.choice >= 0
+                                ? '乗換'
+                                : ''}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {t.ready && ['double', 'blackjack'].includes(id) && (
+                  <button
+                    onClick={() =>
+                      void send({ type: 'next', serial: t.serial })
+                    }
+                  >
+                    もう一枚削る
+                  </button>
+                )}
+                {(id === 'area' ||
+                  (t.ready &&
+                    t.prize > 0 &&
+                    ['double', 'blackjack', 'roulette'].includes(id))) && (
+                  <button
+                    onClick={() =>
+                      void send({ type: 'cash', serial: t.serial })
+                    }
+                  >
+                    利確する {id !== 'area' && fmt(t.prize) + ' G'}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {g.lastId === id && g.result && (
+                  <div
+                    className={
+                      'scratch-panel ' + (id === 'bingo' ? 'bingo' : '')
+                    }
+                  >
+                    <div>
+                      {g.lastFace.map((v, i) => (
+                        <b key={i}>{v}</b>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <button
+                  className="scratch-buy"
+                  disabled={busy || !canBuy(g, id, now)}
+                  onClick={() => buy(id)}
+                >
+                  {g.money < card(id).cost && id === 'devil'
+                    ? '参加には1,000万G必要です'
+                    : g.money < price(g, id)
+                      ? '残高不足 · ' + fmt(price(g, id)) + ' G必要'
+                      : fmt(price(g, id)) + ' Gで購入して削る'}
+                </button>
+              </>
+            )}
+          </article>
+          <p className="scratch-result" role="status">
+            {g.result}
+          </p>
+          {!t && g.money < 100 && (
+            <button onClick={() => buy('rescue')}>
+              無料の救済スクラッチを引く
+            </button>
+          )}
+          <small>アカウントに自動保存。GとPPはスクラッチ専用です。</small>
+        </section>
+        <section className="scratch-catalog">
+          <nav aria-label="工房メニュー">
+            {(['cards', 'machines', 'upgrades'] as const).map((v, i) => (
+              <button
+                key={v}
+                aria-pressed={tab === v}
+                onClick={() => setTab(v)}
+              >
+                {['カード', '自動機', '強化'][i]}
+              </button>
+            ))}
+          </nav>
+          {tab === 'cards' && (
+            <>
+              <div className="scratch-tiers">
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    aria-pressed={group === n}
+                    onClick={() => setGroup(n)}
+                  >
+                    Tier {n}
+                  </button>
+                ))}
+              </div>
+              {g.lifetime < threshold[group - 1] && (
+                <p>累計 {fmt(threshold[group - 1])} PPで解放</p>
+              )}
+              {cards
+                .filter((c) => tier(c.id) === group)
+                .map((c) => (
+                  <button
+                    className="scratch-row"
+                    key={c.id}
+                    aria-pressed={selected === c.id}
+                    disabled={!!t || g.lifetime < threshold[group - 1]}
+                    onClick={() => setSelected(c.id)}
+                  >
+                    <div>
+                      <strong>{c.name}</strong>
+                      <small>{c.auto ? '手動・自動' : '手動専用'}</small>
+                    </div>
+                    <b>
+                      {c.id === 'devil' ? '全額' : fmt(price(g, c.id)) + ' G'}
+                    </b>
+                  </button>
+                ))}
+              {id === 'clock' && remaining(g.cooldown) > 0 && (
+                <p>再使用まで {remaining(g.cooldown)} 秒</p>
+              )}
+            </>
+          )}
+          {tab === 'upgrades' && (
+            <section>
+              <h3>自動機の購入チケット</h3>
+              <p>
+                号機専用のチケットをPPで取得し、Mamazonの商品ページで引き換えます。
+              </p>
+              {ticketCosts.map((points, i) => (
+                <div className="scratch-lane" key={i}>
+                  <strong>{i + 1}号機</strong>
+                  {owned[i] ? (
+                    '取得済み'
+                  ) : vouchers[i] ? (
+                    <Link to={'/product/' + machineId(i)}>
+                      チケットで引き換える ↗
+                    </Link>
+                  ) : (
+                    <button
+                      disabled={busy || g.pp < points}
+                      onClick={() => void send({ type: 'voucher', lane: i })}
+                    >
+                      {fmt(points)} PPでチケットを取得
+                    </button>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+          {tab === 'upgrades' &&
+            upgradeKeys.map((k) => {
+              const [name, desc, , max, currency] = upgrades[k],
+                cost = upgradeCost(g, k);
+              return (
+                <button
+                  className="scratch-row"
+                  key={k}
+                  disabled={
+                    g.levels[k] >= max ||
+                    cost > (currency === 'PP' ? g.pp : g.money)
+                  }
+                  onClick={() => buyUpgrade(k)}
+                >
+                  <div>
+                    <strong>
+                      {name} Lv.{g.levels[k]}
+                    </strong>
+                    <small>{desc}</small>
+                  </div>
+                  <b>
+                    {g.levels[k] >= max ? '最大' : fmt(cost) + ' ' + currency}
+                  </b>
+                </button>
+              );
+            })}
+          {tab === 'machines' && (
+            <>
+              <img
+                className="scratch-machine"
+                src="/scratch/machine.webp"
+                alt="真鍮のホイールでカードを削る卓上自動機"
+              />
+              <p>強化でチケットを取得し、Mamazonで引き換えると使えます。</p>
+              {g.lanes.map((lane, i) => (
+                <div className="scratch-lane" key={i}>
+                  <strong>自動削り機 {i + 1}号</strong>
+                  {!owned[i] ? (
+                    vouchers[i] ? (
+                      <Link to={'/product/' + machineId(i)}>
+                        Mamazonで引き換える ↗
+                      </Link>
+                    ) : (
+                      <button onClick={() => setTab('upgrades')}>
+                        購入チケットへ
+                      </button>
+                    )
+                  ) : (
+                    <>
+                      <select
+                        aria-label={`レーン${i + 1}のカード`}
+                        value={lane.selected}
+                        onChange={(e) =>
+                          void send({
+                            type: 'select',
+                            lane: i,
+                            id: e.target.value as CardId,
+                          })
+                        }
+                      >
+                        {cards
+                          .filter(
+                            (c) =>
+                              c.auto && g.lifetime >= threshold[tier(c.id) - 1],
+                          )
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} · {fmt(price(g, c.id))} G
+                            </option>
+                          ))}
+                      </select>
+                      <button
+                        disabled={
+                          !!lane.ticket || !canBuy(g, lane.selected, now)
+                        }
+                        onClick={() => void send({ type: 'load', lane: i })}
+                      >
+                        {lane.ticket ? '稼働中' : '1枚セット'}
+                      </button>
+                      {lane.ticket && (
+                        <progress
+                          aria-label="削り進捗"
+                          value={Math.max(0, now - lane.start)}
+                          max={lane.due - lane.start}
+                        />
+                      )}
+                      <label>
+                        <input
+                          type="checkbox"
+                          disabled={!g.levels.refill}
+                          checked={lane.repeat}
+                          onChange={(e) =>
+                            void send({
+                              type: 'repeat',
+                              lane: i,
+                              enabled: e.target.checked,
+                            })
+                          }
+                        />{' '}
+                        自動補充
+                      </label>
+                      <small>{lane.result}</small>
+                    </>
+                  )}
+                </div>
+              ))}
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

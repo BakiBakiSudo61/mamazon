@@ -61,13 +61,13 @@ export const OrderDetail: React.FC = () => {
 
   const handleReturn = async () => {
     if (!order) return;
-    if (!confirm('この注文を返品しますか？\n購入金額が残高に返金されます。')) return;
+    if (!confirm(order.payment_method==='scratch_ticket' ? '自動機を返品し、購入チケットを受け取りますか？' : 'この注文を返品しますか？\n購入金額が残高に返金されます。')) return;
     setReturning(true);
     try {
       const updated = await ordersApi.returnOrder(order.id);
       setOrder(updated);
       await fetchMe();
-      addToast({ type: 'success', message: '返品が完了しました。残高に返金されました。' });
+      addToast({ type: 'success', message: order.payment_method==='scratch_ticket' ? '購入チケットを返却しました。' : '返品が完了しました。残高に返金されました。' });
     } catch (err: unknown) {
       addToast({ type: 'error', message: err instanceof Error ? err.message : '返品に失敗しました' });
     } finally {
@@ -155,7 +155,7 @@ export const OrderDetail: React.FC = () => {
           <div className={styles.returnBox}>
             <div className={styles.returnInfo}>
               <RotateCcw size={16} />
-              <span>配達完了から返品できます。返品すると購入金額が残高に返金されます。</span>
+              <span>{order.payment_method==='scratch_ticket' ? '返品すると号機の購入チケットが戻り、自動機が停止します。' : '配達完了から返品できます。返品すると購入金額が残高に返金されます。'}</span>
             </div>
             <button
               className={styles.returnBtn}
@@ -169,7 +169,7 @@ export const OrderDetail: React.FC = () => {
         {displayStatus === 'returned' && (
           <div className={styles.returnedNotice}>
             <RotateCcw size={16} />
-            <span>この注文は返品済みです。購入金額は残高に返金されています。</span>
+            <span>{order.payment_method==='scratch_ticket' ? '返品済みです。購入チケットを返却しました。' : 'この注文は返品済みです。購入金額は残高に返金されています。'}</span>
           </div>
         )}
 
@@ -227,7 +227,7 @@ export const OrderDetail: React.FC = () => {
           <div className={styles.summaryRow}>
             <span className={styles.summaryLabel}>支払い方法</span>
             <span className={styles.summaryVal}>
-              {order.payment_method === 'mamazon_balance' ? 'Mamazon残高' : order.payment_method}
+              {order.payment_method === 'mamazon_balance' ? 'Mamazon残高' : order.payment_method==='scratch_ticket' ? '自動機購入チケット' : order.payment_method}
             </span>
           </div>
           <div className={[styles.summaryRow, styles.totalRow].join(' ')}>

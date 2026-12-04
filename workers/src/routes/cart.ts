@@ -1,3 +1,4 @@
+import { machineLane } from '../../../shared/scratch/catalog';
 import type { Env, SessionData } from '../types';
 
 function json(data: unknown, status = 200) {
@@ -49,6 +50,7 @@ export async function handleCart(
   // POST /cart/items
   if (path === '/cart/items' && request.method === 'POST') {
     const body = await request.json() as { product_id: string; quantity: number };
+    if (machineLane(body.product_id)>=0) return json({error:'自動機はチケット交換専用です'},400);
     const cart = await getCart();
     cart[body.product_id] = (cart[body.product_id] ?? 0) + (body.quantity ?? 1);
     await saveCart(cart);
@@ -61,6 +63,7 @@ export async function handleCart(
     const productId = itemMatch[1];
     const body = await request.json() as { quantity: number };
     const cart = await getCart();
+    if (body.quantity>0 && machineLane(productId)>=0) return json({error:'自動機はチケット交換専用です'},400);
     if (body.quantity <= 0) {
       delete cart[productId];
     } else {

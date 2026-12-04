@@ -1,3 +1,5 @@
+import { machineLane } from '../../shared/scratch/catalog';
+import { MachineExchange } from '../components/product/MachineExchange';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Star, ShoppingCart, Shield, ChevronLeft, ChevronRight, Truck, Clock, Lock, User, Edit3, CheckCircle, Heart, ListPlus } from 'lucide-react';
@@ -223,6 +225,7 @@ export const ProductDetail: React.FC = () => {
 
   if (id !== loadedProductId) return <div className={styles.loading} role="status" aria-label="商品を読み込み中"><div /></div>;
   if (!product) return <div className={styles.loading}>商品が見つかりませんでした</div>;
+  const lane=machineLane(product.id);
 
   return (
     <div className={styles.page}>
@@ -298,7 +301,7 @@ export const ProductDetail: React.FC = () => {
               <span className={styles.reviewCount}>({product.review_count}件の評価)</span>
             </div>
 
-            <div className={styles.priceRow}>
+            {lane>=0 ? <p>専用購入チケット1枚で引換</p> : <><div className={styles.priceRow}>
               <span className={styles.priceValue}>{formatPrice(product.price)}</span>
               <span className={styles.taxLabel}>税込</span>
             </div>
@@ -307,6 +310,7 @@ export const ProductDetail: React.FC = () => {
               <span className={styles.pointsNote}>(1%ポイント還元)</span>
             </div>
 
+            </>}
             {product.is_featured === 1 && (
               <div className={styles.primeBanner}>
                 <span className={styles.primeLogo}>Prime</span>
@@ -344,7 +348,7 @@ export const ProductDetail: React.FC = () => {
             <div className={styles.aboutItem}>
               <h3>この商品について</h3>
               <div className={styles.description}>
-                {product.description ? (
+                {lane>=0 ? <p>スクラッチ工房の強化画面で専用チケットを取得し、この商品ページで自動機に交換できます。</p> : product.description ? (
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{product.description}</ReactMarkdown>
                 ) : (
                   <p>説明なし</p>
@@ -356,7 +360,7 @@ export const ProductDetail: React.FC = () => {
           {/* Column 3: Buy Box */}
           <div className={styles.buyBox}>
             <div className={styles.buyBoxInner}>
-              <div className={styles.buyBoxPrice}>{formatPrice(product.price)}</div>
+              {lane>=0 ? (user ? <MachineExchange key={user.id+product.id} lane={lane}/> : <Link to="/">ログインしてチケットを確認</Link>) : <><div className={styles.buyBoxPrice}>{formatPrice(product.price)}</div>
               <div className={styles.buyBoxPoints}>{calcPoints(product.price).toLocaleString()}pt <span>(1%)</span></div>
               
               <div className={styles.buyBoxDivider} />
@@ -427,6 +431,7 @@ export const ProductDetail: React.FC = () => {
 
               <div className={styles.buyBoxDivider} />
 
+              </>}
               <div className={styles.buyBoxLinks}>
                 <button
                   className={styles.buyBoxLink}
@@ -610,7 +615,7 @@ export const ProductDetail: React.FC = () => {
       </div>
 
       {/* Mobile Sticky Footer */}
-      <div className={styles.mobileFooter}>
+      {lane<0 && <div className={styles.mobileFooter}>
         <div className={styles.mobileFooterPrice}>{formatPrice(product.price)}</div>
         <button
           className={styles.mobileFooterBtn}
@@ -627,7 +632,7 @@ export const ProductDetail: React.FC = () => {
         >
           今すぐ買う
         </button>
-      </div>
+      </div>}
     </div>
   );
 };

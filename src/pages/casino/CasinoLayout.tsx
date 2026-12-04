@@ -8,7 +8,7 @@ export function CasinoLayout() {
   const path = useLocation().pathname.replace(/\/$/, '');
   const isLobby = path === '/finance/casino';
   const online = casinoInvitePaths.includes(path);
-  const standalone = [cyberOverrideId, meltdownId].some((id) => path === `/finance/casino/slots/${id}`);
+  const standalone = path === '/finance/casino/scratch' || [cyberOverrideId, meltdownId].some((id) => path === `/finance/casino/slots/${id}`);
 
   return (
     <FinanceShell

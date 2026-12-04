@@ -1,3 +1,4 @@
+import { machineLane } from '../../../shared/scratch/catalog';
 import type { Env, SessionData } from '../types';
 
 function json(data: unknown, status = 200) {
@@ -64,6 +65,8 @@ export async function handleOrders(
     };
 
     if (!body.items?.length) return json({ error: '商品が選択されていません' }, 400);
+
+    if (body.payment_method === 'scratch_ticket' || body.items.some(item => machineLane(item.product_id) >= 0)) return json({error:'自動削り機は商品ページでチケットと引き換えてください'},400);
 
     // Calculate total and validate stock
     let total = 0n;
@@ -196,9 +199,13 @@ export async function handleOrders(
     const orderId = returnMatch[1];
     const order = await env.DB.prepare(
       'SELECT * FROM orders WHERE id = ? AND buyer_user_id = ?'
-    ).bind(orderId, session.userId).first<{ id: string; status: string; total_amount: string; buyer_user_id: string; created_at: string }>();
+    ).bind(orderId, session.userId).first<{ id: string; status: string; payment_method: string; total_amount: string; buyer_user_id: string; created_at: string }>();
 
     if (!order) return json({ error: '注文が見つかりません' }, 404);
+    if (order.payment_method === 'scratch_ticket') {
+      await env.DB.prepare("UPDATE orders SET status='returned', updated_at=datetime('now') WHERE id=? AND buyer_user_id=? AND status='delivered'").bind(order.id,session.userId).run();
+      return json(await env.DB.prepare('SELECT * FROM orders WHERE id=? AND buyer_user_id=?').bind(order.id,session.userId).first());
+    }
     // 配達完了かどうかは created_at からの経過時間で判断（DB status は 'ordered' のまま）
     const isoStr = order.created_at.replace(' ', 'T') + 'Z';
     const elapsedSec = (Date.now() - new Date(isoStr).getTime()) / 1000;
