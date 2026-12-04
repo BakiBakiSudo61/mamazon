@@ -1,4 +1,4 @@
-import { slotLines } from './slots';
+import { fiveSlotLines as lines } from './slots';
 
 export const cyberOverrideId = 'cyber-override';
 export const cyberOverrideName = 'CYBER OVERRIDE';
@@ -22,13 +22,7 @@ export type Mode =
   | { name: 'OVERCLOCK'; chain: number }
   | { name: 'ROOT ACCESS'; turns: number };
 
-export const lines = [
-  { id: 'top', label: '上段', rows: [0, 0, 0] },
-  slotLines[0],
-  { id: 'bottom', label: '下段', rows: [2, 2, 2] },
-  slotLines[1],
-  slotLines[2],
-] as const;
+export { lines };
 
 const initialCredits = 1000n;
 export const normal: Mode = { name: 'NORMAL', streak: 0 };

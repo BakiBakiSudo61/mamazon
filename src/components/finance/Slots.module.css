@@ -20,7 +20,7 @@
 .sound { background: transparent; font-size: .83rem; cursor: pointer; }
 .sound[aria-pressed='true'] { color: var(--metal-light); border-color: var(--metal); }
 .back:hover, .sound:hover { background: var(--f-surface-2); }
-.cabinetList { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cabinetList { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .cabinetChoice {
   display: grid;
   align-content: end;
@@ -58,7 +58,7 @@
 .cabinetCopy p { margin: 0; color: #fff3e3; font-size: .83rem; line-height: 1.5; }
 .cabinetCopy > span { display: flex; align-items: center; justify-content: space-between; min-height: 40px; border-top: 1px solid var(--metal); margin-top: 3px; color: var(--metal-light); font-size: .82rem; font-weight: 720; }
 
-@media (min-width: 681px) and (max-width: 900px) { .cabinetList { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 681px) and (max-width: 980px) { .cabinetList { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 681px) { .cabinetCopy p { min-height: 3em; } }
 @media (max-width: 680px) {
   .cabinetList { grid-template-columns: 1fr; }
@@ -108,7 +108,14 @@
   --cabinet-base: #090f19;
   background: linear-gradient(0deg, #090d16 4%, #090d16dc 40%, #06101c12 88%), var(--cabinet-art) center / cover;
 }
-.cabinetChoice[data-cabinet='cyber-override'] img { display: block; width: 100%; height: auto; }
+.cabinetChoice[data-cabinet='all-in-meltdown'] {
+  --cabinet-art: url('../../assets/all-in-meltdown/casino.webp');
+  --metal: #bb6265;
+  --metal-light: #ffd187;
+  --cabinet-base: #380e17;
+  background: linear-gradient(0deg, #1a0508 4%, #1a0508e3 40%, #1a05081a 88%), var(--cabinet-art) center / cover;
+}
+.cabinetChoice:is([data-cabinet='cyber-override'], [data-cabinet='all-in-meltdown']) img { display: block; width: 100%; height: auto; }
 
 .machine {
   position: relative;
