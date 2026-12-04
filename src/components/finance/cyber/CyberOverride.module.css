@@ -193,7 +193,7 @@
 .bets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 14px 0 5px; padding: 0; border: 0; min-width: 0; }
 .bets legend { padding: 0; margin-bottom: 6px; font-size: .78rem; color: var(--muted); }
 .wager { font-size: .75rem; color: var(--muted); margin: 5px 0 12px; }
-.wager strong { overflow-wrap: anywhere; min-width: 0; }
+.wager span:last-child { min-width: 0; overflow-wrap: anywhere; text-align: end; }
 .mainControls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .game .primary { grid-column: 1 / -1; min-height: 50px; color: #051119; background: var(--cyan); border-color: var(--cyan); font-weight: 900; }
 .game .primary:hover:not(:disabled) { color: #051119; background: #a0fbff; }
