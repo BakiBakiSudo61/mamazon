@@ -107,7 +107,7 @@ function SpinReceipt({ spin }: { spin: MeltdownSpin }) {
   const totalWon = spin.payout + spin.miracle;
   return (
     <section className={styles.spinResult} aria-label="スピン結果">
-      <h3 role="status">{spin.miracle > 0n ? 'MIRACLE REVERSAL' : spin.symbol?.label ?? 'ハズレ'}</h3>
+      <h3><span role="status">{spin.miracle > 0n ? 'MIRACLE REVERSAL' : spin.symbol?.label ?? 'ハズレ'}</span></h3>
       <dl>
         <div><dt>BET</dt><dd>{yen(spin.stake)}</dd></div>
         {spin.seized > 0n && <div><dt>没収</dt><dd>{yen(-spin.seized)}</dd></div>}
@@ -283,8 +283,8 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
             )}
           </div>
           <div className={styles.boardFooter}>
-            <span>横3本・斜め2本</span>
-            <strong>{slow ? 'ALL-IN' : danger ? '資産残り20%未満' : active ? '抽選結果を表示中' : '5ライン'}</strong>
+            <span>5ライン（横3本・斜め2本）</span>
+            {active || danger ? <strong>{slow ? 'ALL-IN' : danger ? '資産残り20%未満' : '抽選結果を表示中'}</strong> : null}
           </div>
         </div>
         <div className={styles.side}>
