@@ -14,6 +14,9 @@ import {
 } from '../../../../shared/cyberSlot';
 import { loadSession, saveSession } from './cyberSlot';
 import { coinBurst, cutIn, ensureCasinoFonts, flash, popText, shake } from '../fx/casinoFx';
+
+/** OVERCLOCK 中に画面端を流れるハッキングログ（装飾） */
+const edgeLog = ['> inject payload', '0x7F3A..OK', 'bypass fw-04', 'sudo -s', 'TRACE: lost', '> dump /vault', 'ACK 200', 'cache sync', 'port 443 open', 'rootkit armed', '0xDEADBEEF', 'proxy hop 7'];
 import styles from './CyberOverride.module.css';
 
 const columns = [0, 1, 2] as const;
@@ -383,6 +386,22 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
     seen.current = { number: round.number, stage: round.stage, stopped: round.stopped.length };
     if (reduced) return;
     const board = boardRef.current;
+    /* 回転開始：RGBずれのグリッチ前兆。期待度が高いほど回数が増える。先バレは枠が赤く光る */
+    if (!before && (round.stage === 'rolling' || round.stage === 'freeze')) {
+      const heat = round.result.freeze ? 4 : round.result.alert ? 3 : round.result.reach ? 2 : Math.random() < .35 ? 1 : 0;
+      for (let i = 0; i < heat; i++) {
+        board?.animate([
+          { filter: 'none', transform: 'none' },
+          { filter: 'drop-shadow(-5px 0 #ff003c) drop-shadow(5px 0 #00f0ff)', transform: `translateX(${i % 2 ? -3 : 3}px) skewX(${i % 2 ? 2 : -2}deg)` },
+          { filter: 'none', transform: 'none' },
+        ], { duration: 160, delay: i * 210, easing: 'steps(3)' });
+      }
+      if (round.result.alert) {
+        flash('#ff003c', .4);
+        shake(cabinetRef.current, 6, 300);
+        popText(board, 'WARNING', { theme: 'cyber', tone: 'bad', size: 30 });
+      }
+    }
     if (round.stopped.length > (before?.stopped ?? 0)) {
       shake(board, round.stopped.length === 3 ? 4 : 2.5, 150);
       const reel = board?.querySelectorAll('[role="group"]')[round.last ?? 0];
@@ -398,8 +417,12 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
         shake(cabinetRef.current, 10, 520);
         break;
       case 'override':
-        flash('#fff', .55);
-        coinBurst(board, 30, { theme: 'cyber', spread: 1.3 });
+        /* 激しいグリッチ → 暗転 → 虹色の SYSTEM OVERRIDE */
+        flash('#000', .95);
+        window.setTimeout(() => {
+          flash('#fff', .55);
+          coinBurst(board, 30, { theme: 'cyber', spread: 1.3 });
+        }, 220);
         break;
       case 'bug':
         flash('#ff003c', .35);
@@ -511,6 +534,13 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
             </div>}
             <p role="status">{log}</p>
           </div>
+          {bonus && !reduced && <div className={styles.edgeLogs} aria-hidden="true">
+            {[0, 1].map((side) => (
+              <div key={side} data-side={side ? 'right' : 'left'}>
+                {[...edgeLog, ...edgeLog].map((line, index) => <span key={index}>{line}</span>)}
+              </div>
+            ))}
+          </div>}
           {stage === 'freeze' && <div className={styles.fatal}>FATAL ERROR <span>SYSTEM_HALTED 0x00000777</span></div>}
           {stage === 'override' && <div className={styles.override}>SYSTEM OVERRIDE</div>}
         </div>

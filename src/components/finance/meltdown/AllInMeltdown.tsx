@@ -262,7 +262,11 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
       crackOn(board, 1.8);
       shake(cabinetRef.current, 14, 620);
     } else if (round.phase === 'miracle') {
-      flash('#ffe8a3', .85);
+      /* 破産スタンプの上から画面がひび割れて砕け、金の紙吹雪で逆転 */
+      crackOn(board, 2.4);
+      crackOn(board, 1.6);
+      shake(cabinetRef.current, 16, 500);
+      window.setTimeout(() => flash('#ffe8a3', .9), 260);
       coinBurst(board, 54, { theme: 'market', spread: 1.7, confetti: true });
     } else if (round.phase === 'result') {
       const gained = spin.payout + spin.miracle;
@@ -314,6 +318,7 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
           </button>
         </div>
       </div>
+      {danger && !reduced && <div className={styles.dangerEdges} data-critical={session.balance < startingBalance / 10n} aria-hidden="true" />}
       <div className={styles.layout}>
         <div ref={cabinetRef} className={styles.cabinet} data-danger={danger} data-slow={slow}
           data-liquidation={round?.phase === 'stamp'}>
@@ -324,7 +329,10 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
           </header>
           <div ref={balanceRef} className={styles.balance} role="status">
             <span>仮想資産</span>
-            <strong key={session.balance.toString()} data-falling={falling} data-debt={session.balance < 0n}>{yen(session.balance)}</strong>
+            <strong key={session.balance.toString()} data-falling={falling} data-debt={session.balance < 0n}>
+              {yen(session.balance)}
+              {falling && !reduced && <span className={styles.drips} aria-hidden="true"><i /><i /><i /><i /></span>}
+            </strong>
           </div>
           <div ref={boardRef} className={styles.boardFrame} data-phase={round?.phase ?? 'idle'}
             data-win={result ? result.miracle > 0n || result.symbol?.id === 'god' ? 'jackpot' : result.payout > 0n ? 'hit' : undefined : undefined}>

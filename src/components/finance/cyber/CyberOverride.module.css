@@ -311,3 +311,28 @@
 @keyframes jackpot-glow { to { box-shadow: 0 0 60px #ffe47baa, 0 0 110px #ff4fd877; } }
 @keyframes hit-pulse { to { transform: scale(1.08); filter: drop-shadow(0 0 16px #00f0ff); } }
 @keyframes stop-blink { to { box-shadow: 0 0 20px #00f0ff88, inset 0 0 16px #00f0ff44; } }
+
+/* OVERCLOCK・ROOT ACCESS：画面端を流れ続けるハッキングログ */
+.edgeLogs { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.edgeLogs > div {
+  position: absolute;
+  top: 0;
+  display: grid;
+  gap: 6px;
+  width: 7.5em;
+  font-size: .62rem;
+  line-height: 1.2;
+  color: #ff9fffaa;
+  text-shadow: 0 0 6px #ff4fd8;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.edgeLogs > div[data-side='left'] { left: 4px; }
+.edgeLogs > div[data-side='right'] { right: 4px; text-align: end; color: #7cf8ffaa; text-shadow: 0 0 6px #00f0ff; }
+@media (prefers-reduced-motion: no-preference) {
+  .edgeLogs > div { animation: log-fall 3.2s linear infinite; }
+  .edgeLogs > div[data-side='right'] { animation-duration: 2.6s; }
+  .override { animation: takeover .45s ease-out both, rainbow 1.2s linear infinite; background-size: 200% 100%, auto; }
+}
+@keyframes log-fall { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+@keyframes rainbow { to { background-position: 200% 0, 0 0; } }
