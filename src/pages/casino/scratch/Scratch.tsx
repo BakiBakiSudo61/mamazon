@@ -1,5 +1,7 @@
 import { parseFinance } from '../../../../shared/financeAmount';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
+import { useCasinoSound } from '../../../components/finance/fx/casinoFx';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
 import { useScratchAccount } from './useScratchAccount';
@@ -41,6 +43,8 @@ function Desk() {
   const [tab, setTab] = useState<'cards' | 'upgrades' | 'machines'>('cards');
   const [group, setGroup] = useState(1);
   const [selected, setSelected] = useState<CardId>('lucky');
+  const [soundOn, toggleSound] = useCasinoSound();
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 150);
     return () => clearInterval(timer);
@@ -89,26 +93,42 @@ function Desk() {
           <h2>スクラッチ工房</h2>
           <p>銀箔を削って賞金を集め、15種類のカードを解放しよう。</p>
         </div>
+        <button type="button" className="scratch-sound" aria-pressed={soundOn} onClick={toggleSound}>
+          {soundOn ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />} 効果音
+        </button>
       </header>
       <div className="scratch-stats">
         {[
-          ['所持金', fmt(g.money) + ' G'],
-          ['プレイポイント', fmt(g.pp) + ' PP'],
-          ['累計PP', fmt(g.lifetime)],
-          ['ジャックポット', fmt(g.pool) + ' G'],
-        ].map(([label, v]) => (
-          <div key={label}>
+          ['所持金', fmt(g.money), 'G', 'money'],
+          ['プレイポイント', fmt(g.pp), 'PP', 'pp'],
+          ['累計PP', fmt(g.lifetime), 'PP', 'life'],
+          ['ジャックポット', fmt(g.pool), 'G', 'pool'],
+        ].map(([label, v, unit, kind]) => (
+          <div key={label} data-kind={kind}>
             <small>{label}</small>
-            <strong>{v}</strong>
+            <strong>{v}<span>{unit}</span></strong>
           </div>
         ))}
       </div>
-      <div className="scratch-buffs" data-fever={now < g.feverEnd}>
-        フィーバー{' '}
-        {remaining(g.feverEnd) ? remaining(g.feverEnd) + '秒' : g.gauge + '%'}／
-        コイン {['10円', '100円', '500円', '金貨', 'ダイヤ'][g.levels.material]}
-        {remaining(g.clockEnd) > 0 &&
-          'オーバークロック ' + remaining(g.clockEnd) + '秒'}
+      <div className="scratch-buffs">
+        <span className="buff-chip buff-fever" data-on={now < g.feverEnd}>
+          <b>フィーバー</b>
+          {now < g.feverEnd ? (
+            <span>残り {remaining(g.feverEnd)} 秒 · 配当2倍</span>
+          ) : (
+            <>
+              <span className="buff-gauge" aria-hidden="true"><i style={{ width: g.gauge + '%' }} /></span>
+              <span>{g.gauge}%</span>
+            </>
+          )}
+        </span>
+        <span className="buff-chip" data-coin={g.levels.material}>
+          <i className="coin-dot" aria-hidden="true" />
+          <b>コイン</b> {['10円玉', '100円玉', '500円玉', '金貨', 'ダイヤ'][g.levels.material]}
+        </span>
+        {remaining(g.clockEnd) > 0 && (
+          <span className="buff-chip" data-on="true"><b>オーバークロック</b> 残り {remaining(g.clockEnd)} 秒</span>
+        )}
       </div>
       {error && (
         <p role="alert">
@@ -144,7 +164,7 @@ function Desk() {
       <div className="scratch-columns">
         <section className="scratch-work">
           <h3>手削りデスク</h3>
-          <article className="scratch-ticket">
+          <article className="scratch-ticket" data-coin={g.levels.material}>
             <div
               className="scratch-cover"
               key={id}
@@ -161,7 +181,30 @@ function Desk() {
             <p>{card(id).rule}</p>
             {t ? (
               <>
-                <Playfield id={id} face={t.face}>
+                <Playfield
+                  id={id}
+                  face={t.face}
+                  panelRef={panel}
+                  overlay={t.ready && (id === 'monty' || id === 'roulette') ? (
+                    <div className="scratch-choices" data-card={id}>
+                      {t.face.map((label, i) => (
+                        <button
+                          key={i}
+                          data-state={t.opened === i ? 'open' : t.used.includes(i) ? 'used' : t.choice === i ? 'chosen' : undefined}
+                          disabled={busy || t.opened === i || t.used.includes(i)}
+                          onClick={() => void send({ type: 'choose', serial: t.serial, n: i })}
+                        >
+                          <b>{label}</b>
+                          <small>
+                            {t.opened === i ? 'ハズレ' : t.used.includes(i) ? '+200万G'
+                              : id === 'roulette' ? '引く'
+                              : t.choice === i ? 'このまま' : t.choice >= 0 ? '乗り換え' : '選ぶ'}
+                          </small>
+                        </button>
+                      ))}
+                    </div>
+                  ) : undefined}
+                >
                   {!t.ready && (
                     <Foil
                       key={t.serial + generation}
@@ -173,7 +216,7 @@ function Desk() {
                     />
                   )}
                 </Playfield>
-                <small>
+                <small className="scratch-progress">
                   {t.ready
                     ? '銀箔を削りました'
                     : '指・マウスで削る ' +
@@ -183,30 +226,13 @@ function Desk() {
                     t.started > 0 &&
                     ' ／ 残り' + remaining(t.started + 5000) + '秒'}
                 </small>
-                {t.ready && (id === 'monty' || id === 'roulette') && (
-                  <div className="scratch-choices">
-                    {t.face.map((_, i) => (
-                      <button
-                        key={i}
-                        disabled={t.opened === i || t.used.includes(i)}
-                        onClick={() =>
-                          void send({ type: 'choose', serial: t.serial, n: i })
-                        }
-                      >
-                        {i + 1}{' '}
-                        {t.opened === i
-                          ? 'ハズレ'
-                          : t.choice === i
-                            ? '続投'
-                            : t.used.includes(i)
-                              ? '獲得済'
-                              : t.choice >= 0
-                                ? '乗換'
-                                : ''}
-                      </button>
-                    ))}
-                  </div>
+                {t.ready && id === 'monty' && (
+                  <p className="scratch-hint">{t.choice < 0 ? '扉を1つ選んでください。' : 'ハズレの扉が開きました。このまま続けるか、乗り換えるか選んでください。'}</p>
                 )}
+                {t.ready && id === 'roulette' && (
+                  <p className="scratch-hint">ドクロ以外を引くたびに +200万G。いつでも利確できます。</p>
+                )}
+                <div className="scratch-actions">
                 {t.ready && ['double', 'blackjack'].includes(id) && (
                   <button
                     onClick={() =>
@@ -221,6 +247,7 @@ function Desk() {
                     t.prize > 0 &&
                     ['double', 'blackjack', 'roulette'].includes(id))) && (
                   <button
+                    className="scratch-cash"
                     onClick={() =>
                       void send({ type: 'cash', serial: t.serial })
                     }
@@ -228,11 +255,12 @@ function Desk() {
                     利確する {id !== 'area' && fmt(t.prize) + ' G'}
                   </button>
                 )}
+                </div>
               </>
             ) : (
               <>
                 {g.lastId === id && g.result ? (
-                  <Playfield id={id} face={g.lastFace} />
+                  <Playfield id={id} face={g.lastFace} settled panelRef={panel} />
                 ) : (
                   <img
                     className="scratch-foil-preview"
@@ -254,13 +282,13 @@ function Desk() {
               </>
             )}
           </article>
-          <Payout game={g} />
+          <Payout game={g} panel={panel} />
           {!t && g.money < 100 && (
-            <button onClick={() => buy('rescue')}>
+            <button className="scratch-rescue" onClick={() => buy('rescue')}>
               無料の救済スクラッチを引く
             </button>
           )}
-          <small>アカウントに自動保存。GとPPはスクラッチ専用です。</small>
+          <small className="scratch-note">アカウントに自動保存。GとPPはスクラッチ専用です。</small>
         </section>
         <section className="scratch-catalog">
           <nav aria-label="工房メニュー">
