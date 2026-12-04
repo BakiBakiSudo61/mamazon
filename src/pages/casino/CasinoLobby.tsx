@@ -20,7 +20,7 @@ const online: Game[] = [
 
 const solo: Game[] = [
   { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×11.7' },
-  { to: 'slots', icon: Dices, name: 'スロット', description: '3種類の台から選び、中央と斜めの3ラインで勝負。', note: '最大 ×90' },
+  { to: 'slots', icon: Dices, name: 'スロット', description: '4台から選択。CYBER OVERRIDEは専用クレジットで遊べます。', note: '最大 ×100' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
   { to: 'blackjack', icon: Spade, name: 'ブラックジャック', description: 'ディーラーより21に近づける。', note: 'BJ ×2.5' },
   { to: 'horseracing', icon: Flag, name: '競馬', description: '単勝・馬連・三連単に挑戦。' },
@@ -71,7 +71,7 @@ export function CasinoLobby() {
           <p>ファイナンス残高を使用</p>
         </div>
         <div className={`${styles.grid} ${styles.soloGrid}`}>{solo.map((game) => <GameLink key={game.to} game={game} singlePlayer />)}</div>
-        <p className={styles.footnote}>ゲームには架空のポイントを使用します。ひとり用の勝ち分には累進課税がかかります。</p>
+        <p className={styles.footnote}>ゲームには架空のポイントを使用します。ファイナンス残高を直接使うゲームでは勝ち分に累進課税がかかる場合があります。</p>
       </section>
     </div>
   );

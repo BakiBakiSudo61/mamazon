@@ -1,3 +1,4 @@
+import { handleCyberSlot } from './cyberSlot';
 import type { Env } from '../types';
 import { getSession } from '../middleware/auth';
 import { isSlotMachine, scoreSlotBoard, slotMultiplier, slotSymbols, type SlotBoard, type SlotReel } from '../../../shared/slots';
@@ -278,6 +279,18 @@ function applyProgressiveTax(profit: number): { afterTax: number; taxAmount: num
   return { afterTax: profit - tax, taxAmount: tax };
 }
 
+// Apply deltas to the current row so exchanges and other finance operations can settle concurrently.
+function financeDelta(db: D1Database, userId: string, delta: number, minimum = 0) {
+  return db.prepare(`UPDATE users
+    SET finance_balance = CAST(CAST(finance_balance AS NUMERIC) + ? AS TEXT)
+    WHERE id = ? AND CAST(finance_balance AS NUMERIC) >= ? RETURNING finance_balance`)
+    .bind(delta, userId, minimum);
+}
+
+function balanceShortfall() {
+  return json({ error: 'ファイナンス残高が不足しています' }, 400);
+}
+
 // ─── インフレ率（日次 -0.1%/日）────────────────────────────────────────────────
 async function applyDailyInflation(env: Env, userId: string, balance: number): Promise<number> {
   const key = `inflation:${userId}`;
@@ -288,8 +301,16 @@ async function applyDailyInflation(env: Env, userId: string, balance: number): P
     if (fullDays >= 1) {
       const deduction = Math.floor(balance * (1 - Math.pow(0.999, fullDays)));
       if (deduction > 0) {
-        balance = Math.max(0, balance - deduction);
-        await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(balance.toString(), userId).run();
+        const updated = await env.DB.prepare(`UPDATE users
+          SET finance_balance = CAST(CAST(finance_balance AS NUMERIC) - ? AS TEXT)
+          WHERE id = ? AND CAST(finance_balance AS INTEGER) = ? RETURNING finance_balance`)
+          .bind(deduction, userId, balance).first<{ finance_balance: string }>();
+        if (!updated) {
+          const current = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?')
+            .bind(userId).first<{ finance_balance: string }>();
+          return Number(current?.finance_balance ?? 0);
+        }
+        balance = Number(updated.finance_balance);
       }
       await env.SESSIONS.put(key, now.toString(), { expirationTtl: 30 * 86400 });
     }
@@ -362,6 +383,8 @@ export async function handleFinance(path: string, request: Request, env: Env, se
   }
 
   const userId = session.userId;
+  const cyber = await handleCyberSlot(path, request, env.DB, userId);
+  if (cyber) return cyber;
 
   if (request.method === 'POST') {
     // --- Casino: High & Low ---
@@ -397,7 +420,6 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         win = true;
       }
 
-      let newBalance = finBal;
       let payout = 0;
       let taxAmount = 0;
       if (win) {
@@ -405,14 +427,13 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         const taxed = applyProgressiveTax(rawPayout - amount);
         taxAmount = taxed.taxAmount;
         payout = amount + taxed.afterTax;
-        newBalance = finBal - amount + payout;
       } else if (draw) {
         payout = amount; // return stake
-      } else {
-        newBalance = finBal - amount;
       }
 
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const settled = await financeDelta(env.DB, userId, payout - amount, amount).first<{ finance_balance: string }>();
+      if (!settled) return balanceShortfall();
+      const newBalance = Number(settled.finance_balance);
 
       return json({ newCard, result: win ? 'win' : draw ? 'draw' : 'lose', payout, newBalance, odds: parseFloat(odds.toFixed(2)), taxAmount });
     }
@@ -485,11 +506,14 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       }
 
       const betId = crypto.randomUUID();
-      await env.DB.prepare('INSERT INTO horse_bets (id, user_id, race_id, horse_index, horse_index_2, horse_index_3, bet_type, amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(betId, userId, raceId, horseIndex, horseIndex2 ?? null, (horseIndex3 ?? null), type, amt).run();
-
-      const newBalance = finBal - amt;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const [settled] = await env.DB.batch<{ finance_balance: string }>([
+        financeDelta(env.DB, userId, -amt, amt),
+        env.DB.prepare(`INSERT INTO horse_bets (id, user_id, race_id, horse_index, horse_index_2, horse_index_3, bet_type, amount)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`)
+          .bind(betId, userId, raceId, horseIndex, horseIndex2 ?? null, horseIndex3 ?? null, type, amt),
+      ]);
+      if (!settled.results[0]) return balanceShortfall();
+      const newBalance = Number(settled.results[0].finance_balance);
 
       return json({ success: true, newBalance, betId });
     }
@@ -558,9 +582,8 @@ export async function handleFinance(path: string, request: Request, env: Env, se
 
       let newBalance = 0;
       if (totalClaimed > 0) {
-        const user = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?').bind(userId).first<{ finance_balance: string }>();
-        newBalance = parseInt(user?.finance_balance || '0') + totalClaimed;
-        await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+        const settled = await financeDelta(env.DB, userId, totalClaimed).first<{ finance_balance: string }>();
+        newBalance = Number(settled?.finance_balance ?? 0);
       }
 
       return json({ success: true, claimedAmount: totalClaimed, newBalance });
@@ -612,8 +635,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         }
       }
 
-      const newBalance = finBal - amount + payout;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const settled = await financeDelta(env.DB, userId, payout - amount, amount).first<{ finance_balance: string }>();
+      if (!settled) return balanceShortfall();
+      const newBalance = Number(settled.finance_balance);
 
       return json({ winner: winningHorse, runnerUp, thirdPlace, horses, payout, newBalance });
     }
@@ -663,8 +687,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         taxAmount = taxed.taxAmount;
         actualPayout = amount + taxed.afterTax;
       }
-      const newBalance = finBal - amount + actualPayout;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const settled = await financeDelta(env.DB, userId, actualPayout - amount, amount).first<{ finance_balance: string }>();
+      if (!settled) return balanceShortfall();
+      const newBalance = Number(settled.finance_balance);
 
       return json({ result, resultColor, win, multiplier, payout: actualPayout, newBalance, taxAmount });
     }
@@ -704,8 +729,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         if (!user || finBal < betAmount) return json({ error: 'ファイナンス残高が不足しています' }, 400);
 
         // Reserve the stake immediately so the balance can't be manipulated mid-game
-        const reservedBalance = finBal - betAmount;
-        await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(reservedBalance.toString(), userId).run();
+        const reserved = await financeDelta(env.DB, userId, -betAmount, betAmount).first<{ finance_balance: string }>();
+        if (!reserved) return balanceShortfall();
+        const reservedBalance = Number(reserved.finance_balance);
 
         const playerHand = [drawCard(), drawCard()];
         const dealerHand = [drawCard(), drawCard()];
@@ -722,8 +748,8 @@ export async function handleFinance(path: string, request: Request, env: Env, se
             bjTax = taxed.taxAmount;
             payout = betAmount + taxed.afterTax;
           }
-          const newBalance = reservedBalance + payout;
-          await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+          const settled = await financeDelta(env.DB, userId, payout).first<{ finance_balance: string }>();
+          const newBalance = Number(settled?.finance_balance ?? reservedBalance);
           return json({ hand: playerHand, dealerHand, playerTotal, dealerTotal, result, payout, newBalance, done: true, taxAmount: bjTax });
         }
 
@@ -781,10 +807,8 @@ export async function handleFinance(path: string, request: Request, env: Env, se
           payout = state.amount + taxed.afterTax;
         }
 
-        const user = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?').bind(userId).first<{ finance_balance: string }>();
-        const finBal = parseInt(user?.finance_balance || '0');
-        const newBalance = finBal + payout;
-        await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+        const settled = await financeDelta(env.DB, userId, payout).first<{ finance_balance: string }>();
+        const newBalance = Number(settled?.finance_balance ?? 0);
 
         return json({ hand: state.hand, dealerHand, playerTotal, dealerTotal, result, payout, newBalance, done: true, taxAmount });
       }
@@ -806,8 +830,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       if (!user || finBal < amount) return json({ error: 'ファイナンス残高が不足しています' }, 400);
 
       // Deduct balance now
-      const newBalance = finBal - amount;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const settled = await financeDelta(env.DB, userId, -amount, amount).first<{ finance_balance: string }>();
+      if (!settled) return balanceShortfall();
+      const newBalance = Number(settled.finance_balance);
 
       // Get today's draw date (JST)
       const now = new Date();
@@ -869,9 +894,8 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       }
 
       if (totalPayout > 0) {
-        const user = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?').bind(userId).first<{ finance_balance: string }>();
-        const newBalance = parseInt(user?.finance_balance || '0') + totalPayout;
-        await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+        const settled = await financeDelta(env.DB, userId, totalPayout).first<{ finance_balance: string }>();
+        const newBalance = Number(settled?.finance_balance ?? 0);
         return json({ totalPayout, claimed: claimed.length, newBalance });
       }
 
@@ -895,10 +919,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       if (!user) return json({ error: 'ユーザーが見つかりません' }, 404);
 
       // #10 インフレ適用
-      const finBal = await applyDailyInflation(env, userId, parseInt(user.finance_balance || '0'));
+      await applyDailyInflation(env, userId, parseInt(user.finance_balance || '0'));
       const minedAmount = Math.floor(Math.random() * 401) + 100; // 100 ~ 500
-      const newBalance = finBal + minedAmount;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const settled = await financeDelta(env.DB, userId, minedAmount).first<{ finance_balance: string }>();
+      const newBalance = Number(settled?.finance_balance ?? 0);
       await env.SESSIONS.put(cdKey, Date.now().toString(), { expirationTtl: CD_SEC + 10 });
 
       return json({ minedAmount, newBalance, cooldownSeconds: CD_SEC });
@@ -953,22 +977,17 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const finBal = await applyDailyInflation(env, userId, parseInt(user.finance_balance || '0'));
       if (finBal < totalCost) return json({ error: 'ファイナンス残高が不足しています' }, 400);
 
-      // Check existing portfolio
-      const existing = await env.DB.prepare('SELECT * FROM user_assets WHERE user_id = ? AND asset_id = ?').bind(userId, assetId).first<{ quantity: number, avg_buy_price: number }>();
-
-      if (existing) {
-        const newQuantity = existing.quantity + quantity;
-        const newAvgPrice = ((existing.quantity * existing.avg_buy_price) + (baseTotal + slippageAmount)) / newQuantity;
-        await env.DB.prepare('UPDATE user_assets SET quantity = ?, avg_buy_price = ? WHERE user_id = ? AND asset_id = ?')
-          .bind(newQuantity, newAvgPrice, userId, assetId).run();
-      } else {
-        const id = crypto.randomUUID();
-        await env.DB.prepare('INSERT INTO user_assets (id, user_id, asset_id, quantity, avg_buy_price) VALUES (?, ?, ?, ?, ?)')
-          .bind(id, userId, assetId, quantity, effectivePrice).run();
-      }
-
-      const newBalance = finBal - totalCost;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      const [settled] = await env.DB.batch<{ finance_balance: string }>([
+        financeDelta(env.DB, userId, -totalCost, totalCost),
+        env.DB.prepare(`INSERT INTO user_assets (id, user_id, asset_id, quantity, avg_buy_price)
+          SELECT ?, ?, ?, ?, ? WHERE changes() = 1
+          ON CONFLICT(user_id, asset_id) DO UPDATE SET
+            avg_buy_price = ((user_assets.quantity * user_assets.avg_buy_price) + ?) / (user_assets.quantity + excluded.quantity),
+            quantity = user_assets.quantity + excluded.quantity`)
+          .bind(crypto.randomUUID(), userId, assetId, quantity, effectivePrice, baseTotal + slippageAmount),
+      ]);
+      if (!settled.results[0]) return balanceShortfall();
+      const newBalance = Number(settled.results[0].finance_balance);
 
       return json({ success: true, newBalance, assetId, quantity, price: currentPrice, fee: feeAmount, slippage: slippageAmount, totalCost });
     }
@@ -1010,9 +1029,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const user = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?').bind(userId).first<{ finance_balance: string }>();
       if (!user) return json({ error: 'ユーザーが見つかりません' }, 404);
       // #10 インフレ適用
-      const finBal = await applyDailyInflation(env, userId, parseInt(user.finance_balance || '0'));
-      const newBalance = finBal + totalEarned;
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBalance.toString(), userId).run();
+      await applyDailyInflation(env, userId, parseInt(user.finance_balance || '0'));
+      const settled = await financeDelta(env.DB, userId, totalEarned).first<{ finance_balance: string }>();
+      const newBalance = Number(settled?.finance_balance ?? 0);
 
       return json({ success: true, newBalance, assetId, quantity, price: currentPrice, grossEarned, fee: feeAmount, tax: taxAmount, earned: totalEarned });
     }
@@ -1034,8 +1053,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const newShoppingBalance = shopBal - amount;
       const newFinanceBalance = parseInt(user.finance_balance || '0') + amount;
 
-      await env.DB.prepare('UPDATE users SET balance = ?, finance_balance = ? WHERE id = ?')
-        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), userId).run();
+      const updated = await env.DB.prepare(`UPDATE users SET balance = ?, finance_balance = ?
+        WHERE id = ? AND balance IS ? AND finance_balance IS ? RETURNING id`)
+        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), userId, user.balance, user.finance_balance).first();
+      if (!updated) return json({ error: '残高が更新されました。もう一度お試しください。' }, 409);
 
       return json({ success: true, newBalance: newShoppingBalance, newFinanceBalance });
     }
@@ -1057,8 +1078,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const newFinanceBalance = finBal - amount;
       const newShoppingBalance = parseInt(user.balance || '0') + amount;
 
-      await env.DB.prepare('UPDATE users SET balance = ?, finance_balance = ? WHERE id = ?')
-        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), userId).run();
+      const updated = await env.DB.prepare(`UPDATE users SET balance = ?, finance_balance = ?
+        WHERE id = ? AND balance IS ? AND finance_balance IS ? RETURNING id`)
+        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), userId, user.balance, user.finance_balance).first();
+      if (!updated) return json({ error: '残高が更新されました。もう一度お試しください。' }, 409);
 
       return json({ success: true, newBalance: newShoppingBalance, newFinanceBalance });
     }

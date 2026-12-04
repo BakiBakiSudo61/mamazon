@@ -13,6 +13,8 @@ import { useSlotSound } from './useSlotSound';
 import { coinBurst, cutIn, ensureCasinoFonts, flash, popText, shake } from './fx/casinoFx';
 import kit from './ui/kit.module.css';
 import styles from './Slots.module.css';
+import { cyberOverrideId, cyberOverrideName } from '../../../shared/cyberSlot';
+import { CyberPreview } from './cyber/CyberSymbols';
 
 const symbolLabels: Record<SlotSymbol, string> = {
   '🍎': 'りんご', '🍇': 'ぶどう', '🍒': 'チェリー', '🔔': 'ベル', '💎': 'ダイヤ', '7️⃣': 'セブン',
@@ -78,7 +80,7 @@ function reachLines(board: SlotBoard, stopped: boolean[]) {
 export function SlotSelection() {
   return (
     <div className={styles.slots}>
-      <GameHeader icon={Grid3X3} title="スロットを選ぶ" desc="中央と両斜めの3ライン。絵柄と配当が異なる3台から選べます。" />
+      <GameHeader icon={Grid3X3} title="スロットを選ぶ" desc="絵柄と配当が異なる4台から選べます。" />
       <div className={styles.cabinetList}>
         {slotMachineIds.map((id) => (
           <Link to={`/finance/casino/slots/${id}`} className={styles.cabinetChoice} data-cabinet={id} key={id}>
@@ -92,6 +94,14 @@ export function SlotSelection() {
             </div>
           </Link>
         ))}
+        <Link to={`/finance/casino/slots/${cyberOverrideId}`} className={styles.cabinetChoice} data-cabinet={cyberOverrideId}>
+          <div className={styles.cabinetPreview} aria-hidden="true"><CyberPreview /></div>
+          <div className={styles.cabinetCopy}>
+            <h2>{cyberOverrideName}</h2>
+            <p>5ラインの電脳スロット。無料試遊とクレジット交換に対応。</p>
+            <span>この台で遊ぶ <ArrowUpRight size={17} aria-hidden="true" /></span>
+          </div>
+        </Link>
       </div>
     </div>
   );

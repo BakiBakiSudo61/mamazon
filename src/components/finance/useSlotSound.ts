@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 type Note = [pitch: number, start: number, length: number];
-type Cue = 'spin' | 'stop' | 'reach' | 'hit' | 'big' | 'jackpot';
+type Cue = 'spin' | 'stop' | 'reach' | 'hit' | 'big' | 'jackpot' | 'breach' | 'glitch' | 'override';
 
 const preferenceKey = 'mamazon.slots.sound';
 const tones: Record<Cue, Note[]> = {
@@ -10,6 +10,9 @@ const tones: Record<Cue, Note[]> = {
   reach: [[660, 0, .09], [880, .09, .09], [660, .18, .09], [880, .27, .09], [1175, .36, .22]],
   hit: [[523, 0, .15], [659, .075, .18], [784, .15, .25]],
   big: [[392, 0, .18], [523, .08, .2], [659, .16, .24], [784, .24, .3], [1047, .35, .48]],
+  breach: [[880, 0, .12], [1320, .035, .23], [740, .16, .16]],
+  glitch: [[90, 0, .075], [147, .04, .055], [52, .08, .1]],
+  override: [[55, 0, .5], [220, .02, .25], [330, .09, .3], [440, .16, .35], [659, .24, .5], [880, .33, .7]],
   jackpot: [[392, 0, .2], [523, .08, .25], [659, .16, .25], [784, .24, .3], [1047, .36, .47], [523, .49, .65], [659, .49, .58], [1319, .58, .53]],
 };
 
@@ -18,7 +21,7 @@ function loadPreference() {
   catch { return false; }
 }
 
-export function useSlotSound() {
+export function useSlotSound(cyber = false) {
   const [soundOn, setSoundOn] = useState(loadPreference);
   const enabled = useRef(soundOn);
   const audio = useRef<{ ctx: AudioContext; output: GainNode } | null>(null);
@@ -47,11 +50,23 @@ export function useSlotSound() {
     if (!enabled.current || !graph || document.hidden) return;
     const { ctx, output } = graph;
     const now = ctx.currentTime;
+    if (cue === 'glitch') {
+      const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .15), ctx.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * .1 * (1 - i / samples.length);
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.connect(output);
+      source.start();
+      source.onended = () => source.disconnect();
+    }
     for (const [pitch, delay, length] of tones[cue]) {
       const t = now + delay;
       const oscillator = ctx.createOscillator();
       const envelope = ctx.createGain();
-      oscillator.type = cue === 'stop' ? 'sine' : 'triangle';
+      oscillator.type = cue === 'stop' ? 'sine'
+        : cue === 'breach' || cue === 'override' ? 'sawtooth'
+          : cue === 'glitch' || (cyber && cue === 'spin') ? 'square' : 'triangle';
       oscillator.frequency.value = pitch * (cue === 'stop' ? 1 + reel * .13 : 1);
       envelope.gain.setValueAtTime(.001, t);
       envelope.gain.exponentialRampToValueAtTime(.17, t + .012);
@@ -63,6 +78,25 @@ export function useSlotSound() {
     }
   }
 
+  function playBeat(beat: number, bonus: boolean) {
+    const graph = audio.current;
+    if (!enabled.current || !graph || document.hidden) return;
+    const { ctx, output } = graph;
+    const now = ctx.currentTime;
+    const oscillator = ctx.createOscillator();
+    const envelope = ctx.createGain();
+    const notes = bonus ? [110, 165, 131, 196, 110, 165, 147, 220] : [73, 110, 87, 98];
+    oscillator.type = 'triangle';
+    oscillator.frequency.value = notes[beat % notes.length];
+    envelope.gain.setValueAtTime(.001, now);
+    envelope.gain.exponentialRampToValueAtTime(bonus ? .07 : .035, now + .022);
+    envelope.gain.exponentialRampToValueAtTime(.001, now + .18);
+    oscillator.connect(envelope).connect(output);
+    oscillator.start();
+    oscillator.stop(now + .18);
+    oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
+  }
+
   function toggleSound() {
     enabled.current = !enabled.current;
     setSoundOn(enabled.current);
@@ -72,5 +106,5 @@ export function useSlotSound() {
     if (graph) graph.output.gain.setTargetAtTime(enabled.current ? .33 : 0, graph.ctx.currentTime, .015);
   }
 
-  return { soundOn, prepareSound, playSound, toggleSound };
+  return { soundOn, prepareSound, playSound, playBeat, toggleSound };
 }
