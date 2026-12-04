@@ -3,7 +3,6 @@
 .actionColumn { min-width: 0; display: grid; gap: 1rem; }
 @media (min-width: 820px) {
   .playLayout { grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); }
-  .actionColumn { display: flex; flex-direction: column-reverse; }
 }
 
 .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
@@ -413,3 +412,4 @@
 .autoCounts button[aria-pressed='true'] { background: #655335; border-color: var(--f-gold); color: #fff2d1; }
 .autoStart { min-width: 72px; }
 .autoNote { margin: 0; color: var(--f-muted); font-size: .74rem; }
+.autoKey { margin-inline-start: 6px; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; font: inherit; font-size: .72rem; opacity: .75; }

@@ -276,6 +276,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
 
   /* Enter：待機中は回す、回転中は次のリールを止める（ボタンや入力欄にフォーカスがあるときはそちらを優先） */
   const onEnter = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape' && autoLeft !== null) { setAutoLeft(null); return; }
     if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.closest('button, input, textarea, select, summary, a, [role="textbox"]'))) return;
@@ -384,11 +385,6 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
         </section>
 
         <div className={styles.actionColumn}>
-          {outcome && !spinning && (
-            tier ? <SlotWinResult tier={tier} spin={outcome} />
-              : <ResultBanner kind="lose" title="ハズレ" amount={-outcome.bet} />
-          )}
-
           <section className={`${kit.panel} ${styles.controls}`}>
             <BetSelector value={bet} onChange={setBet} disabled={spinning || autoLeft !== null} />
             {spinning ? (
@@ -415,8 +411,8 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
                   <button type="button" className={`${kit.secondary} ${styles.autoStart}`} onClick={startAuto} disabled={spinning || bet <= 0 || bet > balance}>開始</button>
                 </div>
               ) : (
-                <button type="button" className={`${kit.danger} ${kit.block}`} onClick={() => setAutoLeft(null)}>
-                  <Square size={14} aria-hidden="true" /> オートを止める
+                <button type="button" className={`${kit.danger} ${kit.block}`} onClick={() => setAutoLeft(null)} aria-keyshortcuts="Escape">
+                  <Square size={14} aria-hidden="true" /> オートを止める <kbd className={styles.autoKey}>Esc</kbd>
                 </button>
               )}
               <p className={styles.autoNote}>残高が足りなくなると自動的に止まります。</p>
@@ -436,6 +432,11 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
               </div>
             </details>
           </section>
+          {/* 結果は操作パネルの下。上に差し込むとオート中にボタンの位置が毎回ずれて押せなくなる */}
+          {outcome && !spinning && (
+            tier ? <SlotWinResult tier={tier} spin={outcome} />
+              : <ResultBanner kind="lose" title="ハズレ" amount={-outcome.bet} />
+          )}
         </div>
       </div>
     </div>
