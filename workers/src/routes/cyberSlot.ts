@@ -1,3 +1,4 @@
+import {parseFinance, formatFinance} from '../../../shared/financeAmount';
 import {
   cyberCreditRate, normal, spin,
   type CyberAction, type CyberReceipt, type CyberSpinWire, type CyberWallet, type Mode,
@@ -48,21 +49,6 @@ function readWallet(db: D1Database, userId: string, operationId: string | null =
     LEFT JOIN cyber_wallets ON cyber_wallets.user_id = users.id
     LEFT JOIN cyber_operations ON cyber_operations.user_id = users.id AND cyber_operations.id = ?
     WHERE users.id = ?`).bind(operationId, userId).first<WalletRow>();
-}
-
-function parseFinance(value: string | null) {
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value || '10000');
-  if (!match) return null;
-  const [, sign, whole, fraction = ''] = match;
-  const scale = 10n ** BigInt(fraction.length);
-  const units = BigInt(sign + whole + fraction);
-  return { units, scale };
-}
-
-function formatFinance(units: bigint, scale: bigint) {
-  if (scale === 1n) return units.toString();
-  const positive = units < 0n ? -units : units;
-  return `${units < 0n ? '-' : ''}${positive / scale}.${(positive % scale).toString().padStart(scale.toString().length - 1, '0')}`;
 }
 
 function serializeWallet(row: WalletRow, balance: { units: bigint; scale: bigint }): CyberWallet {

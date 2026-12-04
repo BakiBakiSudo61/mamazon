@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { CELLS, type Ticket } from './game';
+import { CELLS, type Ticket } from '../../../../shared/scratch/game';
 
 type Point = { x: number; y: number };
 export function Foil({

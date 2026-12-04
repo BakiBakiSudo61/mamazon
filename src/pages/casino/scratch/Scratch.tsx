@@ -1,35 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { parseFinance } from '../../../../shared/financeAmount';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
-import { ordersApi } from '../../../api/orders';
+import { useScratchAccount } from './useScratchAccount';
 import {
   cards,
   card,
   machineId,
-  machinePrices,
+  ticketCosts,
+  financeRate,
   tier,
   threshold,
   upgrades,
   type Upgrade,
   type CardId,
-} from './catalog';
+} from '../../../../shared/scratch/catalog';
 import {
-  initialGame,
-  improve,
   upgradeCost,
   price,
   canBuy,
-  tick,
-  scratch,
   progress,
   CELLS,
-  anotherPanel,
-  cash,
-  choose,
-  startManual,
-  loadLane,
-  type Game,
-} from './game';
+} from '../../../../shared/scratch/game';
 import { Foil } from './Foil';
 import './scratch.css';
 
@@ -37,137 +29,57 @@ const upgradeKeys = Object.keys(upgrades) as Upgrade[];
 const fmt = (n: number) => n.toLocaleString('ja-JP');
 export function Scratch() {
   const id = useAuthStore((s) => s.user?.id);
-  return id ? <Desk key={id} user={id} /> : null;
+  return id ? <Desk key={id} /> : null;
 }
-function Desk({ user }: { user: string }) {
-  const key = 'mamazon.scratch.v1.' + user;
-  const [game, setGame] = useState(initialGame);
-  const [active, setActive] = useState(false);
-  const [error, setError] = useState('');
-  const state = useRef(game);
-  const [owned, setOwned] = useState<boolean[]>([]);
-  const [shopError, setShopError] = useState(false);
-  const [refresh, setRefresh] = useState(0);
+function Desk() {
+  const { account, send, busy, error, reload, generation } =
+    useScratchAccount();
+  const [amount, setAmount] = useState('100');
   const [now, setNow] = useState(Date.now);
   const [tab, setTab] = useState<'cards' | 'upgrades' | 'machines'>('cards');
   const [group, setGroup] = useState(1);
   const [selected, setSelected] = useState<CardId>('lucky');
   useEffect(() => {
-    let alive = true;
-    let release = () => {};
-    const held = new Promise<void>((res) => {
-      release = res;
-    });
-    async function open() {
-      if (!alive) return;
-      try {
-        const raw = localStorage.getItem(key);
-        const g: Game = raw ? JSON.parse(raw) : initialGame();
-        if (g.version !== 1 || !Array.isArray(g.lanes)) throw Error();
-        state.current = g;
-        setGame(g);
-        setActive(true);
-        await held;
-      } catch {
-        if (alive)
-          setError(
-            '保存データを読み込めませんでした。ブラウザのストレージ設定を確認してください。',
-          );
-      }
-    }
-    if (navigator.locks) void navigator.locks.request(key, open);
-    else void open();
-    return () => {
-      alive = false;
-      release();
-    };
-  }, [key]);
-  const mutate = useCallback(
-    (fn: (g: Game) => void) => {
-      if (!active || error) return;
-      const g = structuredClone(state.current);
-      fn(g);
-      try {
-        localStorage.setItem(key, JSON.stringify(g));
-        state.current = g;
-        setGame(g);
-      } catch {
-        setError(
-          '進行を保存できません。空き容量を確認して再読み込みしてください。',
-        );
-      }
-    },
-    [active, error, key],
-  );
-  useEffect(() => {
-    let seq = 0;
-    let alive = true;
-    async function sync() {
-      const request = ++seq;
-      try {
-        const { items } = await ordersApi.getCollection();
-        if (alive && request === seq) {
-          setOwned(
-            machinePrices.map((_, i) =>
-              items.some(
-                (p) => p.id === machineId(i) && Number(p.total_qty) > 0,
-              ),
-            ),
-          );
-          setShopError(false);
-        }
-      } catch {
-        if (alive && request === seq) {
-          setOwned([]);
-          setShopError(true);
-        }
-      }
-    }
-    void sync();
-    window.addEventListener('focus', sync);
-    const timer = setInterval(sync, 30000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-      window.removeEventListener('focus', sync);
-    };
-  }, [user, refresh]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const time = Date.now();
-      setNow(time);
-      const g = state.current;
-      if (
-        (g.ticket?.id === 'speed' &&
-          g.ticket.started &&
-          time - g.ticket.started > 5000) ||
-        g.lanes.some(
-          (l, i) =>
-            owned[i] && (l.ticket ? time >= l.due : l.repeat && time >= l.next),
-        )
-      )
-        mutate((s) => tick(s, owned, time));
-    }, 150);
+    const timer = setInterval(() => setNow(Date.now()), 150);
     return () => clearInterval(timer);
-  }, [mutate, owned]);
-  const g = game,
-    t = g.ticket;
+  }, []);
+  useEffect(() => {
+    if (!account || busy || error) return;
+    const { game: g, owned } = account;
+    if (
+      (g.ticket?.id === 'speed' &&
+        g.ticket.started &&
+        now - g.ticket.started > 5000) ||
+      g.lanes.some(
+        (l, i) =>
+          owned[i] && (l.ticket ? now >= l.due : l.repeat && now >= l.next),
+      )
+    )
+      void send({ type: 'tick' });
+  }, [account, now, send, busy, error]);
+  if (!account)
+    return (
+      <p role="status">
+        {error || '工房を読み込み中…'}{' '}
+        {error && <button onClick={reload}>再読み込み</button>}
+      </p>
+    );
+  const { game: g, owned, vouchers, finance } = account;
+  const t = g.ticket;
   const id = t?.id ?? selected;
+  const gold = /^[1-9]\d*$/.test(amount) ? Number(amount) : 0;
+  const cost = Number.isSafeInteger(gold)
+    ? BigInt(gold) * BigInt(financeRate)
+    : 0n;
+  const balance = parseFinance(finance);
   const remaining = (end: number) => Math.max(0, Math.ceil((end - now) / 1000));
   const buy = (id: CardId) => {
     setSelected(id === 'rescue' ? 'lucky' : id);
-    mutate((s) => startManual(s, id, Date.now()));
+    void send({ type: 'buy', id });
   };
-  function buyUpgrade(k: Upgrade) {
-    mutate((s) => improve(s, k));
+  function buyUpgrade(key: Upgrade) {
+    void send({ type: 'upgrade', key });
   }
-  if (!active || error)
-    return (
-      <p role="status">
-        {error ||
-          'デスクを開いています。他のタブでプレイ中の場合は、そのタブを閉じてください。'}
-      </p>
-    );
   return (
     <div className="scratch-desk">
       <header className="scratch-hero">
@@ -196,6 +108,37 @@ function Desk({ user }: { user: string }) {
         {remaining(g.clockEnd) > 0 &&
           'オーバークロック ' + remaining(g.clockEnd) + '秒'}
       </div>
+      {error && (
+        <p role="alert">
+          {error} <button onClick={reload}>再確認</button>
+        </p>
+      )}
+      <details className="scratch-charge">
+        <summary>ファイナンスからGに交換</summary>
+        <p>
+          ファイナンス残高 {finance} 円 · {financeRate}円で1 G
+        </p>
+        <label>
+          受け取るG{' '}
+          <input
+            inputMode="numeric"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
+        <button
+          disabled={
+            busy ||
+            cost === 0n ||
+            !balance ||
+            cost * balance.scale > balance.units ||
+            !Number.isSafeInteger(g.money + gold)
+          }
+          onClick={() => void send({ type: 'charge', gold })}
+        >
+          {cost.toLocaleString()} 円を {fmt(gold || 0)} G に交換
+        </button>
+      </details>
       <div className="scratch-columns">
         <section className="scratch-work">
           <h3>手削りデスク</h3>
@@ -217,11 +160,11 @@ function Desk({ user }: { user: string }) {
                   </div>
                   {!t.ready && (
                     <Foil
-                      key={t.serial}
+                      key={t.serial + generation}
                       ticket={t}
                       size={g.levels.size}
                       reveal={(mask) =>
-                        mutate((s) => scratch(s, t.serial, mask, Date.now()))
+                        void send({ type: 'scratch', serial: t.serial, mask })
                       }
                     />
                   )}
@@ -242,7 +185,9 @@ function Desk({ user }: { user: string }) {
                       <button
                         key={i}
                         disabled={t.opened === i || t.used.includes(i)}
-                        onClick={() => mutate((s) => choose(s, i, Date.now()))}
+                        onClick={() =>
+                          void send({ type: 'choose', serial: t.serial, n: i })
+                        }
                       >
                         {i + 1}{' '}
                         {t.opened === i
@@ -261,10 +206,7 @@ function Desk({ user }: { user: string }) {
                 {t.ready && ['double', 'blackjack'].includes(id) && (
                   <button
                     onClick={() =>
-                      mutate((s) => {
-                        if (s.ticket?.serial === t.serial && s.ticket.ready)
-                          anotherPanel(s.ticket, '？');
-                      })
+                      void send({ type: 'next', serial: t.serial })
                     }
                   >
                     もう一枚削る
@@ -274,7 +216,11 @@ function Desk({ user }: { user: string }) {
                   (t.ready &&
                     t.prize > 0 &&
                     ['double', 'blackjack', 'roulette'].includes(id))) && (
-                  <button onClick={() => mutate((s) => cash(s, Date.now()))}>
+                  <button
+                    onClick={() =>
+                      void send({ type: 'cash', serial: t.serial })
+                    }
+                  >
                     利確する {id !== 'area' && fmt(t.prize) + ' G'}
                   </button>
                 )}
@@ -296,7 +242,7 @@ function Desk({ user }: { user: string }) {
                 )}
                 <button
                   className="scratch-buy"
-                  disabled={!canBuy(g, id, now)}
+                  disabled={busy || !canBuy(g, id, now)}
                   onClick={() => buy(id)}
                 >
                   {g.money < card(id).cost && id === 'devil'
@@ -316,7 +262,7 @@ function Desk({ user }: { user: string }) {
               無料の救済スクラッチを引く
             </button>
           )}
-          <small>このブラウザに自動保存。GとPPはスクラッチ専用です。</small>
+          <small>アカウントに自動保存。GとPPはスクラッチ専用です。</small>
         </section>
         <section className="scratch-catalog">
           <nav aria-label="工房メニュー">
@@ -370,6 +316,33 @@ function Desk({ user }: { user: string }) {
               )}
             </>
           )}
+          {tab === 'upgrades' && (
+            <section>
+              <h3>自動機の購入チケット</h3>
+              <p>
+                号機専用のチケットをPPで取得し、Mamazonの商品ページで引き換えます。
+              </p>
+              {ticketCosts.map((points, i) => (
+                <div className="scratch-lane" key={i}>
+                  <strong>{i + 1}号機</strong>
+                  {owned[i] ? (
+                    '取得済み'
+                  ) : vouchers[i] ? (
+                    <Link to={'/product/' + machineId(i)}>
+                      チケットで引き換える ↗
+                    </Link>
+                  ) : (
+                    <button
+                      disabled={busy || g.pp < points}
+                      onClick={() => void send({ type: 'voucher', lane: i })}
+                    >
+                      {fmt(points)} PPでチケットを取得
+                    </button>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
           {tab === 'upgrades' &&
             upgradeKeys.map((k) => {
               const [name, desc, , max, currency] = upgrades[k],
@@ -403,32 +376,30 @@ function Desk({ user }: { user: string }) {
                 src="/scratch/machine.webp"
                 alt="真鍮のホイールでカードを削る卓上自動機"
               />
-              <p>Mamazonで購入したレーンが使えます。同じ型番は1レーンまで。</p>
-              {shopError && (
-                <p role="alert">
-                  購入状況を確認できませんでした。
-                  <button onClick={() => setRefresh((x) => x + 1)}>
-                    再確認
-                  </button>
-                </p>
-              )}
+              <p>強化でチケットを取得し、Mamazonで引き換えると使えます。</p>
               {g.lanes.map((lane, i) => (
                 <div className="scratch-lane" key={i}>
                   <strong>自動削り機 {i + 1}号</strong>
-                  {owned.length === 0 ? (
-                    <small>購入状況 {shopError ? '不明' : '確認中'}</small>
-                  ) : !owned[i] ? (
-                    <Link to={'/product/' + machineId(i)}>
-                      Mamazonで購入 · {fmt(machinePrices[i])} pt ↗
-                    </Link>
+                  {!owned[i] ? (
+                    vouchers[i] ? (
+                      <Link to={'/product/' + machineId(i)}>
+                        Mamazonで引き換える ↗
+                      </Link>
+                    ) : (
+                      <button onClick={() => setTab('upgrades')}>
+                        購入チケットへ
+                      </button>
+                    )
                   ) : (
                     <>
                       <select
                         aria-label={`レーン${i + 1}のカード`}
                         value={lane.selected}
                         onChange={(e) =>
-                          mutate((s) => {
-                            s.lanes[i].selected = e.target.value as CardId;
+                          void send({
+                            type: 'select',
+                            lane: i,
+                            id: e.target.value as CardId,
                           })
                         }
                       >
@@ -447,9 +418,7 @@ function Desk({ user }: { user: string }) {
                         disabled={
                           !!lane.ticket || !canBuy(g, lane.selected, now)
                         }
-                        onClick={() =>
-                          mutate((s) => loadLane(s, s.lanes[i], Date.now()))
-                        }
+                        onClick={() => void send({ type: 'load', lane: i })}
                       >
                         {lane.ticket ? '稼働中' : '1枚セット'}
                       </button>
@@ -466,8 +435,10 @@ function Desk({ user }: { user: string }) {
                           disabled={!g.levels.refill}
                           checked={lane.repeat}
                           onChange={(e) =>
-                            mutate((s) => {
-                              s.lanes[i].repeat = e.target.checked;
+                            void send({
+                              type: 'repeat',
+                              lane: i,
+                              enabled: e.target.checked,
                             })
                           }
                         />{' '}

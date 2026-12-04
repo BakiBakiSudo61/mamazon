@@ -1,3 +1,4 @@
+import { machineLane } from '../../../shared/scratch/catalog';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ImageOff, ShoppingCart, Star } from 'lucide-react';
@@ -29,6 +30,7 @@ export function ProductCard({ product, variant = 'grid' }: Props) {
   const [adding, setAdding] = useState(false);
   const [failedImage, setFailedImage] = useState<string>();
   const image = firstImage(product.images_json);
+  const ticketOnly = machineLane(product.id)>=0;
   const outOfStock = product.stock === 0 && product.made_to_order !== 1;
 
   async function handleAddToCart() {
@@ -61,8 +63,8 @@ export function ProductCard({ product, variant = 'grid' }: Props) {
         <div className={styles.rating}>
           {product.review_count > 0 ? <><Star size={14} fill="currentColor" aria-hidden="true" /><span>{product.rating.toFixed(1)} <span className={styles.reviewCount}>({product.review_count.toLocaleString('ja-JP')})</span></span></> : <span className={styles.reviewCount}>レビューなし</span>}
         </div>
-        <p className={styles.price}>{formatPrice(product.price)}</p>
-        <Button
+        <p className={styles.price}>{ticketOnly?'専用チケット1枚':formatPrice(product.price)}</p>
+        {ticketOnly ? <Link to={'/product/'+product.id}>チケット交換へ</Link> : <Button
           type="button"
           size="sm"
           fullWidth
@@ -75,7 +77,7 @@ export function ProductCard({ product, variant = 'grid' }: Props) {
         >
           {!outOfStock && <ShoppingCart size={15} aria-hidden="true" />}
           {outOfStock ? '在庫切れ' : 'カートに入れる'}
-        </Button>
+        </Button>}
       </div>
     </article>
   );

@@ -1,5 +1,7 @@
-export const machinePrices = [3000, 25000, 200000, 1500000, 10000000];
+export const ticketCosts = [100, 500, 2000, 7500, 20000] as const;
 export const machineId = (lane: number) => `scratch-auto-lane-${lane + 1}`;
+export const machineLane = (id: string) => ticketCosts.findIndex((_, i) => machineId(i) === id);
+export const financeRate = 100;
 
 export const cards = [
   {
@@ -125,7 +127,7 @@ export const tier = (id: CardId) =>
       cards.findIndex((c) => c.id === id),
     ) / 5,
   );
-export const threshold = [0, 100, 1000];
+export const threshold = [0, 1000, 10000];
 export const upgrades = {
   size: ['コインサイズ', '削る半径 +15%', 10, 10, 'PP'],
   critical: ['手動クリティカル', '配当が倍になる確率 +5%', 20, 10, 'PP'],

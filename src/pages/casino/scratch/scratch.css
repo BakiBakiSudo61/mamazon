@@ -247,3 +247,6 @@
     max-width: 19em;
   }
 }
+.scratch-charge { padding: .8rem clamp(16px, 3vw, 36px); border-bottom:1px solid var(--line); }
+.scratch-charge summary { cursor:pointer; font-weight:700; }
+.scratch-charge input { max-width:8em; padding:.45em; margin-right:.7em; }

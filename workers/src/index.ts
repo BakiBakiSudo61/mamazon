@@ -1,6 +1,7 @@
 import type { Env } from './types';
 import { handleAuth } from './routes/auth';
 import { handleProducts } from './routes/products';
+import { handleScratch } from './routes/scratch';
 import { handleCart } from './routes/cart';
 import { handleOrders } from './routes/orders';
 import { handleSeller } from './routes/seller';
@@ -140,6 +141,8 @@ export default {
 
       // Auth-required routes
       if (!session) return json({ error: '認証が必要です' }, 401, origin);
+
+      if (path === '/scratch') return withHeaders(await handleScratch(request, env, session.userId), origin, env);
 
       // Cart routes
       if (path.startsWith('/cart')) {
