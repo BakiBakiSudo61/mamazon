@@ -19,36 +19,36 @@ export function Foil({
   useLayoutEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
-    const foil = ctx.createLinearGradient(0, 0, 480, 200);
-    ['#90a8a8', '#e9e8d7', '#b0bfba', '#f3f2df', '#8aa39e'].forEach((c, i) =>
-      foil.addColorStop(i / 4, c),
-    );
-    ctx.fillStyle = foil;
-    ctx.fillRect(0, 0, 480, 200);
-    // Guilloché lines give the foil a printed texture and disappear with each stroke.
-    ctx.lineWidth = 0.8;
-    for (let band = -5; band < 24; band++) {
-      ctx.strokeStyle = band % 2 ? '#ffffff70' : '#456e6940';
-      ctx.beginPath();
-      for (let x = 0; x <= 480; x += 3) {
-        const y = band * 12 + 21 * Math.sin(x / 26 + band * 0.35);
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+    const art = new Image();
+    function paint(image?: HTMLImageElement) {
+      if (!ctx) return;
+      if (image) ctx.drawImage(image, 0, 0, 480, 200);
+      else {
+        ctx.fillStyle = '#a5b4ad';
+        ctx.fillRect(0, 0, 480, 200);
       }
+      ctx.fillStyle = '#102b29ed';
+      ctx.beginPath();
+      ctx.roundRect(172, 80, 136, 40, 20);
+      ctx.fill();
+      ctx.strokeStyle = '#efce83';
       ctx.stroke();
+      ctx.fillStyle = '#fff2d4';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 19px sans-serif';
+      ctx.fillText('ここを削る', 240, 106);
+      // Artwork may finish loading after the first stroke or after resuming a saved card.
+      for (let i = 0; i < CELLS; i++)
+        if (bits.current[i] === '1')
+          ctx.clearRect((i % 48) * 10, Math.floor(i / 48) * 10, 10, 10);
     }
-    ctx.fillStyle = '#dde5d9';
-    ctx.fillRect(165, 80, 150, 40);
-    ctx.strokeStyle = '#6b867b';
-    ctx.strokeRect(165, 80, 150, 40);
-    ctx.fillStyle = '#28483e';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 21px sans-serif';
-    ctx.fillText('ここを削る', 240, 106);
-    for (let i = 0; i < CELLS; i++)
-      if (bits.current[i] === '1')
-        ctx.clearRect((i % 48) * 10, Math.floor(i / 48) * 10, 10, 10);
-  }, []);
+    paint();
+    art.onload = () => paint(art);
+    art.src = '/scratch/playfields/' + ticket.id + '.webp';
+    return () => {
+      art.onload = null;
+    };
+  }, [ticket.id]);
   function rub(p: Point) {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;

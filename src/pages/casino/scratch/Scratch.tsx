@@ -23,6 +23,7 @@ import {
   CELLS,
 } from '../../../../shared/scratch/game';
 import { Payout } from './Payout';
+import { Playfield } from './Playfield';
 import { Foil } from './Foil';
 import './scratch.css';
 
@@ -160,14 +161,7 @@ function Desk() {
             <p>{card(id).rule}</p>
             {t ? (
               <>
-                <div
-                  className={'scratch-panel ' + (id === 'bingo' ? 'bingo' : '')}
-                >
-                  <div>
-                    {t.face.map((s, i) => (
-                      <b key={i}>{t.ready || progress(t) > 0 ? s : '✦'}</b>
-                    ))}
-                  </div>
+                <Playfield id={id} face={t.face}>
                   {!t.ready && (
                     <Foil
                       key={t.serial + generation}
@@ -178,7 +172,7 @@ function Desk() {
                       }
                     />
                   )}
-                </div>
+                </Playfield>
                 <small>
                   {t.ready
                     ? '銀箔を削りました'
@@ -237,18 +231,14 @@ function Desk() {
               </>
             ) : (
               <>
-                {g.lastId === id && g.result && (
-                  <div
-                    className={
-                      'scratch-panel ' + (id === 'bingo' ? 'bingo' : '')
-                    }
-                  >
-                    <div>
-                      {g.lastFace.map((v, i) => (
-                        <b key={i}>{v}</b>
-                      ))}
-                    </div>
-                  </div>
+                {g.lastId === id && g.result ? (
+                  <Playfield id={id} face={g.lastFace} />
+                ) : (
+                  <img
+                    className="scratch-foil-preview"
+                    src={'/scratch/playfields/' + id + '.webp'}
+                    alt=""
+                  />
                 )}
                 <button
                   className="scratch-buy"
