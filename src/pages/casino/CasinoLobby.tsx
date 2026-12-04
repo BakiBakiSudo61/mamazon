@@ -19,8 +19,8 @@ const online: Game[] = [
 ];
 
 const solo: Game[] = [
-  { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×11.7' },
-  { to: 'slots', icon: Dices, name: 'スロット', description: '5台から選択。電脳ハッキングや、レバレッジ付きの無料台も。' },
+  { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×12.35' },
+  { to: 'slots', icon: Dices, name: 'スロット', description: '5台から選択。電脳ハッキングや、残高を丸ごと賭けるハイリスク台も。' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
   { to: 'blackjack', icon: Spade, name: 'ブラックジャック', description: 'ディーラーより21に近づける。', note: 'BJ ×2.5' },
   { to: 'horseracing', icon: Flag, name: '競馬', description: '単勝・馬連・三連単に挑戦。' },
