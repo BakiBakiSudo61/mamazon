@@ -36,8 +36,8 @@ export type Lane = {
 };
 export function initialGame() {
   return {
-    version: 2,
-    /** ファイナンス残高（円の整数部）。サーバーが読み込むたびに入れ直すので、保存値には意味がない */
+    version: 3,
+    /** 所持G。ファイナンスから交換して入れ、換金で戻す */
     money: 0,
     pp: 0,
     lifetime: 0,
@@ -55,7 +55,7 @@ export function initialGame() {
     lastFace: [] as string[],
     lastId: null as CardId | null,
     result: '',
-    /** 旧G時代の残高とプール。ファイナンスには換算せず、記録としてだけ残す */
+    /** 旧ルール（100円 = 1G）時代の残高とプール。換算せず、記録としてだけ残す */
     legacy: null as null | { money: number; pool: number },
     lanes: Array.from(
       { length: 5 },
@@ -150,7 +150,7 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
       for (const multiplier of [1, 2, 3, 4]) {
         const hit = Math.random() < 0.09;
         const n = hit ? target : (target + 1 + integer(9)) % 10;
-        t.face.push(n + ' ／ ' + stake * multiplier + ' 円');
+        t.face.push(n + ' ／ ' + stake * multiplier + ' G');
         if (hit) t.prize += stake * multiplier;
       }
       break;
@@ -159,7 +159,7 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
       const mult = roll < 0.01 ? 50 : roll < 0.11 ? 5 : 2;
       const base = Math.random() < 0.65 ? stake / 2 : 0;
       t.prize = base * mult;
-      t.face = [base + ' 円', '×' + mult];
+      t.face = [base + ' G', '×' + mult];
       break;
     }
     case 'bingo': {
@@ -249,7 +249,7 @@ function finish(g: Game, t: Ticket, manual: boolean, now: number) {
     g.clockEnd = now + 30000;
     g.cooldown = now + 60000;
   }
-  const result = `${card(t.id).name} ${won.toLocaleString()} 円 ／ +${points} PP${crit && won ? '・クリティカル' : ''}`;
+  const result = `${card(t.id).name} ${won.toLocaleString()} G ／ +${points} PP${crit && won ? '・クリティカル' : ''}`;
   if (manual) {
     g.ticket = null;
     g.result = result;
@@ -333,7 +333,7 @@ export function scratch(g: Game, serial: string, mask: string, now: number) {
     case 'double':
       if (Math.random() < 0.45) {
         t.prize = cap((t.prize || t.stake) * 2);
-        t.face = [t.prize.toLocaleString() + ' 円'];
+        t.face = [t.prize.toLocaleString() + ' G'];
         return;
       }
       t.prize = 0;

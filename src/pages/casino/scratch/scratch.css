@@ -168,6 +168,33 @@
 .scratch-ticket[data-coin='4'] .scratch-panel canvas { cursor: url('/scratch/coins/diamond-cursor.png') 20 20, crosshair; }
 
 
+/* ---------- ファイナンスと交換・換金 ---------- */
+.scratch-charge {
+  margin: 0 clamp(16px, 3vw, 36px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #00000030;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  font-size: 0.88rem;
+}
+.scratch-charge summary { cursor: pointer; font-weight: 700; color: var(--brass-soft); }
+.scratch-charge summary small { margin-inline-start: 0.6em; font-weight: 400; opacity: 0.75; }
+.charge-modes { display: flex; gap: 8px; margin-top: 10px; }
+.charge-modes button[aria-pressed='true'] { background: var(--brass-soft); color: #1b1408; }
+.charge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.scratch-charge input {
+  max-width: 10em;
+  padding: 0.45em;
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: #00000055;
+  border: 1px solid #ffffff33;
+  border-radius: 6px;
+}
+.charge-note { display: block; margin-top: 6px; color: #ffb4a8; }
+
 /* ---------- 2カラム ---------- */
 .scratch-columns {
   padding: clamp(14px, 3vw, 32px);

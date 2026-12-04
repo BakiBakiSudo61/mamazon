@@ -47,9 +47,9 @@ export function Face({ id, face, settled }: { id: CardId; face: string[]; settle
             {entries.map(({ number, prize }, index) => {
               const hit = number === target;
               return (
-                <li key={index} data-hit={settled && hit} aria-label={`${number}番 ${fmt(prize)} 円${hit ? ' 的中' : ''}`}>
+                <li key={index} data-hit={settled && hit} aria-label={`${number}番 ${fmt(prize)} G${hit ? ' 的中' : ''}`}>
                   <img className="hunt-number" src={`/scratch/balls/${number}.webp`} alt="" />
-                  <span className="hunt-prize">{fmt(prize)} 円</span>
+                  <span className="hunt-prize">{fmt(prize)} G</span>
                   {settled && hit && <em>的中</em>}
                 </li>
               );
@@ -63,11 +63,11 @@ export function Face({ id, face, settled }: { id: CardId; face: string[]; settle
       const mult = digits(face[1] ?? '');
       return (
         <div className="face face-boost" data-win={settled && base > 0}>
-          <span className="boost-plate"><small>賞金</small><b>{fmt(base)} 円</b></span>
+          <span className="boost-plate"><small>賞金</small><b>{fmt(base)} G</b></span>
           <span className="boost-op" aria-hidden="true">×</span>
           <span className="boost-plate" data-hot={mult >= 5}><small>倍率</small><b>×{mult}</b></span>
           <span className="boost-op" aria-hidden="true">=</span>
-          <span className="boost-plate boost-total"><small>獲得</small><b>{fmt(base * mult)} 円</b></span>
+          <span className="boost-plate boost-total"><small>獲得</small><b>{fmt(base * mult)} G</b></span>
         </div>
       );
     }

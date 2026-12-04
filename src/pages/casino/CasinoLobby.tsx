@@ -19,7 +19,7 @@ const online: Game[] = [
 ];
 
 const solo: Game[] = [
-  { to: 'scratch', icon: Ticket, name: 'スクラッチ工房', description: '15種類のカードを削って賞金を集める。Mamazonの自動機で同時進行。', note: 'ファイナンス残高' },
+  { to: 'scratch', icon: Ticket, name: 'スクラッチ工房', description: '15種類のカードを削って賞金を集める。Mamazonの自動機で同時進行。', note: '1G = 10,000円で交換・換金' },
   { to: 'highlow', icon: ArrowUpDown, name: 'ハイ&ロー', description: '次のカードは上か下か。', note: '最大 ×12.35' },
   { to: 'slots', icon: Dices, name: 'スロット', description: '5台から選択。電脳ハッキングや、残高を丸ごと賭けるハイリスク台も。' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },

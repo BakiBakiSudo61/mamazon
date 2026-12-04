@@ -7,7 +7,7 @@ import { coinBurst, prefersReducedMotion, sfx } from '../../../components/financ
 import { frameOf } from './frames';
 
 const fmt = (n: number) => n.toLocaleString('ja-JP');
-/** 自動機の結果（「カード名 1,234 円 ／ +2 PP」）から獲得額を読む */
+/** 自動機の結果（「カード名 1,234 G ／ +2 PP」）から獲得額を読む */
 const wonOf = (result: string) => Number(/ ([\d,]+) (?:円|G) ／/.exec(result)?.[1]?.replaceAll(',', '') ?? 0);
 
 /**
@@ -64,7 +64,7 @@ export function AutoLane({
         )}
         {fresh && (
           <span className="lane-pop" key={lane.next} data-win={won > 0}>
-            {won > 0 ? `+${fmt(won)} 円` : 'ハズレ'}
+            {won > 0 ? `+${fmt(won)} G` : 'ハズレ'}
           </span>
         )}
       </div>
@@ -91,7 +91,7 @@ export function AutoLane({
                   .filter((c) => c.auto && game.lifetime >= threshold[tier(c.id) - 1])
                   .map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} · {fmt(price(game, c.id))} 円
+                      {c.name} · {fmt(price(game, c.id))} G
                     </option>
                   ))}
               </select>
