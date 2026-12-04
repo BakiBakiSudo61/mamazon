@@ -39,7 +39,7 @@ const eventCutIns: Partial<Record<NonNullable<PokerLog['event']>, { text: string
 
 export function CasinoAntiFairplayPoker() {
   return (
-    <div className={`${kit.game} ${kit.gameWide}`}>
+    <div className={`${kit.game} ${kit.gameWide} ${styles.page}`}>
       <GameHeader icon={Layers} title="アンチ・フェアプレイ・ポーカー" desc="2〜4人のポーカー × ダウト。伏せた札で役を宣言し、ハッタリとイカサマを見破ろう。" />
       <OnlineCasinoRoom<PokerRoomView>
         pagePath={antiFairplayPokerPath}

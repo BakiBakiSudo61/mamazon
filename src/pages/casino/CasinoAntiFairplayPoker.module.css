@@ -338,3 +338,25 @@
   .cardButton, .cardButton[aria-pressed='true'] { transition: none; }
   .tableEffects[data-stage='exchange'] .deck { animation: none; }
 }
+
+/* ===========================================
+   PC：卓を左、操作と実況を右に並べて縦長を解消する
+   =========================================== */
+@media (min-width: 1040px) {
+  .page { max-width: 1180px; }
+  .tableEffects { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .tableEffects > * { grid-column: 1 / -1; }
+  .tableEffects > .stages { grid-column: 1; align-self: center; }
+  .tableEffects > .eventArea { grid-column: 2; }
+  .board {
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+    align-items: start;
+    column-gap: 16px;
+  }
+  .board > * { grid-column: 2; }
+  .board > .felt { grid-column: 1; grid-row: 1 / span 8; }
+  .board > .moves { position: sticky; top: 12px; }
+  .log ol { max-height: 20rem; }
+  .yourHand { --cw: 78px; }
+  .opponentHand { --cw: 38px; }
+}
