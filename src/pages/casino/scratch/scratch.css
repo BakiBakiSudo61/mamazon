@@ -154,17 +154,18 @@
   background: linear-gradient(90deg, #ff8a3c, #ffd25a);
   transition: width 0.3s ease-out;
 }
-.coin-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe3c0, #b06a33 70%);
-  box-shadow: inset 0 0 0 1px #0004;
+.coin-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
-.buff-chip[data-coin='1'] .coin-dot { background: radial-gradient(circle at 35% 30%, #fff, #9aa3a8 70%); }
-.buff-chip[data-coin='2'] .coin-dot { background: radial-gradient(circle at 35% 30%, #fffbe6, #c7a14a 70%); }
-.buff-chip[data-coin='3'] .coin-dot { background: radial-gradient(circle at 35% 30%, #fff6b0, #e0a400 70%); box-shadow: 0 0 6px #ffcc33; }
-.buff-chip[data-coin='4'] .coin-dot { background: conic-gradient(from 20deg, #b8f3ff, #fff, #8fd9ff, #e6fbff, #b8f3ff); border-radius: 3px; transform: rotate(45deg) scale(0.86); box-shadow: 0 0 8px #9fe8ff; }
+
+/* 削るときのカーソルは強化したコインの絵柄にする */
+.scratch-ticket .scratch-panel canvas { cursor: url('/scratch/coins/10-yen-cursor.png') 20 20, crosshair; }
+.scratch-ticket[data-coin='1'] .scratch-panel canvas { cursor: url('/scratch/coins/100-yen-cursor.png') 20 20, crosshair; }
+.scratch-ticket[data-coin='2'] .scratch-panel canvas { cursor: url('/scratch/coins/500-yen-cursor.png') 20 20, crosshair; }
+.scratch-ticket[data-coin='3'] .scratch-panel canvas { cursor: url('/scratch/coins/gold-cursor.png') 20 20, crosshair; }
+.scratch-ticket[data-coin='4'] .scratch-panel canvas { cursor: url('/scratch/coins/diamond-cursor.png') 20 20, crosshair; }
 
 /* ---------- 円→G 交換 ---------- */
 .scratch-charge {
@@ -479,16 +480,9 @@
   white-space: nowrap;
 }
 .hunt-ball {
-  display: grid;
-  place-items: center;
-  width: clamp(44px, 10vw, 64px);
+  width: clamp(48px, 11vw, 70px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  font-size: clamp(1.4rem, 4vw, 2rem);
-  font-weight: 800;
-  color: #3a1d00;
-  background: radial-gradient(circle at 35% 30%, #fffbe2 0 12%, #ffd257 45%, #c98a12 100%);
-  box-shadow: inset 0 -3px 6px #0004, 0 0 0 2px #fff3c4, 0 4px 10px #000a;
+  filter: drop-shadow(0 4px 8px #000a);
 }
 .hunt-picks {
   display: grid;
@@ -511,15 +505,8 @@
 }
 .hunt-number {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: clamp(24px, 5.5vw, 32px);
+  width: clamp(26px, 6vw, 36px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  font-weight: 800;
-  font-size: clamp(0.85rem, 2.3vw, 1.1rem);
-  color: #18301f;
-  background: radial-gradient(circle at 35% 30%, #ffffff, #cfd8d3 70%);
 }
 .hunt-prize {
   min-width: 0;
@@ -546,10 +533,7 @@
   background: linear-gradient(180deg, #4b3409, #2a1c04);
   box-shadow: inset 0 0 0 2px var(--hot), 0 0 16px #ffcf4a88;
 }
-.hunt-picks li[data-hit='true'] .hunt-number {
-  color: #3a1d00;
-  background: radial-gradient(circle at 35% 30%, #fffbe2 0 12%, #ffd257 45%, #c98a12 100%);
-}
+.hunt-picks li[data-hit='true'] .hunt-number { filter: drop-shadow(0 0 6px #ffcf4a); }
 .hunt-picks li[data-hit='true'] .hunt-prize { color: var(--hot); }
 
 /* ブースト：賞金 × 倍率 = 獲得 */

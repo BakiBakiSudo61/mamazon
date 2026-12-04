@@ -399,7 +399,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
   const userId = session.userId;
   const cyber = await handleCyberSlot(path, request, env.DB, userId);
   if (cyber) return cyber;
-  const meltdown = await handleMeltdownSlot(path, request, env.DB, userId, applyProgressiveTax);
+  const meltdown = await handleMeltdownSlot(path, request, env.DB, userId);
   if (meltdown) return meltdown;
 
   if (request.method === 'POST') {

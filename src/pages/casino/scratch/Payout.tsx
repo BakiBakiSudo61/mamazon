@@ -32,6 +32,11 @@ export function Payout({ game, panel }: { game: Game; panel: RefObject<HTMLEleme
   const plate = useRef<HTMLDivElement>(null);
   const result = parse(game);
 
+  // 初回の当たりでロゴが遅れて出ないよう、カットイン画像を先に読み込んでおく
+  useEffect(() => {
+    for (const name of ['win', 'big-win', 'jackpot']) new Image().src = `/scratch/cutins/${name}.webp`;
+  }, []);
+
   useEffect(() => {
     const played = previous.current;
     previous.current = game.ticket;
@@ -55,13 +60,14 @@ export function Payout({ game, panel }: { game: Game; panel: RefObject<HTMLEleme
       case 'win':
         coinBurst(target, 16, { spread: .9 });
         popText(target, amount, { tone: 'good', size: 24 });
+        cutIn('当たり', { image: '/scratch/cutins/win.webp', size: 'small', duration: 900 });
         sfx('coin');
         break;
       case 'big':
         flash('#ffe6a6', .35);
         coinBurst(target, 34, { spread: 1.3 });
         popText(target, amount, { tone: 'good', size: 30 });
-        cutIn('当たり！', { tone: 'gold', size: 'small', sub: `${result.name} ×${trim(result.ratio)}`, duration: 1100 });
+        cutIn('大当たり', { image: '/scratch/cutins/big-win.webp', sub: `${result.name} ×${trim(result.ratio)}`, duration: 1300 });
         sfx('good');
         break;
       case 'jackpot':
@@ -69,7 +75,7 @@ export function Payout({ game, panel }: { game: Game; panel: RefObject<HTMLEleme
         shake(target.closest('.scratch-desk'), 8, 520);
         coinBurst(target, 64, { spread: 1.8, confetti: true });
         window.setTimeout(() => coinBurst(target, 40, { spread: 1.4, confetti: true }), 380);
-        cutIn('大当たり', { tone: 'gold', sub: `${result.name} ${amount}`, duration: 2000 });
+        cutIn('JACKPOT', { image: '/scratch/cutins/jackpot.webp', sub: `${result.name} ${amount}`, duration: 2000 });
         sfx('fanfare');
         break;
     }

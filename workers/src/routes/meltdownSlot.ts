@@ -23,12 +23,9 @@ function parseFinance(value: string | null) {
 
 /**
  * 残高の割合を賭けるスロット。抽選はサーバーで行い、読み取った残高から変わっていないときだけ書き込む。
- * 勝ちで増えた分には他のカジノと同じ累進課税をかける。
+ * 一歩間違えると全額を失う台なので、勝ち分に累進課税はかけない（払い戻し率は100%未満に設計済み）。
  */
-export async function handleMeltdownSlot(
-  path: string, request: Request, db: D1Database, userId: string,
-  tax: (profit: number) => { afterTax: number; taxAmount: number },
-) {
+export async function handleMeltdownSlot(path: string, request: Request, db: D1Database, userId: string) {
   if (path !== spinPath) return null;
   if (request.method !== 'POST') return json({ error: '無効なメソッドです。' }, 405);
   const input = await request.json().catch(() => null) as { rate?: unknown; leverage?: unknown } | null;
@@ -43,13 +40,7 @@ export async function handleMeltdownSlot(
 
     const played = spinMeltdown(finance.whole, rate, leverage, secureRandom);
     if (!played) return json({ error: 'ファイナンス残高が最低BETに届きません。' }, 400);
-    let balance = played.gross > maxFinanceBalance ? maxFinanceBalance : played.gross;
-    let taxAmount = 0n;
-    if (balance > finance.whole) {
-      const taxed = tax(Number(balance - finance.whole));
-      taxAmount = BigInt(taxed.taxAmount);
-      balance -= taxAmount;
-    }
+    const balance = played.gross > maxFinanceBalance ? maxFinanceBalance : played.gross;
     const stored = balance > 0n && finance.fraction ? `${balance}.${finance.fraction}` : balance.toString();
 
     const updated = await db.prepare(`UPDATE users SET finance_balance = ?
@@ -60,7 +51,7 @@ export async function handleMeltdownSlot(
       spin: {
         board: played.board, symbol: played.symbol, line: played.line, rate, leverage,
         stake: played.stake.toString(), payout: played.payout.toString(), seized: played.seized.toString(),
-        margin: played.margin.toString(), miracle: played.miracle.toString(), tax: taxAmount.toString(),
+        margin: played.margin.toString(), miracle: played.miracle.toString(), tax: '0',
         liquidation: played.liquidation, before: finance.whole.toString(), balance: balance.toString(),
       },
       newBalance: Number(updated.finance_balance),

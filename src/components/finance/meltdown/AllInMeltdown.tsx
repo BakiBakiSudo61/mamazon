@@ -8,7 +8,7 @@ import { useSlotSound } from '../useSlotSound';
 import { MeltdownSymbolArt } from './MeltdownSymbols';
 import { fiveSlotLines } from '../../../../shared/slots';
 import {
-  betRates, leverages, loadStats, marginRates, meltdownName, minimumBet, saveStats, stakeFor, symbolById, symbols, yen,
+  betRates, leverages, loadStats, marginRates, meltdownName, minimumBet, returnRates, saveStats, stakeFor, symbolById, symbols, yen,
   type BetRate, type Leverage, type MeltdownSpinWire, type MeltdownStats, type MeltdownSymbol,
 } from './meltdownSlot';
 import styles from './AllInMeltdown.module.css';
@@ -414,7 +414,8 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
               </fieldset>
               <dl>
                 <div><dt>1回のBET</dt><dd>{yen(stake)}</dd></div>
-                <div><dt>当たりなし・デバフ時の追証</dt><dd>{yen(stake * BigInt(marginRates[leverage]) / 100n)}</dd></div>
+                <div><dt>当たりなし・デバフ時の追証</dt><dd>{yen(rate === 100 ? 0n : stake * BigInt(marginRates[leverage]) / 100n)}</dd></div>
+                <div><dt>払い戻し率</dt><dd>{returnRates[rate]}%</dd></div>
               </dl>
               <p className={styles.minimum}>最低BET {yen(minimumBet)}</p>
               {!!user && stake < minimumBet && <p className={styles.warning}>BETが {yen(minimumBet)} 以上になる割合を選んでください。</p>}
@@ -432,8 +433,9 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
           <details className={styles.payTable}>
             <summary>配当表とロスカットの条件</summary>
             <p>有効ラインで同じ図柄が3つ揃うと発動。勝ち配当はBET × 図柄倍率 × レバレッジです。</p>
-            <p>レバレッジを上げると、勝ち図柄が揃う確率も同じ倍率で下がります。勝ちで増えた分には累進課税がかかります。</p>
-            <p>没収はBETを差し引いた後の残高に適用。追証を引いて残高が0 ptになるとロスカットです。</p>
+            <p>レバレッジを上げると、勝ち図柄が揃う確率も同じ倍率で下がります。追証の分は当たりやすさで補正するので、払い戻し率はレバレッジに関係なく一定です。</p>
+            <p>払い戻し率はBET割合が高いほど上がります（10%：{returnRates[10]}%／50%：{returnRates[50]}%／ALL-IN：{returnRates[100]}%）。この台の勝ち分には税金がかかりません。</p>
+            <p>没収はBETを差し引いた後の残高に適用。デバフ図柄はBET割合に比例して出やすくなります。追証を引いて残高が0 ptになるとロスカットです。</p>
             <ul>{symbols.map((symbol) => (
               <li key={symbol.id}><MeltdownSymbolArt symbol={symbol} decorative /><span>{symbol.label}</span><strong>{symbol.rule}</strong></li>
             ))}</ul>

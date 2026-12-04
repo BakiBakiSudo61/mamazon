@@ -31,6 +31,7 @@ import './scratch.css';
 
 const upgradeKeys = Object.keys(upgrades) as Upgrade[];
 const fmt = (n: number) => n.toLocaleString('ja-JP');
+const coinFiles = ['10-yen', '100-yen', '500-yen', 'gold', 'diamond'];
 export function Scratch() {
   const id = useAuthStore((s) => s.user?.id);
   return id ? <Desk key={id} /> : null;
@@ -123,7 +124,7 @@ function Desk() {
           )}
         </span>
         <span className="buff-chip" data-coin={g.levels.material}>
-          <i className="coin-dot" aria-hidden="true" />
+          <img className="coin-icon" src={`/scratch/coins/${coinFiles[g.levels.material]}.webp`} alt="" />
           <b>コイン</b> {['10円玉', '100円玉', '500円玉', '金貨', 'ダイヤ'][g.levels.material]}
         </span>
         {remaining(g.clockEnd) > 0 && (

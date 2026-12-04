@@ -41,14 +41,14 @@ export function Face({ id, face, settled }: { id: CardId; face: string[]; settle
         <div className="face face-hunt" data-settled={settled}>
           <div className="hunt-target">
             <small>当選番号</small>
-            <span className="hunt-ball">{target}</span>
+            <img className="hunt-ball" src={`/scratch/balls/${target}.webp`} alt={String(target)} />
           </div>
           <ol className="hunt-picks" aria-label="あなたの番号">
             {entries.map(({ number, prize }, index) => {
               const hit = number === target;
               return (
                 <li key={index} data-hit={settled && hit} aria-label={`${number}番 ${fmt(prize)} G${hit ? ' 的中' : ''}`}>
-                  <span className="hunt-number">{number}</span>
+                  <img className="hunt-number" src={`/scratch/balls/${number}.webp`} alt="" />
                   <span className="hunt-prize">{fmt(prize)} G</span>
                   {settled && hit && <em>的中</em>}
                 </li>
