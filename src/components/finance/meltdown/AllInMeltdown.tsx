@@ -107,7 +107,7 @@ function SpinReceipt({ spin }: { spin: MeltdownSpin }) {
   const totalWon = spin.payout + spin.miracle;
   return (
     <section className={styles.spinResult} aria-label="スピン結果">
-      <h3><span role="status">{spin.miracle > 0n ? 'MIRACLE REVERSAL' : spin.symbol?.label ?? 'ハズレ'}</span></h3>
+      <h3 aria-live="polite">{spin.miracle > 0n ? 'MIRACLE REVERSAL' : spin.symbol?.label ?? 'ハズレ'}</h3>
       <dl>
         <div><dt>BET</dt><dd>{yen(spin.stake)}</dd></div>
         {spin.seized > 0n && <div><dt>没収</dt><dd>{yen(-spin.seized)}</dd></div>}
