@@ -7,9 +7,9 @@ import { frameOf } from './frames';
 
 type Award = 'lose' | 'partial' | 'win' | 'big' | 'jackpot';
 
-/** 結果の文字列（「カード名 1,234 G ／ +2 PP・クリティカル」）を読み取る */
+/** 結果の文字列（「カード名 1,234 円 ／ +2 PP・クリティカル」）を読み取る */
 function parse(game: Game) {
-  const match = /^(.*) ([\d,]+) G ／ \+(\d+) PP(・クリティカル)?$/.exec(game.result);
+  const match = /^(.*) ([\d,]+) (?:円|G) ／ \+(\d+) PP(・クリティカル)?$/.exec(game.result);
   if (!match || !game.lastId) return null;
   const won = Number(match[2].replaceAll(',', ''));
   const id = game.lastId;
@@ -18,7 +18,7 @@ function parse(game: Game) {
   const award: Award = won === 0 ? 'lose'
     : (id === 'jackpot' && ratio >= 1) || (id === 'devil') || ratio >= 10 ? 'jackpot'
     : ratio >= 3 ? 'big'
-    : ratio >= 1 || id === 'rescue' ? 'win'
+    : ratio >= 1 ? 'win'
     : 'partial';
   return { name: match[1], won, points: Number(match[3]), critical: !!match[4], ratio, award };
 }
@@ -53,7 +53,7 @@ export function Payout({ game, panel }: { game: Game; panel: RefObject<HTMLEleme
     if (!played || game.ticket || !result || played.id !== game.lastId) return;
     const target = panel.current ?? plate.current;
     if (!target) return;
-    const amount = `+${result.won.toLocaleString('ja-JP')} G`;
+    const amount = `+${result.won.toLocaleString('ja-JP')} 円`;
     const { glyphs, colors } = frameOf(game.lastId ?? '');
     const theme = { glyphs, colors };
     if (prefersReducedMotion()) {
@@ -109,7 +109,7 @@ export function Payout({ game, panel }: { game: Game; panel: RefObject<HTMLEleme
         <span className="result-card">{result.name}</span>
       </div>
       <strong className="result-amount">
-        <AnimatedNumber key={game.result} value={result.won} initialValue={0} duration={result.award === 'jackpot' ? 1600 : 800} prefix="+" suffix=" G" />
+        <AnimatedNumber key={game.result} value={result.won} initialValue={0} duration={result.award === 'jackpot' ? 1600 : 800} prefix="+" suffix=" 円" />
       </strong>
       <div className="result-chips">
         {result.won > 0 && <span>×{trim(result.ratio)}</span>}

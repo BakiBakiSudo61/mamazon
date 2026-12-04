@@ -167,27 +167,6 @@
 .scratch-ticket[data-coin='3'] .scratch-panel canvas { cursor: url('/scratch/coins/gold-cursor.png') 20 20, crosshair; }
 .scratch-ticket[data-coin='4'] .scratch-panel canvas { cursor: url('/scratch/coins/diamond-cursor.png') 20 20, crosshair; }
 
-/* ---------- 円→G 交換 ---------- */
-.scratch-charge {
-  margin: 0 clamp(16px, 3vw, 36px);
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #00000030;
-  box-shadow: inset 0 0 0 1px #ffffff14;
-  font-size: 0.88rem;
-}
-.scratch-charge summary { cursor: pointer; font-weight: 700; color: var(--brass-soft); }
-.scratch-charge input {
-  max-width: 8em;
-  padding: 0.45em;
-  margin: 8px 0.7em 0 0;
-  font: inherit;
-  font-size: 16px;
-  color: var(--ink);
-  background: #00000055;
-  border: 1px solid #ffffff33;
-  border-radius: 6px;
-}
 
 /* ---------- 2カラム ---------- */
 .scratch-columns {
@@ -258,7 +237,6 @@
   box-shadow: none;
   text-shadow: none;
 }
-.scratch-rescue { width: 100%; margin-top: 10px; }
 .scratch-note {
   display: block;
   margin-top: 10px;

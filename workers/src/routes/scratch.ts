@@ -3,7 +3,6 @@ import type { Env } from '../types';
 import {
   card,
   cards,
-  financeRate,
   machineId,
   threshold,
   ticketCosts,
@@ -50,8 +49,11 @@ async function read(env: Env, user: string) {
   )
     .bind(user)
     .all<{ product_id: string }>();
+  const game = migrate(JSON.parse(row.game) as Game);
+  // 工房の所持金はファイナンス残高そのもの（円の整数部）
+  game.money = wholeYen(row.finance);
   return {
-    game: JSON.parse(row.game) as Game,
+    game,
     revision: row.revision,
     vouchers: JSON.parse(row.vouchers) as boolean[],
     finance: row.finance,
@@ -59,6 +61,34 @@ async function read(env: Env, user: string) {
       orders.results.some((r) => r.product_id === machineId(i)),
     ),
   } satisfies ScratchAccount;
+}
+/** ファイナンス残高の整数部（円）。マイナスや未設定は0として扱う */
+function wholeYen(finance: string | null) {
+  const balance = finance ? parseFinance(finance) : null;
+  if (!balance || balance.units <= 0n) return 0;
+  const whole = balance.units / balance.scale;
+  return whole > BigInt(Number.MAX_SAFE_INTEGER)
+    ? Number.MAX_SAFE_INTEGER
+    : Number(whole);
+}
+/**
+ * 旧版（G建て）の工房を、ファイナンス残高で遊ぶ版へ移す。
+ * G とプールは換算せずに記録だけ残し、G で買った削りかけの券は破棄する。
+ */
+function migrate(game: Game) {
+  if (game.version === 2) return game;
+  game.legacy = { money: game.money, pool: game.pool };
+  game.money = 0;
+  game.pool = 0;
+  game.ticket = null;
+  game.feverEnd = 0;
+  game.clockEnd = 0;
+  for (const lane of game.lanes) {
+    lane.ticket = null;
+    lane.repeat = false;
+  }
+  game.version = 2;
+  return game;
 }
 function publicView(account: ScratchAccount) {
   // The winning door and roulette hazard must remain secret until settlement.
@@ -97,6 +127,7 @@ export async function handleScratch(request: Request, env: Env, user: string) {
   if (body.revision !== account.revision) return conflict();
   const reject = (error: string) => json({ error }, 400);
   const now = Date.now();
+  const before = g.money;
   let debitFrom: string | null = null,
     debitTo: string | null = null,
     product: string | null = null;
@@ -112,8 +143,7 @@ export async function handleScratch(request: Request, env: Env, user: string) {
     return reject('号機が無効です');
   if (
     (a.type === 'buy' || a.type === 'select') &&
-    !cards.some((c) => c.id === a.id) &&
-    a.id !== 'rescue'
+    !cards.some((c) => c.id === a.id)
   )
     return reject('カードが無効です');
   if (
@@ -160,28 +190,6 @@ export async function handleScratch(request: Request, env: Env, user: string) {
     case 'tick':
       tick(g, owned, now);
       break;
-    case 'charge': {
-      if (
-        !Number.isSafeInteger(a.gold) ||
-        a.gold < 1 ||
-        !Number.isSafeInteger(g.money + a.gold)
-      )
-        return reject('正の整数Gを指定してください');
-      const balance = parseFinance(account.finance);
-      if (!balance || !account.finance)
-        return reject('交換可能なファイナンス残高がありません');
-      const cost = BigInt(a.gold) * BigInt(financeRate);
-      if (balance.units < cost * balance.scale)
-        return reject('ファイナンス残高が不足しています');
-      debitFrom = account.finance;
-      debitTo = formatFinance(
-        balance.units - cost * balance.scale,
-        balance.scale,
-      );
-      g.money += a.gold;
-      account.finance = debitTo;
-      break;
-    }
     case 'voucher':
       if (owned[a.lane] || vouchers[a.lane])
         return reject('この号機またはチケットは取得済みです');
@@ -215,13 +223,26 @@ export async function handleScratch(request: Request, env: Env, user: string) {
     default:
       return reject('操作が無効です');
   }
+  // 購入・配当・ドクロの没収で動いた分だけ、ファイナンス残高を書き換える。
+  // 保存と同じ文で、読み込んだ時点の残高から変わっていないときだけ反映される（トリガー）。
+  const delta = g.money - before;
+  if (delta !== 0) {
+    const balance = account.finance ? parseFinance(account.finance) : null;
+    if (!balance) return reject('ファイナンス残高を読み取れません');
+    debitFrom = account.finance;
+    debitTo = formatFinance(
+      balance.units + BigInt(delta) * balance.scale,
+      balance.scale,
+    );
+    account.finance = debitTo;
+  }
   try {
     const saved = await env.DB.prepare(
       `UPDATE scratch_accounts SET game=?,vouchers=?,debit_from=?,debit_to=?,redeemed_product=?,revision=revision+1
       WHERE user_id=? AND revision=?`,
     )
       .bind(
-        JSON.stringify(g),
+        JSON.stringify({ ...g, money: 0 }),
         JSON.stringify(vouchers),
         debitFrom,
         debitTo,

@@ -36,8 +36,9 @@ export type Lane = {
 };
 export function initialGame() {
   return {
-    version: 1,
-    money: 1000,
+    version: 2,
+    /** ファイナンス残高（円の整数部）。サーバーが読み込むたびに入れ直すので、保存値には意味がない */
+    money: 0,
     pp: 0,
     lifetime: 0,
     pool: 0,
@@ -54,6 +55,8 @@ export function initialGame() {
     lastFace: [] as string[],
     lastId: null as CardId | null,
     result: '',
+    /** 旧G時代の残高とプール。ファイナンスには換算せず、記録としてだけ残す */
+    legacy: null as null | { money: number; pool: number },
     lanes: Array.from(
       { length: 5 },
       (): Lane => ({
@@ -69,17 +72,26 @@ export function initialGame() {
   };
 }
 export type Game = ReturnType<typeof initialGame>;
+/** 強化レベル。上限を下げた強化に昔のレベルが残っていても、効果は上限までにする */
+export const level = (g: Game, k: Upgrade) =>
+  Math.min(g.levels[k] ?? 0, upgrades[k][3]);
+/** 配当にかかる強化の倍率。手動は全部最大で約1.072倍、自動機は1.025倍まで */
+export function boost(g: Game, manual: boolean) {
+  return (
+    (1 + 0.005 * level(g, 'payout')) *
+    (manual ? 1 + 0.005 * level(g, 'material') : 1) *
+    (manual ? 1 + 0.005 * level(g, 'critical') : 1)
+  );
+}
 export function price(g: Game, id: CardId) {
-  return id === 'devil'
-    ? g.money
-    : Math.ceil(card(id).cost * (1 - 0.02 * g.levels.discount));
+  return id === 'devil' ? g.money : card(id).cost;
 }
 export function canBuy(g: Game, id: CardId, now: number) {
   return (
     g.lifetime >= threshold[tier(id) - 1] &&
     g.money >= price(g, id) &&
     (id !== 'devil' || g.money >= card(id).cost) &&
-    (id !== 'rescue' || g.money < 100) &&
+    id !== 'rescue' &&
     (id !== 'clock' || now >= g.cooldown)
   );
 }
@@ -98,7 +110,6 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
   const cost = price(g, id);
   const stake = id === 'devil' ? cost : card(id).cost;
   g.money -= cost;
-  const luck = 0.005 * g.levels.luck;
   const roll = Math.random();
   const t: Ticket = {
     id,
@@ -116,12 +127,8 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
     count: 0,
   };
   switch (id) {
-    case 'rescue':
-      t.prize = 100 + integer(201);
-      t.face = [t.prize + ' G'];
-      break;
     case 'lucky':
-      t.prize = stake * (roll < 0.1 ? 3.5 : roll < 0.6 + luck ? 1.5 : 0);
+      t.prize = stake * (roll < 0.1 ? 3 : roll < 0.5 ? 1.5 : 0);
       t.face =
         roll < 0.1
           ? ['★', '★', '★']
@@ -132,7 +139,7 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
     case 'shot':
     case 'devil':
       t.prize =
-        roll < (id === 'shot' ? 0.525 : 0.3) + luck
+        roll < (id === 'shot' ? 0.45 : 0.18)
           ? stake * (id === 'shot' ? 2 : 5)
           : 0;
       t.face = [t.prize ? '当たり' : 'ハズレ'];
@@ -141,24 +148,24 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
       const target = integer(10);
       t.face = ['当選 ' + target];
       for (const multiplier of [1, 2, 3, 4]) {
-        const hit = Math.random() < 0.112 + luck;
+        const hit = Math.random() < 0.09;
         const n = hit ? target : (target + 1 + integer(9)) % 10;
-        t.face.push(n + ' ／ ' + stake * multiplier + ' G');
+        t.face.push(n + ' ／ ' + stake * multiplier + ' 円');
         if (hit) t.prize += stake * multiplier;
       }
       break;
     }
     case 'boost': {
       const mult = roll < 0.01 ? 50 : roll < 0.11 ? 5 : 2;
-      const base = Math.random() < 0.82 + luck ? stake / 2 : 0;
+      const base = Math.random() < 0.65 ? stake / 2 : 0;
       t.prize = base * mult;
-      t.face = [base + ' G', '×' + mult];
+      t.face = [base + ' 円', '×' + mult];
       break;
     }
     case 'bingo': {
       const marks = Array.from(
         { length: 9 },
-        () => Math.random() < 0.535 + luck,
+        () => Math.random() < 0.453,
       );
       const count = lines.filter((line) => line.every((i) => marks[i])).length;
       const mult = [0, 0.8, 2, 5, 8, 10, 12, 14, 15][count];
@@ -167,9 +174,9 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
       break;
     }
     case 'jackpot':
-      g.pool = cap(g.pool + cost * 0.8);
-      t.secret = Number(roll < 0.01 + luck);
-      t.face = [t.secret ? 'JACKPOT' : '×0.3'];
+      g.pool = cap(g.pool + cost * 0.7);
+      t.secret = Number(roll < 0.01);
+      t.face = ['？'];
       break;
     case 'monty':
       t.secret = integer(3);
@@ -180,14 +187,21 @@ function buy(g: Game, id: CardId, now: number): Ticket | null {
       t.face = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'];
       break;
     case 'clock':
-      t.face = ['30秒 ×2'];
+      t.prize = stake * 0.9;
+      t.face = ['30秒 加速'];
       break;
     case 'speed':
+      // 当たり券かどうかは購入時に決まり、削り終えるまで見えない
+      t.secret = Number(roll < 0.36);
+      t.face = ['FINISH'];
+      break;
     case 'area':
-      t.face = [id === 'area' ? 'STOP' : 'FINISH'];
+      // 爆発ライン（%）。60〜98%のどこかで、削り終えるまで見えない
+      t.secret = 60 + integer(39);
+      t.face = ['STOP'];
       break;
     case 'chain':
-      t.face = ['×0.5'];
+      t.face = ['×0.4'];
       break;
     case 'blackjack':
     case 'double':
@@ -204,37 +218,38 @@ export function startManual(g: Game, id: CardId, now: number) {
 }
 function finish(g: Game, t: Ticket, manual: boolean, now: number) {
   if (t.id === 'jackpot') {
-    t.prize = t.secret ? g.pool : t.stake * 0.3;
+    t.prize = t.secret ? g.pool : t.stake * 0.2;
+    t.face = [t.secret ? 'JACKPOT' : '×0.2'];
     if (t.secret) g.pool = 0;
   }
-  const crit = manual && Math.random() < 0.05 * g.levels.critical;
+  // クリティカルの期待値は boost() に含めてある（2倍 × 確率 = +確率）
+  const crit = manual && Math.random() < 0.005 * level(g, 'critical');
   const factor =
-    (1 + 0.1 * g.levels.payout) *
-    (manual ? 1 + 0.2 * g.levels.material : 1) *
-    (crit ? 2 : 1) *
-    (now < g.feverEnd ? 2 : 1) *
-    (now < g.clockEnd ? 2 : 1);
-  const won = cap(t.prize * (t.id === 'rescue' ? 1 : factor));
+    (1 + 0.005 * level(g, 'payout')) *
+    (manual ? 1 + 0.005 * level(g, 'material') : 1) *
+    (crit ? 2 : 1);
+  const won = cap(t.prize * factor);
   g.money = cap(g.money + won);
   if (manual) {
     g.combo = now - g.last <= 10000 ? g.combo + 1 : 1;
     g.last = now;
-    g.gauge += 5 * g.levels.fever;
+    g.gauge += 5 * level(g, 'fever');
     if (g.gauge >= 100) {
       g.feverEnd = now + 15000;
       g.gauge = 0;
     }
   }
   const points =
-    [1, 5, 20][tier(t.id) - 1] * (manual ? 2 : 1) +
-    (manual ? Math.min(5, Math.floor(g.combo / 5)) : 0);
+    ([1, 5, 20][tier(t.id) - 1] * (manual ? 2 : 1) +
+      (manual ? Math.min(5, Math.floor(g.combo / 5)) : 0)) *
+    (now < g.feverEnd ? 2 : 1);
   g.pp = cap(g.pp + points);
   g.lifetime = cap(g.lifetime + points);
   if (t.id === 'clock') {
     g.clockEnd = now + 30000;
     g.cooldown = now + 60000;
   }
-  const result = `${card(t.id).name} ${won.toLocaleString()} G ／ +${points} PP${crit && won && t.id !== 'rescue' ? '・クリティカル' : ''}`;
+  const result = `${card(t.id).name} ${won.toLocaleString()} 円 ／ +${points} PP${crit && won ? '・クリティカル' : ''}`;
   if (manual) {
     g.ticket = null;
     g.result = result;
@@ -250,7 +265,10 @@ function finish(g: Game, t: Ticket, manual: boolean, now: number) {
         g.lastFace = [t.prize ? '利確' : 'ハズレ'];
         break;
       case 'area':
-        g.lastFace = [Math.floor((progress(t) * 100) / CELLS) + '%'];
+        g.lastFace =
+          t.face[0] === '爆発'
+            ? ['爆発', t.secret + '%']
+            : [Math.floor((progress(t) * 100) / CELLS) + '%', t.secret + '%'];
         break;
       case 'blackjack':
         g.lastFace = [String(t.count)];
@@ -262,6 +280,8 @@ function finish(g: Game, t: Ticket, manual: boolean, now: number) {
   return result;
 }
 export const CELLS = 48 * 20;
+/** ロシアンルーレットで、ドクロ以外を1マス開けるごとの賞金 */
+export const rouletteStep = 600000;
 export function progress(t: Ticket) {
   return t.mask.split('1').length - 1;
 }
@@ -278,7 +298,11 @@ export function scratch(g: Game, serial: string, mask: string, now: number) {
   t.started ||= now;
   const percent = (progress(t) * 100) / CELLS;
   if (t.id === 'area') {
-    if (percent > 95) finish(g, t, true, now);
+    if (percent > t.secret) {
+      t.prize = 0;
+      t.face = ['爆発'];
+      finish(g, t, true, now);
+    }
     return;
   }
   if (percent < 65) return;
@@ -287,36 +311,38 @@ export function scratch(g: Game, serial: string, mask: string, now: number) {
     case 'monty':
     case 'roulette':
       return;
-    case 'speed':
-      t.prize =
-        t.stake *
-        (now - t.started <= 3000 ? 2.5 : now - t.started <= 5000 ? 1.5 : 0);
+    case 'speed': {
+      const mult =
+        now - t.started <= 3000 ? 2.5 : now - t.started <= 5000 ? 1.5 : 0;
+      t.prize = t.secret ? t.stake * mult : 0;
+      t.face = [!t.secret ? 'ハズレ' : mult ? '×' + mult : '時間切れ'];
       break;
+    }
     case 'blackjack':
       t.count += 1 + integer(11);
       t.face = [String(t.count)];
       t.prize =
         t.stake *
         (t.count === 21
-          ? 4
+          ? 2.5
           : t.count >= 17 && t.count <= 20
-            ? 1.5 + (t.count - 17) / 6
+            ? [0.9, 1, 1.1, 1.2][t.count - 17]
             : 0);
       if (t.count < 21) return;
       break;
     case 'double':
-      if (Math.random() < 0.55 + 0.005 * g.levels.luck) {
+      if (Math.random() < 0.45) {
         t.prize = cap((t.prize || t.stake) * 2);
-        t.face = [t.prize.toLocaleString() + ' G'];
+        t.face = [t.prize.toLocaleString() + ' 円'];
         return;
       }
       t.prize = 0;
       break;
     case 'chain':
       t.count++;
-      t.prize = t.stake * 0.5 * t.count;
-      if (Math.random() < 0.55 + 0.005 * g.levels.luck) {
-        anotherPanel(t, '×' + (t.count + 1) * 0.5);
+      t.prize = t.stake * 0.4 * t.count;
+      if (Math.random() < 0.55) {
+        anotherPanel(t, '×' + ((t.count + 1) * 0.4).toFixed(1));
         return;
       }
       break;
@@ -333,14 +359,14 @@ export function choose(g: Game, n: number, now: number) {
       t.opened = goats[integer(goats.length)];
       return;
     }
-    t.prize = n === t.secret ? 2 * t.stake : 0;
+    t.prize = n === t.secret ? 1.35 * t.stake : 0;
   } else if (t.id === 'roulette' && n >= 0 && n < 6 && !t.used.includes(n)) {
     t.used.push(n);
     if (n === t.secret) {
       g.money = Math.floor(g.money / 2);
       t.prize = 0;
     } else {
-      t.prize += 2000000;
+      t.prize += rouletteStep;
       if (t.used.length < 5) return;
     }
   } else return;
@@ -351,7 +377,7 @@ export function cash(g: Game, now: number) {
   if (!t) return;
   if (t.id === 'area') {
     const p = (100 * progress(t)) / CELLS;
-    t.prize = t.stake * (p >= 90 ? 4 : p >= 85 ? 2 : p >= 70 ? 1.3 : 0);
+    t.prize = t.stake * (p >= 90 ? 3.8 : p >= 85 ? 2.4 : p >= 70 ? 1.2 : 0);
   } else if (
     !t.ready ||
     !['blackjack', 'double', 'roulette'].includes(t.id) ||
@@ -361,14 +387,14 @@ export function cash(g: Game, now: number) {
   finish(g, t, true, now);
 }
 export function upgradeCost(g: Game, k: Upgrade) {
-  return Math.ceil(upgrades[k][2] * 1.6 ** g.levels[k]);
+  return Math.ceil(upgrades[k][2] * 1.6 ** (g.levels[k] ?? 0));
 }
 export function improve(g: Game, k: Upgrade) {
   const cost = upgradeCost(g, k);
   const wallet = upgrades[k][4] === 'PP' ? 'pp' : 'money';
-  if (g.levels[k] >= upgrades[k][3] || g[wallet] < cost) return;
+  if ((g.levels[k] ?? 0) >= upgrades[k][3] || g[wallet] < cost) return;
   g[wallet] -= cost;
-  g.levels[k]++;
+  g.levels[k] = (g.levels[k] ?? 0) + 1;
 }
 export function loadLane(g: Game, lane: Lane, now: number) {
   if (lane.ticket || !card(lane.selected).auto) return;
@@ -378,23 +404,26 @@ export function loadLane(g: Game, lane: Lane, now: number) {
     return;
   }
   lane.start = now;
-  lane.due = now + (5000 - 300 * g.levels.speed) / (now < g.clockEnd ? 2 : 1);
+  lane.due = now + (5000 - 300 * level(g, 'speed')) / (now < g.clockEnd ? 2 : 1);
 }
 export function tick(g: Game, owned: boolean[], now: number) {
   const t = g.ticket;
-  if (t?.id === 'speed' && t.started && now - t.started > 5000)
+  if (t?.id === 'speed' && t.started && !t.ready && now - t.started > 5000) {
+    t.prize = 0;
+    t.face = [t.secret ? '時間切れ' : 'ハズレ'];
     finish(g, t, true, now);
+  }
   g.lanes.forEach((lane, i) => {
     if (!owned[i]) return;
     const ticket = lane.ticket;
     if (ticket && now >= lane.due) {
       if (ticket.id === 'chain') {
         ticket.count++;
-        ticket.prize = ticket.stake * 0.5 * ticket.count;
-        if (Math.random() < 0.55 + 0.005 * g.levels.luck) {
+        ticket.prize = ticket.stake * 0.4 * ticket.count;
+        if (Math.random() < 0.55) {
           lane.start = now;
           lane.due =
-            now + (5000 - 300 * g.levels.speed) / (now < g.clockEnd ? 2 : 1);
+            now + (5000 - 300 * level(g, 'speed')) / (now < g.clockEnd ? 2 : 1);
           return;
         }
       }
