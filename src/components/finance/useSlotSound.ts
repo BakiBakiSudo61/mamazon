@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 type Note = [pitch: number, start: number, length: number];
-type Cue = 'spin' | 'stop' | 'reach' | 'hit' | 'big' | 'jackpot' | 'breach' | 'glitch' | 'override';
+type Cue = 'spin' | 'stop' | 'reach' | 'hit' | 'big' | 'jackpot' | 'breach' | 'glitch' | 'override' | 'heartbeat' | 'crash' | 'liquidation' | 'metalSpin';
 
 const preferenceKey = 'mamazon.slots.sound';
 const tones: Record<Cue, Note[]> = {
@@ -12,6 +12,10 @@ const tones: Record<Cue, Note[]> = {
   big: [[392, 0, .18], [523, .08, .2], [659, .16, .24], [784, .24, .3], [1047, .35, .48]],
   breach: [[880, 0, .12], [1320, .035, .23], [740, .16, .16]],
   glitch: [[90, 0, .075], [147, .04, .055], [52, .08, .1]],
+  heartbeat: [[53, 0, .13], [46, .17, .19]],
+  crash: [[420, 0, .4], [220, .11, .32]],
+  liquidation: [[44, 0, .52], [610, .06, .31], [790, .36, .36]],
+  metalSpin: [[87, 0, .15], [123, .08, .16], [174, .16, .13]],
   override: [[55, 0, .5], [220, .02, .25], [330, .09, .3], [440, .16, .35], [659, .24, .5], [880, .33, .7]],
   jackpot: [[392, 0, .2], [523, .08, .25], [659, .16, .25], [784, .24, .3], [1047, .36, .47], [523, .49, .65], [659, .49, .58], [1319, .58, .53]],
 };
@@ -50,7 +54,7 @@ export function useSlotSound(cyber = false) {
     if (!enabled.current || !graph || document.hidden) return;
     const { ctx, output } = graph;
     const now = ctx.currentTime;
-    if (cue === 'glitch') {
+    if (cue === 'glitch' || cue === 'crash') {
       const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .15), ctx.sampleRate);
       const samples = noise.getChannelData(0);
       for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * .1 * (1 - i / samples.length);
@@ -64,10 +68,11 @@ export function useSlotSound(cyber = false) {
       const t = now + delay;
       const oscillator = ctx.createOscillator();
       const envelope = ctx.createGain();
-      oscillator.type = cue === 'stop' ? 'sine'
-        : cue === 'breach' || cue === 'override' ? 'sawtooth'
-          : cue === 'glitch' || (cyber && cue === 'spin') ? 'square' : 'triangle';
+      oscillator.type = cue === 'stop' || cue === 'heartbeat' ? 'sine'
+        : cue === 'breach' || cue === 'override' || cue === 'crash' || cue === 'liquidation' ? 'sawtooth'
+          : cue === 'glitch' || cue === 'metalSpin' || (cyber && cue === 'spin') ? 'square' : 'triangle';
       oscillator.frequency.value = pitch * (cue === 'stop' ? 1 + reel * .13 : 1);
+      if (cue === 'crash') oscillator.frequency.exponentialRampToValueAtTime(pitch / 5, t + length);
       envelope.gain.setValueAtTime(.001, t);
       envelope.gain.exponentialRampToValueAtTime(.17, t + .012);
       envelope.gain.exponentialRampToValueAtTime(.001, t + length);

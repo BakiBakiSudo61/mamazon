@@ -1,12 +1,14 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { casinoInvitePaths } from '../../../shared/casinoRooms';
 import { cyberOverrideId } from '../../../shared/cyberSlot';
+import { meltdownId } from '../../components/finance/meltdown/meltdownSlot';
 import { FinanceShell } from '../../components/finance/ui/FinanceShell';
 
 export function CasinoLayout() {
   const path = useLocation().pathname.replace(/\/$/, '');
   const isLobby = path === '/finance/casino';
   const online = casinoInvitePaths.includes(path);
+  const standalone = [cyberOverrideId, meltdownId].some((id) => path === `/finance/casino/slots/${id}`);
 
   return (
     <FinanceShell
@@ -15,7 +17,7 @@ export function CasinoLayout() {
       backTo={isLobby ? '/finance' : '/finance/casino'}
       backLabel={isLobby ? 'ファイナンス' : 'ロビー'}
       showNavigation={isLobby}
-      showBalance={!online && path !== `/finance/casino/slots/${cyberOverrideId}`}
+      showBalance={!online && !standalone}
     >
       <Outlet />
     </FinanceShell>

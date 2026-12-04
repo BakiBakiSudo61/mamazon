@@ -15,6 +15,8 @@ import kit from './ui/kit.module.css';
 import styles from './Slots.module.css';
 import { cyberOverrideId, cyberOverrideName } from '../../../shared/cyberSlot';
 import { CyberPreview } from './cyber/CyberSymbols';
+import { MeltdownPreview } from './meltdown/MeltdownSymbols';
+import { meltdownId, meltdownName } from './meltdown/meltdownSlot';
 
 const symbolLabels: Record<SlotSymbol, string> = {
   '🍎': 'りんご', '🍇': 'ぶどう', '🍒': 'チェリー', '🔔': 'ベル', '💎': 'ダイヤ', '7️⃣': 'セブン',
@@ -77,10 +79,15 @@ function reachLines(board: SlotBoard, stopped: boolean[]) {
   });
 }
 
+const specialCabinets = [
+  { id: cyberOverrideId, name: cyberOverrideName, description: '5ラインの電脳スロット。無料試遊とクレジット交換に対応。', Preview: CyberPreview },
+  { id: meltdownId, name: meltdownName, description: '仮想資産の割合を賭ける、最低10億円の無料スロット。', Preview: MeltdownPreview },
+];
+
 export function SlotSelection() {
   return (
     <div className={styles.slots}>
-      <GameHeader icon={Grid3X3} title="スロットを選ぶ" desc="絵柄と配当が異なる4台から選べます。" />
+      <GameHeader icon={Grid3X3} title="スロットを選ぶ" desc={`絵柄と配当が異なる${slotMachineIds.length + specialCabinets.length}台から選べます。`} />
       <div className={styles.cabinetList}>
         {slotMachineIds.map((id) => (
           <Link to={`/finance/casino/slots/${id}`} className={styles.cabinetChoice} data-cabinet={id} key={id}>
@@ -94,14 +101,16 @@ export function SlotSelection() {
             </div>
           </Link>
         ))}
-        <Link to={`/finance/casino/slots/${cyberOverrideId}`} className={styles.cabinetChoice} data-cabinet={cyberOverrideId}>
-          <div className={styles.cabinetPreview} aria-hidden="true"><CyberPreview /></div>
-          <div className={styles.cabinetCopy}>
-            <h2>{cyberOverrideName}</h2>
-            <p>5ラインの電脳スロット。無料試遊とクレジット交換に対応。</p>
-            <span>この台で遊ぶ <ArrowUpRight size={17} aria-hidden="true" /></span>
-          </div>
-        </Link>
+        {specialCabinets.map(({ id, name, description, Preview }) => (
+          <Link to={`/finance/casino/slots/${id}`} className={styles.cabinetChoice} data-cabinet={id} key={id}>
+            <div className={styles.cabinetPreview} aria-hidden="true"><Preview /></div>
+            <div className={styles.cabinetCopy}>
+              <h2>{name}</h2>
+              <p>{description}</p>
+              <span>この台で遊ぶ <ArrowUpRight size={17} aria-hidden="true" /></span>
+            </div>
+          </Link>
+        ))}
       </div>
     </div>
   );

@@ -10,6 +10,14 @@ export const slotLines = [
   { id: 'ascending', label: '左下から右上', rows: [2, 1, 0] },
 ] as const;
 
+export const fiveSlotLines = [
+  { id: 'top', label: '上段', rows: [0, 0, 0] },
+  slotLines[0],
+  { id: 'bottom', label: '下段', rows: [2, 2, 2] },
+  slotLines[1],
+  slotLines[2],
+] as const;
+
 export interface SlotLineWin { id: typeof slotLines[number]['id']; multiplier: number }
 
 export interface SlotSpin {
