@@ -80,8 +80,8 @@ function reachLines(board: SlotBoard, stopped: boolean[]) {
 }
 
 const specialCabinets = [
-  { id: cyberOverrideId, name: cyberOverrideName, description: '5ラインの電脳スロット。無料試遊とクレジット交換に対応。', Preview: CyberPreview },
-  { id: meltdownId, name: meltdownName, description: '仮想資産の割合を賭ける、最低10億円の無料スロット。', Preview: MeltdownPreview },
+  { id: cyberOverrideId, name: cyberOverrideName, description: '5ラインの電脳スロット。ファイナンス残高をクレジットに交換して遊ぶ。', Preview: CyberPreview },
+  { id: meltdownId, name: meltdownName, description: 'ファイナンス残高の割合を賭けるハイリスク台。最低BET 100 pt。', Preview: MeltdownPreview },
 ];
 
 export function SlotSelection() {

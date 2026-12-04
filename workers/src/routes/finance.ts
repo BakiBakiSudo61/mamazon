@@ -1,4 +1,5 @@
 import { handleCyberSlot } from './cyberSlot';
+import { handleMeltdownSlot } from './meltdownSlot';
 import type { Env } from '../types';
 import { getSession } from '../middleware/auth';
 import { isSlotMachine, scoreSlotBoard, slotMultiplier, slotSymbols, type SlotBoard, type SlotReel } from '../../../shared/slots';
@@ -385,6 +386,8 @@ export async function handleFinance(path: string, request: Request, env: Env, se
   const userId = session.userId;
   const cyber = await handleCyberSlot(path, request, env.DB, userId);
   if (cyber) return cyber;
+  const meltdown = await handleMeltdownSlot(path, request, env.DB, userId, applyProgressiveTax);
+  if (meltdown) return meltdown;
 
   if (request.method === 'POST') {
     // --- Casino: High & Low ---

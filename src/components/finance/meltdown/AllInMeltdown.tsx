@@ -1,13 +1,15 @@
 import { ArrowLeft, Play, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { useSlotReelMotion, type ReelMotion } from '../useSlotReelMotion';
+import { api } from '../../../api/client';
+import { useAuthStore } from '../../../stores/authStore';
+import { reelCells, reelSettleTime, useSlotReelMotion, type ReelMotion } from '../useSlotReelMotion';
 import { useSlotSound } from '../useSlotSound';
 import { MeltdownSymbolArt } from './MeltdownSymbols';
+import { fiveSlotLines } from '../../../../shared/slots';
 import {
-  betRates, dishPay, dishesToRefinance, freshSession, leverages, loadMeltdown, marginRates, meltdownName, minimumBet,
-  saveMeltdown, spinMeltdown, stakeFor, startingBalance, symbols, yen, type BetRate, type Leverage,
-  type MeltdownSession, type MeltdownSpin, type MeltdownSymbol,
+  betRates, leverages, loadStats, marginRates, meltdownName, minimumBet, saveStats, stakeFor, symbolById, symbols, yen,
+  type BetRate, type Leverage, type MeltdownSpinWire, type MeltdownStats, type MeltdownSymbol,
 } from './meltdownSlot';
 import styles from './AllInMeltdown.module.css';
 import { coinBurst, crackOn, cutIn, ensureCasinoFonts, flash, popText, shake } from '../fx/casinoFx';
@@ -17,8 +19,6 @@ const demo = [[symbols[4], symbols[0], symbols[3]], [symbols[2], symbols[1], sym
 const strips = columns.map((column) => symbols.map((_, index) => symbols[(index * 3 + column * 2) % symbols.length]));
 const reducedMotion = '(prefers-reduced-motion: reduce)';
 const candleLevels = [20, 27, 23, 31, 29, 37, 30, 40, 38, 47, 42, 52];
-const reelStop = 320;
-const allInStop = 780;
 /** 筐体上部を流れる架空の相場ティッカー（装飾） */
 const tickers = [
   ['MMZN', '▲', '+12.4%'], ['YOLO', '▼', '−38.1%'], ['GACHA', '▲', '+777%'], ['DEBT', '▲', '+250%'],
@@ -30,6 +30,21 @@ function Ticker() {
     <span key={name} data-up={arrow === '▲'}><b>{name}</b> {arrow} {change}</span>
   ));
   return <div className={styles.ticker} aria-hidden="true"><div>{row}{row}</div></div>;
+}
+
+type MeltdownSpin = ReturnType<typeof fromWire>;
+
+/** サーバーの結果を画面で使う形（図柄オブジェクトとbigint）にする */
+function fromWire(wire: MeltdownSpinWire) {
+  const symbol = (id: string) => symbolById(id) ?? symbols[0];
+  return {
+    board: wire.board.map((reel) => reel.map(symbol)),
+    symbol: wire.symbol ? symbolById(wire.symbol) : undefined,
+    line: wire.line === null ? undefined : fiveSlotLines[wire.line],
+    rate: wire.rate, leverage: wire.leverage, liquidation: wire.liquidation,
+    stake: BigInt(wire.stake), payout: BigInt(wire.payout), seized: BigInt(wire.seized), margin: BigInt(wire.margin),
+    miracle: BigInt(wire.miracle), tax: BigInt(wire.tax), before: BigInt(wire.before), balance: BigInt(wire.balance),
+  };
 }
 
 type Round = {
@@ -47,14 +62,16 @@ function MeltdownReel({ column, result, highlight, motion, reduced, slow }: {
   slow: boolean;
 }) {
   const strip = strips[column];
-  const track = useSlotReelMotion(motion, reduced, column, slow ? allInStop : reelStop, result.length, strip.length, slow);
+  const [shown, setShown] = useState(result);
+  if (motion === 'still' && shown !== result) setShown(result);
+  const track = useSlotReelMotion(motion, reduced, column, 0, result.length, strip.length, slow);
   return (
     <div role="group" aria-label={`リール ${column + 1}`} className={styles.reel}>
       {motion === 'still' ? result.map((symbol, row) => (
         <div key={row} className={styles.cell} data-hit={highlight === row}><MeltdownSymbolArt symbol={symbol} /></div>
       )) : (
-        <div ref={track} className={styles.track} data-spinning={motion === 'spin'} aria-hidden="true">
-          {[...result, ...strip, ...strip].map((symbol, index) => (
+        <div ref={track} className={styles.track} aria-hidden="true">
+          {reelCells(result, strip, shown).map((symbol, index) => (
             <div key={index} className={styles.cell}><MeltdownSymbolArt symbol={symbol} decorative /></div>
           ))}
         </div>
@@ -77,47 +94,32 @@ function CrashChart({ rebound, liquidation }: { rebound: boolean; liquidation: b
   );
 }
 
-function Recovery({ session, onRefinance }: { session: MeltdownSession; onRefinance: (tips?: bigint) => void }) {
-  const [washes, setWashes] = useState<number | null>(null);
-  const tips = BigInt(washes ?? 0) * dishPay;
-  const survival = Math.max(0, (session.endedAt ?? 0) - (session.startedAt ?? 0)) / 1000;
+function Bankrupt({ stats }: { stats: MeltdownStats }) {
+  const survival = Math.max(0, (stats.endedAt ?? 0) - (stats.startedAt ?? 0)) / 1000;
   return (
-    <section className={styles.receipt} aria-label={session.endedAt === null ? '再挑戦' : '破産証明書'}>
-      {session.endedAt === null ? (
-        <>
-          <h3>最低ベットに届きません</h3>
-          <p>再融資で {yen(startingBalance)} から再挑戦できます。</p>
-        </>
+    <section className={styles.receipt} aria-label={stats.endedAt === null ? '残高不足' : '破産証明書'}>
+      {stats.endedAt === null ? (
+        <h3>ファイナンス残高が最低BETに届きません</h3>
       ) : (
         <>
           <h3>破産証明書</h3>
           <strong className={styles.receiptStamp}>強制ロスカット <small>BANKRUPT</small></strong>
           <dl>
             <div><dt>生存時間</dt><dd>{survival.toFixed(1)}秒</dd></div>
-            <div><dt>溶かした総額</dt><dd>{yen(session.lost)}</dd></div>
-            <div><dt>最大借金額</dt><dd>{yen(session.maxDebt)}</dd></div>
+            <div><dt>溶かした総額</dt><dd>{yen(stats.lost)}</dd></div>
+            <div><dt>最高残高</dt><dd>{yen(stats.peak)}</dd></div>
           </dl>
         </>
       )}
-      {washes !== null && (
-        <div className={styles.dishes}>
-          <p role="status">{washes} / {dishesToRefinance}皿 · 報酬 {yen(tips)}</p>
-          <progress aria-label="皿洗いの進捗" value={washes} max={dishesToRefinance} />
-          {washes < dishesToRefinance ? (
-            <button type="button" onClick={() => setWashes((count) => Math.min((count ?? 0) + 1, dishesToRefinance))}>
-              皿を洗う（+{yen(dishPay)}）
-            </button>
-          ) : <button type="button" onClick={() => onRefinance(tips)}>報酬付きで再融資</button>}
-        </div>
-      )}
-      <button type="button" className={styles.primary} onClick={() => onRefinance()}>闇金から再融資（即リトライ）</button>
-      {washes === null && <button type="button" onClick={() => setWashes(0)}>皿洗いモード</button>}
+      <p>このスロットはファイナンス残高を直接賭けます。最低BETは {yen(minimumBet)} です。</p>
+      <Link className={styles.primary} to="/finance">ファイナンスで残高を増やす</Link>
     </section>
   );
 }
 
 function SpinReceipt({ spin }: { spin: MeltdownSpin }) {
   const totalWon = spin.payout + spin.miracle;
+  const net = spin.balance - spin.before;
   return (
     <section className={styles.spinResult} aria-label="スピン結果">
       <h3 aria-live="polite">{spin.miracle > 0n ? 'MIRACLE REVERSAL' : spin.symbol?.label ?? 'ハズレ'}</h3>
@@ -126,15 +128,19 @@ function SpinReceipt({ spin }: { spin: MeltdownSpin }) {
         {spin.seized > 0n && <div><dt>没収</dt><dd>{yen(-spin.seized)}</dd></div>}
         {spin.margin > 0n && <div><dt>追証</dt><dd>{yen(-spin.margin)}</dd></div>}
         {totalWon > 0n && <div><dt>払い出し</dt><dd>{yen(totalWon)}</dd></div>}
-        <div><dt>差し引き</dt><dd>{yen(totalWon - spin.stake - spin.seized - spin.margin)}</dd></div>
+        {spin.tax > 0n && <div><dt>税金</dt><dd>{yen(-spin.tax)}</dd></div>}
+        <div><dt>差し引き</dt><dd>{`${net > 0n ? '+' : ''}${yen(net)}`}</dd></div>
       </dl>
     </section>
   );
 }
 
 export function AllInMeltdown({ storageKey }: { storageKey: string }) {
-  const [session, setSession] = useState(() => loadMeltdown(storageKey));
+  const { user, fetchMe } = useAuthStore();
+  const [stats, setStats] = useState(() => loadStats(storageKey));
   const [round, setRound] = useState<Round | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
   const [rate, setRate] = useState<BetRate>(50);
   const [leverage, setLeverage] = useState<Leverage>(1);
   const [reduceEffects, setReduceEffects] = useState(false);
@@ -144,13 +150,17 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
   const reduced = systemReduced || reduceEffects;
   const active = round !== null && round.phase !== 'result';
   const result = round?.phase === 'result' ? round.spin : null;
-  const stake = stakeFor(session.balance, rate);
-  const canPlay = stake >= minimumBet;
-  const needsRecovery = !active && session.balance < minimumBet;
-  const danger = session.balance > 0n && session.balance * 5n < startingBalance;
+  const stored = Number(user?.finance_balance ?? 0);
+  /* 演出中はスピン前の残高を見せ、結果が出た時点で新しい残高に切り替える */
+  const balance = active ? round.spin.before : result ? result.balance
+    : BigInt(Number.isFinite(stored) && stored > 0 ? Math.floor(stored) : 0);
+  const stake = stakeFor(balance, rate);
+  const canPlay = stake >= minimumBet && !pending && !!user;
+  const needsRecovery = !active && !pending && !!user && balance < minimumBet;
+  const danger = balance > 0n && stats.peak > 0n && balance * 5n < stats.peak;
   const board = round?.spin.board ?? demo;
   const slow = round?.spin.rate === 100 && round.stopped >= 2 && active && !reduced;
-  const falling = !!result && result.payout + result.miracle < result.stake + result.seized + result.margin;
+  const falling = !!result && result.balance < result.before;
 
   useEffect(() => {
     const media = window.matchMedia(reducedMotion);
@@ -160,7 +170,7 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
   }, []);
 
   const beat = useEffectEvent(() => playSound('heartbeat'));
-  const heartInterval = session.balance < startingBalance / 10n ? 720 : 1200;
+  const heartInterval = balance * 10n < stats.peak ? 720 : 1200;
   useEffect(() => {
     if (!danger || !soundOn || active) return;
     const timer = window.setInterval(beat, heartInterval);
@@ -168,10 +178,8 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
   }, [active, danger, heartInterval, soundOn]);
 
   function finish(current: Round) {
-    const next = current.spin.next.endedAt === null ? current.spin.next : { ...current.spin.next, endedAt: Date.now() };
-    saveMeltdown(storageKey, next);
-    setSession(next);
     setRound({ ...current, phase: 'result', stopped: 3 });
+    void fetchMe();
     if (current.phase !== 'stamp' && current.phase !== 'miracle') {
       const { spin } = current;
       if (spin.miracle > 0n || spin.symbol?.id === 'god') playSound('jackpot');
@@ -181,21 +189,46 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
     locked.current = false;
   }
 
-  function start() {
+  function record(spin: MeltdownSpin, now: number) {
+    const peak = [stats.peak, spin.before, spin.balance].reduce((high, value) => value > high ? value : high);
+    const next: MeltdownStats = {
+      startedAt: stats.startedAt ?? now,
+      endedAt: spin.balance < minimumBet ? now : null,
+      initial: stats.startedAt === null ? spin.before : stats.initial,
+      lost: stats.lost + (spin.before > spin.balance ? spin.before - spin.balance : 0n),
+      peak,
+    };
+    saveStats(storageKey, next);
+    setStats(next);
+  }
+
+  /** startedAt はクリック時刻（Date.now 相当の値をイベントから受け取る） */
+  async function start(startedAt: number) {
     if (locked.current || !canPlay) return;
-    const drawn = spinMeltdown(session, rate, leverage, Date.now());
-    if (!drawn) return;
     locked.current = true;
-    saveMeltdown(storageKey, drawn.next);
+    setError('');
+    setRound(null);
+    setPending(true);
     prepareSound();
     playSound('metalSpin');
     if (!reduced && (rate === 100 || leverage >= 100)) {
       cutIn(rate === 100 ? 'ALL-IN' : `レバレッジ ×${leverage}`, {
         theme: 'market', tone: 'bad', size: 'small', duration: 1000,
-        sub: rate === 100 ? `全資産 ${yen(drawn.stake)} を投入` : '追証のリスクが跳ね上がる',
+        sub: rate === 100 ? `全残高 ${yen(stake)} を投入` : '当たりは遠く、配当は大きく',
       });
     }
-    setRound({ spin: drawn, phase: 'rolling', stopped: 0 });
+    try {
+      const response = await api.post<{ spin: MeltdownSpinWire }>('/finance/gamble/slots/all-in-meltdown', { rate, leverage });
+      const spin = fromWire(response.spin);
+      record(spin, startedAt);
+      setRound({ spin, phase: 'rolling', stopped: 0 });
+    } catch (failure) {
+      locked.current = false;
+      setError(failure instanceof Error ? failure.message : 'スピンできませんでした。もう一度お試しください。');
+      void fetchMe();
+    } finally {
+      setPending(false);
+    }
   }
 
   const advance = useEffectEvent(() => {
@@ -228,9 +261,9 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
   useEffect(() => {
     if (!round || round.phase === 'result') return;
     const delays = {
-      rolling: reduced ? 100 : round.stopped === 0 ? 540 : slow ? 670 : 320,
+      rolling: reduced ? 100 : round.stopped === 0 ? 420 : slow ? 760 : 380,
       chart: reduced ? 0 : 1150,
-      landing: reduced ? 0 : slow ? allInStop : reelStop,
+      landing: reduced ? 0 : reelSettleTime(2, symbols.length, slow),
       stamp: reduced ? 0 : 970,
       miracle: reduced ? 0 : 1200,
     };
@@ -270,7 +303,7 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
       coinBurst(board, 54, { theme: 'market', spread: 1.7, confetti: true });
     } else if (round.phase === 'result') {
       const gained = spin.payout + spin.miracle;
-      const net = gained - spin.stake - spin.seized - spin.margin;
+      const net = spin.balance - spin.before;
       if (net !== 0n) popText(balanceRef.current, `${net > 0n ? '+' : ''}${yen(net)}`, { theme: 'market', tone: net > 0n ? 'good' : 'bad', size: 26 });
       if (spin.miracle > 0n) return;
       const id = spin.symbol?.id;
@@ -293,15 +326,6 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
     }
   }, [reduced, round]);
 
-  function refinance(tips?: bigint) {
-    const next = freshSession(tips);
-    saveMeltdown(storageKey, next);
-    setSession(next);
-    setRound(null);
-    setRate(50);
-    setLeverage(1);
-  }
-
   function toggleReduced() {
     setReduceEffects(!reduceEffects);
     if (!reduced && active && round) finish(round);
@@ -318,19 +342,19 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
           </button>
         </div>
       </div>
-      {danger && !reduced && <div className={styles.dangerEdges} data-critical={session.balance < startingBalance / 10n} aria-hidden="true" />}
+      {danger && !reduced && <div className={styles.dangerEdges} data-critical={balance * 10n < stats.peak} aria-hidden="true" />}
       <div className={styles.layout}>
         <div ref={cabinetRef} className={styles.cabinet} data-danger={danger} data-slow={slow}
           data-liquidation={round?.phase === 'stamp'}>
           <Ticker />
           <header className={styles.cabinetHeader}>
             <h2 id="meltdown-title">{meltdownName}</h2>
-            <span>仮想円・無料プレイ</span>
+            <span>ファイナンス残高で勝負</span>
           </header>
           <div ref={balanceRef} className={styles.balance} role="status">
-            <span>仮想資産</span>
-            <strong key={session.balance.toString()} data-falling={falling} data-debt={session.balance < 0n}>
-              {yen(session.balance)}
+            <span>ファイナンス残高</span>
+            <strong key={balance.toString()} data-falling={falling} data-debt={balance <= 0n}>
+              {yen(balance)}
               {falling && !reduced && <span className={styles.drips} aria-hidden="true"><i /><i /><i /><i /></span>}
             </strong>
           </div>
@@ -338,7 +362,7 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
             data-win={result ? result.miracle > 0n || result.symbol?.id === 'god' ? 'jackpot' : result.payout > 0n ? 'hit' : undefined : undefined}>
             <div className={styles.board} aria-label="3×3リール">
               {columns.map((column) => {
-                const spinning = active && column >= round.stopped;
+                const spinning = pending || (active && column >= round.stopped);
                 const settling = active && !reduced && !spinning &&
                   (round.phase === 'rolling' || round.phase === 'chart' || round.phase === 'landing');
                 return <MeltdownReel key={column} column={column} result={board[column]}
@@ -364,14 +388,14 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
           </div>
           <div className={styles.boardFooter}>
             <span>5ライン（横3本・斜め2本）</span>
-            {active || danger ? <strong>{slow ? 'ALL-IN' : danger ? '資産残り20%未満' : '抽選結果を表示中'}</strong> : null}
+            {active || danger ? <strong>{slow ? 'ALL-IN' : active ? '抽選結果を表示中' : '最高残高の20%未満'}</strong> : null}
           </div>
         </div>
         <div className={styles.side}>
-          {needsRecovery ? <Recovery session={session} onRefinance={refinance} /> : (
+          {needsRecovery ? <Bankrupt stats={stats} /> : (
             <section className={styles.controls} aria-label="スロット操作">
-              <fieldset disabled={active}>
-                <legend>BET（資産に対する割合）</legend>
+              <fieldset disabled={active || pending}>
+                <legend>BET（ファイナンス残高に対する割合）</legend>
                 <div className={styles.betOptions}>
                   {betRates.map((option) => (
                     <button key={option} type="button" aria-pressed={option === rate} onClick={() => setRate(option)}>
@@ -380,7 +404,7 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
                   ))}
                 </div>
               </fieldset>
-              <fieldset disabled={active}>
+              <fieldset disabled={active || pending}>
                 <legend>レバレッジ</legend>
                 <div className={styles.leverageOptions}>
                   {leverages.map((option) => (
@@ -393,19 +417,23 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
                 <div><dt>当たりなし・デバフ時の追証</dt><dd>{yen(stake * BigInt(marginRates[leverage]) / 100n)}</dd></div>
               </dl>
               <p className={styles.minimum}>最低BET {yen(minimumBet)}</p>
-              {!canPlay && <p className={styles.warning}>10億円以上になるBET割合を選んでください。</p>}
+              {!!user && stake < minimumBet && <p className={styles.warning}>BETが {yen(minimumBet)} 以上になる割合を選んでください。</p>}
+              {error && <p className={styles.warning} role="alert">{error}</p>}
               {active ? (
                 <button type="button" onClick={() => round && finish(round)}><SkipForward size={17} aria-hidden="true" /> SKIP</button>
               ) : (
-                <button type="button" className={styles.primary} disabled={!canPlay} onClick={start}><Play size={17} aria-hidden="true" /> SPIN</button>
+                <button type="button" className={styles.primary} disabled={!canPlay} onClick={(event) => void start(Math.round(performance.timeOrigin + event.timeStamp))}>
+                  <Play size={17} aria-hidden="true" /> {pending ? '抽選中…' : 'SPIN'}
+                </button>
               )}
             </section>
           )}
           {result && <SpinReceipt spin={result} />}
           <details className={styles.payTable}>
             <summary>配当表とロスカットの条件</summary>
-            <p>有効ラインで同じ図柄が3つ揃うと発動。勝ち配当はBET × 図柄倍率 × レバレッジ。</p>
-            <p>没収はBETを差し引いた後の残高に適用。追証を引いて資産が0円以下になるとロスカットです。</p>
+            <p>有効ラインで同じ図柄が3つ揃うと発動。勝ち配当はBET × 図柄倍率 × レバレッジです。</p>
+            <p>レバレッジを上げると、勝ち図柄が揃う確率も同じ倍率で下がります。勝ちで増えた分には累進課税がかかります。</p>
+            <p>没収はBETを差し引いた後の残高に適用。追証を引いて残高が0 ptになるとロスカットです。</p>
             <ul>{symbols.map((symbol) => (
               <li key={symbol.id}><MeltdownSymbolArt symbol={symbol} decorative /><span>{symbol.label}</span><strong>{symbol.rule}</strong></li>
             ))}</ul>
