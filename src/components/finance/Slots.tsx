@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Grid3X3, Play, Sparkles, Square, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Grid3X3, Play, Repeat, Sparkles, Square, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { slotLines, slotMachineIds, slotMachines, slotSymbols, type SlotBoard, type SlotMachineId, type SlotSpin, type SlotSymbol } from '../../../shared/slots';
@@ -24,6 +24,9 @@ const rnd = () => slotSymbols[Math.floor(Math.random() * slotSymbols.length)];
 const winLabels = { hit: '的中', big: '大当たり', jackpot: 'ジャックポット' };
 const winDurations = { hit: 550, big: 960, jackpot: 1450 };
 type WinTier = keyof typeof winLabels;
+/** オートの回数。Infinity は止めるまで回し続ける */
+const autoCounts = [10, 30, Infinity] as const;
+const autoLabel = (count: number) => count === Infinity ? '無制限' : `${count}回`;
 
 function winTier(multiplier: number, maximum: number): WinTier {
   return multiplier === maximum ? 'jackpot' : multiplier >= 10 ? 'big' : 'hit';
@@ -121,6 +124,11 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
   const machineRef = useRef<HTMLElement>(null);
   const windowRef = useRef<HTMLDivElement>(null);
   const [reach, setReach] = useState<number | null>(null);
+  const [autoCount, setAutoCount] = useState<number>(autoCounts[0]);
+  /** オートの残り回数。null はオフ */
+  const [autoLeft, setAutoLeft] = useState<number | null>(null);
+  const autoOn = useRef(false);
+  useEffect(() => { autoOn.current = autoLeft !== null; }, [autoLeft]);
 
   useEffect(() => { ensureCasinoFonts(); }, []);
 
@@ -160,7 +168,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
       playSound('reach');
       if (autoTimers.current[open]) {
         clearTimeout(autoTimers.current[open]!);
-        autoTimers.current[open] = setTimeout(() => stopCol(open), 7000);
+        autoTimers.current[open] = setTimeout(() => stopCol(open), autoOn.current ? 1500 : 7000);
       }
     } else if (stoppedRef.current.every(Boolean) === false) {
       setReach(null);
@@ -223,9 +231,9 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
       }
       pendingRef.current = res;
       setResultReady(true);
-      // safety net: reels stop by themselves if the player doesn't
+      // オート中は左から順に自動停止。通常時は止め忘れの保険
       [0, 1, 2].forEach((ri) => {
-        autoTimers.current[ri] = setTimeout(() => stopCol(ri), 6000 + ri * 1200);
+        autoTimers.current[ri] = setTimeout(() => stopCol(ri), autoOn.current ? 550 + ri * 380 : 6000 + ri * 1200);
       });
     } catch (err) {
       spinLock.current = false;
@@ -233,6 +241,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
       stoppedRef.current = [true, true, true];
       setStopped([true, true, true]);
       setSpinning(false);
+      setAutoLeft(null);
       addToast({ type: 'error', message: err instanceof Error ? err.message : 'エラーが発生しました' });
     }
   };
@@ -241,6 +250,47 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
     const i = stoppedRef.current.findIndex((s) => !s);
     if (i >= 0) stopCol(i);
   };
+
+  const startAuto = () => {
+    if (bet <= 0 || bet > balance) return;
+    setAutoLeft(autoCount);
+    void spin();
+  };
+
+  /* オート：結果が出たら少し見せてから次を回す。大当たり・残高不足・回数切れで止まる */
+  const continueAuto = useEffectEvent(() => {
+    if (autoLeft === null || !outcome) return;
+    const left = autoLeft - 1;
+    const bigWin = outcome.multiplier >= 10;
+    if (left <= 0 || bigWin || bet <= 0 || bet > balance) {
+      setAutoLeft(null);
+      if (bigWin) addToast({ type: 'success', message: '大当たりが出たのでオートを止めました' });
+      return;
+    }
+    setAutoLeft(left);
+    void spin();
+  });
+  useEffect(() => {
+    if (autoLeft === null || spinning || !outcome) return;
+    const timer = setTimeout(continueAuto, outcome.multiplier > 0 ? 1600 : 900);
+    return () => clearTimeout(timer);
+  }, [autoLeft, spinning, outcome]);
+
+  /* Enter：待機中は回す、回転中は次のリールを止める（ボタンや入力欄にフォーカスがあるときはそちらを優先） */
+  const onEnter = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('button, input, textarea, select, summary, a, [role="textbox"]'))) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (spinning) stopNext();
+    else if (autoLeft === null) void spin();
+  });
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => onEnter(event);
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, []);
 
   const onSpace = useEffectEvent((event: KeyboardEvent) => {
     if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
@@ -332,7 +382,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
               </button>
             ))}
           </div>
-          <p className={styles.shortcut}><kbd>Space</kbd> キーで左から順に停止</p>
+          <p className={styles.shortcut}><kbd>Enter</kbd> で回す・<kbd>Space</kbd> / <kbd>Enter</kbd> で左から順に停止</p>
         </section>
 
         <div className={styles.actionColumn}>
@@ -342,16 +392,37 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
           )}
 
           <section className={`${kit.panel} ${styles.controls}`}>
-            <BetSelector value={bet} onChange={setBet} disabled={spinning} />
+            <BetSelector value={bet} onChange={setBet} disabled={spinning || autoLeft !== null} />
             {spinning ? (
-              <button className={`${kit.secondary} ${kit.block}`} onClick={stopNext} disabled={!resultReady || reelCount === 3} aria-keyshortcuts="Space">
+              <button className={`${kit.secondary} ${kit.block}`} onClick={stopNext} disabled={!resultReady || reelCount === 3} aria-keyshortcuts="Space Enter">
                 {!resultReady ? '回転中…' : reelCount === 3 ? '結果を確認中…' : '次のリールを止める'}
               </button>
             ) : (
-              <button className={`${kit.primary} ${kit.block}`} onClick={spin} disabled={bet <= 0 || bet > balance}>
+              <button className={`${kit.primary} ${kit.block}`} onClick={spin} disabled={bet <= 0 || bet > balance || autoLeft !== null} aria-keyshortcuts="Enter">
                 <Play size={17} aria-hidden="true" /> リールを回す
               </button>
             )}
+            <div className={styles.auto} data-on={autoLeft !== null}>
+              <div className={styles.autoHead}>
+                <span><Repeat size={15} aria-hidden="true" /> オート</span>
+                {autoLeft !== null && <span role="status" className={styles.autoLeft}>{autoLeft === Infinity ? '回し続けています' : `残り ${autoLeft - 1} 回`}</span>}
+              </div>
+              {autoLeft === null ? (
+                <div className={styles.autoRow}>
+                  <div className={styles.autoCounts} role="group" aria-label="オートの回数">
+                    {autoCounts.map((count) => (
+                      <button type="button" key={count} aria-pressed={autoCount === count} onClick={() => setAutoCount(count)}>{autoLabel(count)}</button>
+                    ))}
+                  </div>
+                  <button type="button" className={`${kit.secondary} ${styles.autoStart}`} onClick={startAuto} disabled={spinning || bet <= 0 || bet > balance}>開始</button>
+                </div>
+              ) : (
+                <button type="button" className={`${kit.danger} ${kit.block}`} onClick={() => setAutoLeft(null)}>
+                  <Square size={14} aria-hidden="true" /> オートを止める
+                </button>
+              )}
+              <p className={styles.autoNote}>×10以上の大当たり、残高不足で自動的に止まります。</p>
+            </div>
             <details className={styles.payTable}>
               <summary>{machine.name}の配当表</summary>
               <p className={styles.lineRules}>中央と両斜めを判定します。複数ラインが当たった場合は、最も高い配当を適用します。</p>
