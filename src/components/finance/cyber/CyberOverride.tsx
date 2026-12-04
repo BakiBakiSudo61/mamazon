@@ -5,7 +5,6 @@ import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { useSlotSound } from '../useSlotSound';
 import { api } from '../../../api/client';
 import { useAuthStore } from '../../../stores/authStore';
-import { CyberExchange } from './CyberExchange';
 import { CyberReel } from './CyberReel';
 import { CyberSymbol } from './CyberSymbols';
 import {
@@ -124,7 +123,6 @@ export function CyberOverride() {
   const [message, setMessage] = useState('');
   const fetchMe = useAuthStore((store) => store.fetchMe);
   const requestRef = useRef<{ key: string; id: string } | null>(null);
-  const exchangeLock = useRef(false);
   const session = { credits: BigInt(wallet?.credits ?? '0'), mode: wallet?.mode ?? normal };
   const [round, setRound] = useState<Round | null>(null);
   const [wager, setWager] = useState<typeof wagers[number]>('1');
@@ -149,30 +147,8 @@ export function CyberOverride() {
   const bet = wager === 'MAX' ? session.credits : BigInt(wager);
   const [tone, log] = consoleStatus(round, mode);
   const betCost = (bet * cyberCreditRate).toLocaleString('ja-JP');
-  /* クレジットが足りない分は、回すときにファイナンス残高から自動でチャージされる */
-  const chargeable = wallet ? BigInt(wallet.financeBalance) / cyberCreditRate : 0n;
-  const canPlay = bet > 0n && bet <= session.credits + chargeable;
-  const shortfall = bet > session.credits ? bet - session.credits : 0n;
-
-  /* 台を離れるとき、残ったクレジットをファイナンス残高へ自動で戻す */
-  const leftover = useRef(false);
-  const credits = wallet?.credits;
-  useEffect(() => { leftover.current = !!credits && credits !== '0'; }, [credits]);
-  useEffect(() => {
-    const returnCredits = (keepalive: boolean) => {
-      if (!leftover.current) return;
-      leftover.current = false;
-      const body = { id: crypto.randomUUID(), kind: 'withdraw', amount: 'MAX' } satisfies CyberAction & { id: string };
-      void (keepalive ? api.beacon(walletPath, body) : api.post(walletPath, body))
-        .then(() => fetchMe(), () => undefined);
-    };
-    const onPageHide = () => returnCredits(true);
-    window.addEventListener('pagehide', onPageHide);
-    return () => {
-      window.removeEventListener('pagehide', onPageHide);
-      returnCredits(false);
-    };
-  }, [fetchMe]);
+  /* クレジットの交換はファイナンスの換金所で行う。台では手持ちのクレジットだけで遊ぶ */
+  const canPlay = bet > 0n && bet <= session.credits;
 
   useEffect(() => {
     let cancelled = false;
@@ -182,16 +158,6 @@ export function CyberOverride() {
     );
     return () => { cancelled = true; };
   }, []);
-
-  async function refreshWallet() {
-    if (exchangeLock.current) return;
-    exchangeLock.current = true;
-    setBusy(true);
-    setError('');
-    try { setWallet(await api.get<CyberWallet>(walletPath)); }
-    catch { setError('交換用残高を取得できませんでした。'); }
-    finally { exchangeLock.current = false; setBusy(false); }
-  }
 
   async function send(action: CyberAction) {
     const key = `${action.kind}:${action.amount}`;
@@ -207,29 +173,9 @@ export function CyberOverride() {
     return receipt;
   }
 
-  async function exchange(action: CyberAction) {
-    if (launchLock.current || exchangeLock.current || active || auto) return;
-    exchangeLock.current = true;
-    setBusy(true);
-    setError('');
-    setMessage('');
-    try {
-      const receipt = await send(action);
-      setWallet(receipt.wallet);
-      setMessage(action.kind === 'deposit' ? 'チャージしました。' : 'ファイナンス残高に戻しました。');
-      void fetchMe();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'クレジットを交換できませんでした。');
-    } finally {
-      exchangeLock.current = false;
-      setBusy(false);
-    }
-  }
-
   async function start() {
-    if (launchLock.current || exchangeLock.current || active || !canPlay) return;
+    if (launchLock.current || active || !canPlay) return;
     launchLock.current = true;
-    leftover.current = true; // 自動チャージされるかもしれないので、離れるときは必ず払い戻しを試す
     prepareSound();
     let result: SpinResult;
     let settledWallet: CyberWallet;
@@ -558,7 +504,7 @@ export function CyberOverride() {
         <div className={styles.side}>
           <section className={styles.controls} aria-label="スロット操作">
             <div className={styles.credits}><span>交換用クレジット</span><strong>{session.credits.toLocaleString('ja-JP')}</strong></div>
-            <p className={styles.note}>クレジットが足りないときは、回すたびに不足分をファイナンス残高から自動でチャージします。台を離れると、残りは自動で残高に戻ります。</p>
+            <p className={styles.note}>クレジットのチャージと換金は <Link to="/finance">ファイナンスの換金所</Link> で行えます（1クレジット = {cyberCreditRate.toLocaleString('ja-JP')}円）。</p>
             <fieldset className={styles.bets} disabled={active || auto || busy}>
               <legend>BET</legend>
               {wagers.map((choice) => (
@@ -567,9 +513,9 @@ export function CyberOverride() {
             </fieldset>
             <div className={styles.wager}>
               <span>1回のBET</span>
-              <span><strong>{bet.toLocaleString('ja-JP')} クレジット</strong>（{betCost} pt相当{shortfall > 0n && `・${shortfall.toLocaleString('ja-JP')} を自動チャージ`}）</span>
+              <span><strong>{bet.toLocaleString('ja-JP')} クレジット</strong>（{betCost}円相当）</span>
             </div>
-            {!canPlay && wallet && <p className={styles.note}>{wager === 'MAX' ? 'MAX はクレジットが残っているときだけ使えます。' : 'ファイナンス残高が足りません。'}</p>}
+            {!canPlay && wallet && <p className={styles.note}>クレジットが足りません。<Link to="/finance">換金所でチャージ</Link>してください。</p>}
             <div className={styles.mainControls}>
               {active ? (
                 <button type="button" className={styles.primary} onClick={() => stop()} disabled={stage !== 'rolling'}>
@@ -602,12 +548,6 @@ export function CyberOverride() {
             </strong>}
             {settled && <ul>{result.wins.map((win) => <li key={win.id}>{win.label} · {win.symbol.label} ×{win.symbol.multiplier}</li>)}</ul>}
           </section>
-
-          <details className={styles.payTable}>
-            <summary>手動でクレジットを交換する</summary>
-            <CyberExchange wallet={wallet} busy={busy || active || auto} error={error}
-              onExchange={exchange} onRefresh={() => void refreshWallet()} />
-          </details>
 
           <details className={styles.payTable}>
             <summary>配当表</summary>

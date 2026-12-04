@@ -7,6 +7,7 @@ export type ScratchAction =
   | { type: 'choose'; serial: string; n: number }
   | { type: 'cash' | 'next'; serial: string }
   | { type: 'upgrade'; key: Upgrade }
+  | { type: 'charge' | 'cashout'; gold: number }
   | { type: 'select'; lane: number; id: CardId }
   | { type: 'repeat'; lane: number; enabled: boolean }
   | { type: 'load' | 'voucher' | 'redeem'; lane: number }

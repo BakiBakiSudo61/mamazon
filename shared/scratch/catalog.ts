@@ -1,6 +1,8 @@
 export const ticketCosts = [100, 500, 2000, 7500, 20000] as const;
 export const machineId = (lane: number) => `scratch-auto-lane-${lane + 1}`;
 export const machineLane = (id: string) => ticketCosts.findIndex((_, i) => machineId(i) === id);
+/** ファイナンス何円で1 Gか。交換と換金は同じレートで、端数は出ない */
+export const financeRate = 10000;
 
 export const cards = [
   {
@@ -92,7 +94,7 @@ export const cards = [
     name: 'ロシアンルーレット',
     cost: 1000000,
     auto: false,
-    rule: '6マス中5つは60万円。ドクロを引くと未確定賞金を失い、ファイナンス残高も半減。',
+    rule: '6マス中5つは60万G。ドクロを引くと未確定賞金を失い、所持Gも半減。',
   },
   {
     id: 'jackpot',
@@ -106,7 +108,7 @@ export const cards = [
     name: 'デビルズ・オールイン',
     cost: 10000000,
     auto: false,
-    rule: 'ファイナンス残高1,000万円以上で全額勝負。18%で5倍、外れはゼロ。',
+    rule: '1000万Gから全額勝負。18%で5倍、外れはゼロ。',
   },
 ] as const;
 export type CardId = (typeof cards)[number]['id'] | 'rescue';
@@ -129,7 +131,7 @@ export const tier = (id: CardId) =>
 export const threshold = [0, 1000, 10000];
 /**
  * 強化。[名前, 説明, 初期費用, 最大レベル, 通貨]。
- * スクラッチはファイナンス残高で遊ぶので、配当を上げる強化は小さく上限を付け、
+ * G はファイナンスと交換・換金できるので、配当を上げる強化は小さく上限を付け、
  * 全部最大でも各カードの還元率が100%を超えないようにしている（game.ts の maxBoost）。
  */
 export const upgrades = {
@@ -143,9 +145,9 @@ export const upgrades = {
     'PP',
   ],
   material: ['コイン素材', '手動の配当 +0.5%', 50, 4, 'PP'],
-  speed: ['削り速度', '1枚5秒から最速0.5秒へ', 5000, 15, '円'],
+  speed: ['削り速度', '1枚5秒から最速0.5秒へ', 5000, 15, 'G'],
   refill: ['自動補充', '指定カードを連続購入', 150, 1, 'PP'],
   skip: ['演出スキップ', '自動機の結果待ちを省略', 500, 1, 'PP'],
-  payout: ['配当倍率', '全カードの配当 +0.5%', 2000, 5, '円'],
+  payout: ['配当倍率', '全カードの配当 +0.5%', 2000, 5, 'G'],
 } as const;
 export type Upgrade = keyof typeof upgrades;

@@ -187,6 +187,7 @@
 .credits { flex-wrap: wrap; font-size: .82rem; }
 .credits strong, .payout { color: var(--lime); font-size: clamp(1.2rem, 4vw, 1.7rem); overflow-wrap: anywhere; min-width: 0; }
 .note, .payTable p { color: var(--muted); font-size: .75rem; margin: 8px 0 0; line-height: 1.6; }
+.note a { color: var(--cyan, #00f0ff); text-decoration: underline; text-underline-offset: 2px; }
 .bets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 14px 0 5px; padding: 0; border: 0; min-width: 0; }
 .bets legend { padding: 0; margin-bottom: 6px; font-size: .78rem; color: var(--muted); }
 .wager { font-size: .75rem; color: var(--muted); margin: 5px 0 12px; }

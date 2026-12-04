@@ -168,6 +168,14 @@
 .scratch-ticket[data-coin='4'] .scratch-panel canvas { cursor: url('/scratch/coins/diamond-cursor.png') 20 20, crosshair; }
 
 
+/* ---------- 換金所への案内 ---------- */
+.scratch-exchange-link {
+  margin: 0 clamp(16px, 3vw, 36px);
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.scratch-exchange-link a { color: var(--brass-soft); text-decoration: underline; }
+
 /* ---------- 2カラム ---------- */
 .scratch-columns {
   padding: clamp(14px, 3vw, 32px);
@@ -852,56 +860,41 @@
   border-top: 1px solid var(--felt-line);
   font-size: 0.9rem;
 }
-.lane-machine {
+/* 自動機が削っている券。コインが段ごとに往復し、通ったところの銀箔が消える */
+.lane-stage { position: relative; }
+.lane-ticket {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 14px;
-  background: #f3e3c6;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0b211d;
   box-shadow: 0 4px 12px #0008, inset 0 0 0 1px #ffffff30;
 }
-.lane-body {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 14px;
-}
-.scratch-lane[data-owned='false'] .lane-body { filter: grayscale(0.85) brightness(0.55); }
-/* 回転中の真鍮ホイールに重ねる、回っている光の筋 */
-.lane-wheel {
+.lane-ticket > img:first-child { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scratch-lane[data-owned='false'] .lane-ticket > img:first-child { filter: grayscale(0.85) brightness(0.45); }
+.lane-stage[data-running='false'] .lane-ticket > img:first-child { filter: saturate(0.6) brightness(0.55); }
+.lane-foil {
   position: absolute;
-  left: 42.7%;
-  top: 55.5%;
-  width: 17%;
+  background:
+    repeating-linear-gradient(-45deg, #ffffff38 0 1px, transparent 1px 6px),
+    linear-gradient(135deg, #eef2f3, #a9b4b8 55%, #d7dee1);
+}
+.lane-coin {
+  position: absolute;
+  width: 34%;
   aspect-ratio: 1;
   translate: -50% -50%;
-  border-radius: 50%;
-  opacity: 0;
-  background: conic-gradient(#fff0 0 14%, #fff9 20%, #fff0 26%, #fff0 64%, #fffb 70%, #fff0 76%);
-  mix-blend-mode: screen;
+  filter: drop-shadow(0 3px 3px #0009);
+  pointer-events: none;
 }
-.lane-machine[data-running='true'] .lane-wheel { opacity: 1; }
-/* 取り出し口から出てくる券。進み具合 --p に合わせて銀箔がはがれていく */
-.lane-card {
+.lane-idle {
   position: absolute;
-  left: 12%;
-  top: 62%;
-  width: 46%;
-  aspect-ratio: 1.55;
-  overflow: hidden;
-  border-radius: 4px;
-  rotate: -5deg;
-  box-shadow: 0 3px 6px #0007, inset 0 0 0 1px #fff8;
-  translate: 0 calc((1 - var(--p, 0)) * -22%);
-}
-.lane-card img { width: 100%; height: 100%; object-fit: cover; }
-.lane-card i {
-  position: absolute;
-  inset: 18% 8% 18% calc(8% + var(--p, 0) * 84%);
-  border-radius: 2px;
-  background:
-    repeating-linear-gradient(-45deg, #ffffff40 0 1px, transparent 1px 5px),
-    linear-gradient(135deg, #e9eef0, #a9b4b8);
+  inset: auto 0 10px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #f3e3c6;
+  text-shadow: 0 1px 3px #000;
 }
 .lane-pop {
   position: absolute;
@@ -1018,12 +1011,11 @@
   @keyframes fx-lose { 0% { opacity: 0; } 25% { opacity: 0.5; } 100% { opacity: 0; } }
 
   /* 自動削り機：稼働中は本体が細かく震え、ホイールの光が回り、券が少しずつ出てくる */
-  .lane-machine[data-running='true'] .lane-body { animation: lane-hum 0.18s steps(2) infinite; }
-  .lane-machine[data-running='true'] .lane-wheel { animation: lane-spin 0.45s linear infinite; }
-  .lane-card { transition: translate 0.15s linear; }
+  /* 画面の更新（約0.15秒ごと）の間をなめらかにつなぐ */
+  .lane-foil { transition: left 0.16s linear, width 0.16s linear; }
+  .lane-coin { transition: left 0.16s linear, top 0.16s ease-out; animation: lane-rub 0.22s ease-in-out infinite alternate; }
   .lane-pop { animation: lane-pop 1.8s ease-out both; }
-  @keyframes lane-hum { 50% { translate: 0.6px -0.4px; } }
-  @keyframes lane-spin { to { rotate: 360deg; } }
+  @keyframes lane-rub { from { rotate: -14deg; } to { rotate: 14deg; } }
   @keyframes lane-pop { 0% { opacity: 0; translate: -50% 10px; scale: 0.8; } 15% { opacity: 1; translate: -50% 0; scale: 1.08; } 75% { opacity: 1; translate: -50% -8px; scale: 1; } 100% { opacity: 0; translate: -50% -18px; } }
   .scratch-cover img { animation: scratch-art-reveal 0.42s ease-out; }
   .face { animation: scratch-face-in 0.3s ease-out both; }
