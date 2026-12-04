@@ -59,6 +59,13 @@
   to { opacity: 1; transform: scale(1) rotate(0); }
 }
 
+/* --- 豪華版：象牙の賽と赤い一の目 --- */
+.die { border: 1px solid #fff9; box-shadow: inset 0 -4px 0 #a29068, inset 0 2px 0 #fff, 0 6px 12px #050d0a80; }
+.die[data-value='1'] .pip { width: 82%; background: radial-gradient(circle at 35% 35%, #ff6b5a, #d23a2c 60%, #8f1d14); }
+.die[data-value='6'] .pip, .die[data-value='5'] .pip { background: #1c1916; }
+.dieButton[aria-pressed='true'] .die { box-shadow: 0 0 0 3px #f0bd4f, 0 0 18px #f0bd4f99; }
+.total strong { margin-inline-start: 6px; }
+
 @media (prefers-reduced-motion: reduce) {
   .die, .dieButton { animation: none; transition: none; }
   .dieButton:not(:disabled):hover { transform: none; }

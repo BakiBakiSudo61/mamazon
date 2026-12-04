@@ -52,5 +52,50 @@
 .choices button[aria-pressed='true'] { background: #655335; border-color: var(--f-gold); color: #fff2d1; }
 .choices button:disabled { opacity: .65; }
 
-@keyframes reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bid[data-revealed='true'] { animation: none; } }
+
+
+/* --- 豪華版：賞品レール・チップ・開示演出 --- */
+.prizes li { position: relative; background: #0f241bcc; border: 2px solid #3b7a5f88; font-family: 'DotGothic16', monospace; }
+.prizes strong { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; color: #f0bd4f; }
+.prizes li[data-past='true'] { opacity: .55; border-style: dashed; }
+.prizes li[aria-current='step'] {
+  background: linear-gradient(160deg, #ffe8a3, #e2a93f 60%, #b9862b);
+  color: #2a1904;
+  border-color: #fff3c8;
+  box-shadow: 0 0 0 1px #f0bd4f, 0 0 24px #f0bd4f88;
+}
+.prizes li[aria-current='step'] strong { color: #3a2217; }
+.score { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; color: #f0bd4f; }
+.bid { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.bidChip {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#d23a2c 0 30deg, #f6ecd8 30deg 45deg);
+  box-shadow: inset 0 0 0 5px #00000030, 0 2px 0 #0006;
+  color: #fff;
+  font-family: 'DotGothic16', monospace;
+  font-size: .82rem;
+  text-shadow: 0 1px 0 #000a, 0 0 3px #000;
+}
+.bid[data-top='true'] { color: #ffe1a2; }
+.bid[data-top='true'] .bidChip { background: repeating-conic-gradient(#e2a93f 0 30deg, #fff3c8 30deg 45deg); box-shadow: inset 0 0 0 5px #00000030, 0 0 14px #f0bd4f; }
+.topMark { padding: 1px 7px; border-radius: 999px; background: #f0bd4f; color: #2a1904; font-size: .68rem; }
+.reveal { border-width: 2px; border-color: #f0bd4f; background: linear-gradient(90deg, #3a2217, #4a3d1c, #3a2217); font-size: .95rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .prizes li[aria-current='step'] { animation: prize-glow 1.4s ease-in-out infinite alternate; }
+  .bid[data-revealed='true'] { animation: bid-flip .45s cubic-bezier(.2, 1.3, .4, 1) var(--delay, 0s) both; }
+  .bid[data-top='true'] { animation: bid-flip .45s cubic-bezier(.2, 1.3, .4, 1) var(--delay, 0s) both, bid-top .5s ease-out calc(var(--delay, 0s) + .45s) 2 alternate; }
+  .reveal { animation: fade .35s ease-out var(--delay, 0s) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bid[data-revealed='true'], .reveal { animation: fade .3s ease-out var(--delay, 0s) both; }
+}
+@keyframes prize-glow { to { box-shadow: 0 0 0 1px #fff3c8, 0 0 34px #f0bd4fcc; } }
+@keyframes bid-flip { from { opacity: 0; transform: perspective(300px) rotateX(90deg); } }
+@keyframes bid-top { to { transform: scale(1.12); } }
+@keyframes fade { from { opacity: 0; } }
+.score small { font-family: system-ui, sans-serif; font-weight: 700; color: #e8d6a8; }

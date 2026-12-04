@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
-import { Bot, Copy, LogOut, Plus, Users } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type FormEvent } from 'react';
+import { Bot, Copy, LogOut, Plus, Users, Volume2, VolumeX } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { maxPracticeBots, roomCapacity, roomCodePattern, type CasinoRoomView } from '../../../shared/casinoRooms';
 import { api } from '../../api/client';
+import { coinBurst, cutIn, ensureCasinoFonts, sfx, useCasinoSound, type FxTone } from '../../components/finance/fx/casinoFx';
 import styles from './OnlineCasinoRoom.module.css';
 
 const roomLink = (pagePath: string, code: string) => pagePath + '?room=' + code;
@@ -95,6 +96,12 @@ interface RoomProps<Room extends CasinoRoomView> {
   emptyResult: string;
   rule: string;
   nextRoundLabel?: (room: Room) => string;
+  /** 自分の手番かどうか。切り替わった瞬間に「あなたの番」を大きく出す */
+  yourTurn?: (room: Room) => boolean;
+  /** 決着カットインの差し替え。返り値なしなら既定の勝利／敗北表示 */
+  resultCutIn?: (room: Room) => { text: string; sub?: string; tone: FxTone; celebrate?: boolean } | undefined;
+  /** 盤面側の開示演出を待ってから決着を出すための遅延（ミリ秒） */
+  resultDelay?: number;
   playPollMs?: number;
   board: ComponentType<GameProps<Room>>;
 }
@@ -106,7 +113,7 @@ export function OnlineCasinoRoom<Room extends CasinoRoomView>(props: RoomProps<R
     : <RoomLobby invalidCode={!!code} pagePath={props.pagePath} apiPath={props.apiPath} />;
 }
 
-function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, deadline, playingMessage, finishedMessage, roundLabel, emptyResult, rule, nextRoundLabel, playPollMs = 1400, board: Board }: RoomProps<Room> & { code: string }) {
+function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, deadline, playingMessage, finishedMessage, roundLabel, emptyResult, rule, nextRoundLabel, yourTurn, resultCutIn, resultDelay = 0, playPollMs = 1400, board: Board }: RoomProps<Room> & { code: string }) {
   const navigate = useNavigate();
   const [frame, setFrame] = useState<{ room: Room; receivedAt: number } | null>();
   const [pending, setPending] = useState<string | null>(null);
@@ -155,6 +162,57 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
     const timer = setInterval(() => setClock(Date.now()), 300);
     return () => clearInterval(timer);
   }, [timed]);
+
+  const [soundOn, toggleSound] = useCasinoSound();
+  const tableRef = useRef<HTMLElement>(null);
+  useEffect(() => { ensureCasinoFonts(); }, []);
+
+  /* --- 進行の切り替わりを大きく見せる（開始・手番・決着） --- */
+  const phaseKey = room ? `${room.round}:${room.phase}` : '';
+  const seenPhase = useRef<string | null>(null);
+  const myTurn = !!room && room.phase === 'playing' && !!yourTurn?.(room);
+  const seenTurn = useRef(false);
+  const announce = useEffectEvent((key: string) => {
+    if (!room) return;
+    const first = seenPhase.current === null;
+    seenPhase.current = key;
+    if (first && room.phase !== 'playing') return;
+    const label = roundLabel ? roundLabel(room) : room.round > 0 ? `ラウンド ${room.round}` : null;
+    if (room.phase === 'playing') {
+      cutIn(label ?? '対戦開始', { tone: 'info', sub: 'GAME START', duration: 1200 });
+      sfx('deal');
+    } else if (room.phase === 'finished') {
+      const custom = resultCutIn?.(room);
+      const winners = room.players.filter((player) => player.won);
+      const youWon = winners.some((player) => player.you);
+      const text = winners.map((player) => player.you ? 'あなた' : player.name).join('・');
+      const show = () => {
+        if (custom) {
+          cutIn(custom.text, { tone: custom.tone, sub: custom.sub, duration: 1500 });
+          sfx(custom.celebrate ? 'fanfare' : custom.tone === 'bad' ? 'bad' : 'chime');
+          if (custom.celebrate) coinBurst(tableRef.current, 22, { confetti: true });
+        } else if (youWon) {
+          cutIn('勝利！', { tone: 'gold', sub: winners.length > 1 ? `${text} が同時に勝利` : 'YOU WIN', duration: 1700 });
+          sfx('fanfare');
+          coinBurst(tableRef.current, 26, { confetti: true });
+        } else if (winners.length) {
+          cutIn('敗北…', { tone: 'bad', sub: `${text} の勝ち`, duration: 1500 });
+          sfx('bad');
+        } else {
+          cutIn('勝負なし', { tone: 'plain', sub: emptyResult, duration: 1300 });
+        }
+      };
+      if (resultDelay) window.setTimeout(show, resultDelay); else show();
+    }
+  });
+  useEffect(() => { if (phaseKey) announce(phaseKey); }, [phaseKey]);
+  useEffect(() => {
+    if (myTurn && !seenTurn.current) {
+      cutIn('あなたの番', { tone: 'good', size: 'small', duration: 1000 });
+      sfx('chime');
+    }
+    seenTurn.current = myTurn;
+  }, [myTurn]);
 
   async function send(action: string, details?: Record<string, unknown>) {
     if (inFlight.current) return;
@@ -227,9 +285,10 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
     : room.phase === 'finished' ? finishedMessage?.(room, outcome) ?? outcome : playingMessage(room);
   const roundText = roundLabel ? roundLabel(room) : room.round > 0 ? `ラウンド ${room.round}` : null;
   const bots = room.players.filter((player) => player.bot).length;
+  const urgent = seconds !== null && seconds <= 5;
 
   return (
-    <section className={styles.table} aria-label={bots ? 'Bot対戦卓' : 'オンライン対戦卓'}>
+    <section ref={tableRef} className={styles.table} data-phase={room.phase} aria-label={bots ? 'Bot対戦卓' : 'オンライン対戦卓'}>
       <div className={styles.tableHeader}>
         <div>
           {bots ? (
@@ -240,6 +299,9 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
           )}
         </div>
         <div className={styles.tableActions}>
+          <button type="button" className={styles.secondary} aria-pressed={soundOn} onClick={toggleSound}>
+            {soundOn ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}効果音 {soundOn ? 'ON' : 'OFF'}
+          </button>
           {!bots && <button type="button" className={styles.secondary} onClick={() => void copyInvite()}><Copy size={16} aria-hidden="true" />招待リンクをコピー</button>}
           <button type="button" className={styles.secondary} onClick={() => void send('leave')} disabled={pending !== null}><LogOut size={16} aria-hidden="true" />退出</button>
         </div>
@@ -250,7 +312,7 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
           {roundText && <span className={styles.roundNumber}>{roundText}</span>}
           <h3 aria-live="polite">{phaseText}</h3>
         </div>
-        {seconds !== null && <span className={styles.timer}>残り {seconds} 秒</span>}
+        {seconds !== null && <Countdown key={endsAt} seconds={seconds} urgent={urgent} />}
       </div>
       <Board key={room.round} room={room} seconds={seconds} serverNow={serverNow} busy={pending !== null} onPlay={(action, details) => void send(action, details)} />
       {room.phase !== 'playing' && (
@@ -264,5 +326,21 @@ function OnlineTable<Room extends CasinoRoomView>({ code, pagePath, apiPath, dea
       {error && <p className={styles.error} role="alert">{error}</p>}
       <p className={styles.rules}>{rule}</p>
     </section>
+  );
+}
+
+/** 残り時間。数字に加えて減っていくバーを出し、残り5秒からは赤く点滅させる */
+function Countdown({ seconds, urgent }: { seconds: number; urgent: boolean }) {
+  const [total] = useState(() => Math.max(seconds, 1));
+  const lastTick = useRef(seconds);
+  useEffect(() => {
+    if (urgent && seconds > 0 && seconds !== lastTick.current) sfx('tick');
+    lastTick.current = seconds;
+  }, [seconds, urgent]);
+  return (
+    <span className={styles.timer} data-urgent={urgent}>
+      <span className={styles.timerBar} aria-hidden="true"><i style={{ width: `${Math.min(100, seconds / total * 100)}%` }} /></span>
+      残り <b>{seconds}</b> 秒
+    </span>
   );
 }
