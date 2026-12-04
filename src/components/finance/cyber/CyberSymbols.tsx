@@ -5,7 +5,7 @@ import zeroDay from '../../../assets/cyber-override/zero-day.webp';
 import firewall from '../../../assets/cyber-override/firewall.webp';
 import cpu from '../../../assets/cyber-override/cpu.webp';
 import packet from '../../../assets/cyber-override/packet.webp';
-import { symbols } from './cyberSlot';
+import { symbols } from '../../../../shared/cyberSlot';
 
 const images = {
   'root-7': root7, 'core-ai': coreAi, 'root-key': rootKey, 'zero-day': zeroDay, firewall, cpu, packet,

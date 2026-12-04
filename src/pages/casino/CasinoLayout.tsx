@@ -1,6 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { casinoInvitePaths } from '../../../shared/casinoRooms';
-import { cyberOverrideId } from '../../components/finance/cyber/cyberSlot';
+import { cyberOverrideId } from '../../../shared/cyberSlot';
 import { FinanceShell } from '../../components/finance/ui/FinanceShell';
 
 export function CasinoLayout() {

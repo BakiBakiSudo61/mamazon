@@ -1,7 +1,7 @@
 import { Navigate, useParams } from 'react-router-dom';
 import { isSlotMachine } from '../../../shared/slots';
 import { CyberOverride } from '../../components/finance/cyber/CyberOverride';
-import { cyberOverrideId } from '../../components/finance/cyber/cyberSlot';
+import { cyberOverrideId } from '../../../shared/cyberSlot';
 import { useAuthStore } from '../../stores/authStore';
 import { Slots, SlotSelection } from '../../components/finance/Slots';
 

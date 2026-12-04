@@ -3,14 +3,22 @@ import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 
 import { Link } from 'react-router-dom';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { useSlotSound } from '../useSlotSound';
+import { api } from '../../../api/client';
+import { useAuthStore } from '../../../stores/authStore';
+import { CyberExchange } from './CyberExchange';
 import { CyberSymbol } from './CyberSymbols';
-import { cyberOverrideName, lines, loadSession, saveSession, spin, symbols, type Mode, type SpinResult } from './cyberSlot';
+import {
+  cyberOverrideName, lines, normal, spin, symbols,
+  type CyberAction, type CyberReceipt, type CyberWallet, type Mode, type SpinResult,
+} from '../../../../shared/cyberSlot';
+import { loadSession, saveSession } from './cyberSlot';
 import styles from './CyberOverride.module.css';
 
 const columns = [0, 1, 2] as const;
 const demo = [[symbols[3], symbols[0], symbols[5]], [symbols[5], symbols[1], symbols[4]], [symbols[6], symbols[2], symbols[3]]];
 const strips = columns.map((column) => symbols.map((_, index) => symbols[(index * 3 + column * 2) % symbols.length]));
 const wagers = ['1', '3', 'MAX'] as const;
+const walletPath = '/finance/gamble/slots/cyber-override';
 const reducedMotion = '(prefers-reduced-motion: reduce)';
 
 type Round = {
@@ -20,6 +28,7 @@ type Round = {
   last?: number;
   number: number;
   previousMode: Mode['name'];
+  wallet?: CyberWallet;
 };
 
 function Meter({ label, value }: { label: string; value: number }) {
@@ -101,7 +110,16 @@ function consoleStatus(round: Round | null, mode: Mode) {
 }
 
 export function CyberOverride({ storageKey }: { storageKey: string }) {
-  const [session, setSession] = useState(() => loadSession(storageKey));
+  const [practice, setPractice] = useState(() => loadSession(storageKey));
+  const [wallet, setWallet] = useState<CyberWallet | null>(null);
+  const [paid, setPaid] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const fetchMe = useAuthStore((store) => store.fetchMe);
+  const requestRef = useRef<{ key: string; id: string } | null>(null);
+  const exchangeLock = useRef(false);
+  const session = paid ? { credits: BigInt(wallet?.credits ?? '0'), mode: wallet?.mode ?? normal } : practice;
   const [round, setRound] = useState<Round | null>(null);
   const [wager, setWager] = useState<typeof wagers[number]>('1');
   const [auto, setAuto] = useState(false);
@@ -116,24 +134,102 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
   const bonus = mode.name === 'OVERCLOCK' || mode.name === 'ROOT ACCESS';
   const bet = wager === 'MAX' ? session.credits : BigInt(wager);
   const [tone, log] = consoleStatus(round, mode);
+  const canPlay = bet > 0n && bet <= session.credits;
 
-  function start() {
-    if (launchLock.current || active) return;
-    const result = spin(session, bet);
-    if (!result) return;
+  useEffect(() => {
+    let cancelled = false;
+    void api.get<CyberWallet>(walletPath).then(
+      (data) => { if (!cancelled) setWallet(data); },
+      () => { if (!cancelled) setError('交換用残高を取得できませんでした。'); },
+    );
+    return () => { cancelled = true; };
+  }, []);
+
+  async function refreshWallet() {
+    if (exchangeLock.current) return;
+    exchangeLock.current = true;
+    setBusy(true);
+    setError('');
+    try { setWallet(await api.get<CyberWallet>(walletPath)); }
+    catch { setError('交換用残高を取得できませんでした。'); }
+    finally { exchangeLock.current = false; setBusy(false); }
+  }
+
+  async function send(action: CyberAction) {
+    const key = `${action.kind}:${action.amount}`;
+    if (requestRef.current?.key !== key) {
+      requestRef.current = { key, id: crypto.randomUUID() };
+    }
+    const input = { ...action, id: requestRef.current.id };
+    const receipt = await api.post<CyberReceipt>(walletPath, input).catch((err: unknown) => {
+      if (!(err instanceof TypeError)) throw err;
+      return api.post<CyberReceipt>(walletPath, input);
+    });
+    requestRef.current = null;
+    return receipt;
+  }
+
+  async function exchange(action: CyberAction) {
+    if (launchLock.current || exchangeLock.current || active || auto) return;
+    exchangeLock.current = true;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const receipt = await send(action);
+      setWallet(receipt.wallet);
+      setMessage(action.kind === 'deposit' ? 'チャージしました。' : 'ファイナンス残高に戻しました。');
+      void fetchMe();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'クレジットを交換できませんでした。');
+    } finally {
+      exchangeLock.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function start() {
+    if (launchLock.current || exchangeLock.current || active || !canPlay) return;
     launchLock.current = true;
-    saveSession(storageKey, result.next);
     prepareSound();
+    let result: SpinResult;
+    let settledWallet: CyberWallet | undefined;
+    if (paid) {
+      setBusy(true);
+      setError('');
+      setMessage('');
+      try {
+        const receipt = await send({ kind: 'spin', amount: wager });
+        if (!receipt.spin) throw new Error('抽選結果を取得できませんでした。');
+        const { bet: staked, payout, ...details } = receipt.spin;
+        settledWallet = receipt.wallet;
+        result = { ...details, bet: BigInt(staked), payout: BigInt(payout),
+          next: { credits: BigInt(receipt.wallet.credits), mode: receipt.wallet.mode } };
+      } catch (err) {
+        launchLock.current = false;
+        setAuto(false);
+        setError(err instanceof Error ? err.message : '抽選結果を取得できませんでした。');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    } else {
+      const played = spin(session, bet);
+      if (!played) { launchLock.current = false; return; }
+      result = played;
+      saveSession(storageKey, result.next);
+    }
     if (!result.freeze) playSound(result.alert ? 'breach' : 'spin');
     setRound({
       result, stage: result.freeze && !reduced ? 'freeze' : 'rolling', stopped: [],
-      number: (round?.number ?? 0) + 1, previousMode: session.mode.name,
+      number: (round?.number ?? 0) + 1, previousMode: session.mode.name, wallet: settledWallet,
     });
   }
 
   function finish(current: Round) {
     const { result } = current;
-    setSession(result.next);
+    if (current.wallet) setWallet(current.wallet);
+    else setPractice(result.next);
     setRound({ ...current, stage: 'result' });
     if (result.freeze) {
       if (reduced) playSound('override');
@@ -194,8 +290,8 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
   }, [auto, round]);
 
   const startAgain = useEffectEvent(() => {
-    if (bet > session.credits) setAuto(false);
-    else start();
+    if (!canPlay) setAuto(false);
+    else void start();
   });
   useEffect(() => {
     if (!auto || active) return;
@@ -228,7 +324,7 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
     if (event.key === 'Enter' || (event.code === 'Space' && stage === 'rolling')) {
       event.preventDefault();
       if (stage === 'rolling') stop();
-      else if (!auto) start();
+      else if (!auto) void start();
     }
   });
   useEffect(() => {
@@ -329,31 +425,39 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
 
         <div className={styles.side}>
           <section className={styles.controls} aria-label="スロット操作">
-            <div className={styles.credits}><span>クレジット</span><strong>{session.credits.toLocaleString('ja-JP')}</strong></div>
-            <p className={styles.note}>この台専用。0になると1,000クレジットを無料補充。</p>
-            <fieldset className={styles.bets} disabled={active || auto}>
+            <div className={styles.playChoices} role="group" aria-label="使用するクレジット">
+              <button type="button" aria-pressed={!paid} disabled={active || busy || auto}
+                onClick={() => { if (paid) { setPaid(false); setRound(null); } }}>試遊用</button>
+              <button type="button" aria-pressed={paid} disabled={!wallet || active || busy || auto}
+                onClick={() => { if (!paid) { setPaid(true); setRound(null); } }}>交換用</button>
+            </div>
+            <div className={styles.credits}><span>{paid ? '交換用クレジット' : '試遊用クレジット'}</span><strong>{session.credits.toLocaleString('ja-JP')}</strong></div>
+            <p className={styles.note}>{paid ? '払い出しは交換用残高に加算されます。試遊用とは抽選確率が異なります。' : '0になると1,000クレジットを無料補充。ファイナンス残高への交換対象外。'}</p>
+            <fieldset className={styles.bets} disabled={active || auto || busy}>
               <legend>BET</legend>
               {wagers.map((choice) => (
                 <button type="button" aria-pressed={wager === choice} key={choice} onClick={() => setWager(choice)}>{choice}</button>
               ))}
             </fieldset>
             <div className={styles.wager}>現在のBET <strong>{bet.toLocaleString('ja-JP')}</strong></div>
-            {bet > session.credits && <p className={styles.note}>クレジット不足です。BETを変更してください。</p>}
+            {!canPlay && <p className={styles.note}>クレジットが不足しています。</p>}
             <div className={styles.mainControls}>
               {active ? (
                 <button type="button" className={styles.primary} onClick={() => stop()} disabled={stage !== 'rolling'}>
                   <Square size={16} aria-hidden="true" /> STOP ALL
                 </button>
               ) : (
-                <button type="button" className={styles.primary} onClick={start} disabled={auto || bet > session.credits}>
-                  <Play size={16} aria-hidden="true" /> SPIN
+                <button type="button" className={styles.primary} onClick={start} disabled={auto || busy || !canPlay}>
+                  <Play size={16} aria-hidden="true" /> {busy && paid ? '処理中…' : 'SPIN'}
                 </button>
               )}
               <button type="button" onClick={skip} disabled={!active}><SkipForward size={16} aria-hidden="true" /> SKIP</button>
-              <button type="button" aria-pressed={auto} aria-keyshortcuts="Escape" disabled={!auto && (locked || bet > session.credits)}
+              <button type="button" aria-pressed={auto} aria-keyshortcuts="Escape" disabled={!auto && (locked || busy || !canPlay)}
                 onClick={() => { if (!auto) prepareSound(); setAuto(!auto); }}><Repeat size={16} aria-hidden="true" /> AUTO</button>
             </div>
             <p className={styles.note}>Enter で回転・一括停止。Esc で AUTO 解除。</p>
+            {error && <p role="alert" className={styles.exchangeError}>{error}</p>}
+            {message && <p role="status" className={styles.note}>{message}</p>}
           </section>
 
           <section className={styles.result} aria-label="スピン結果">
@@ -370,6 +474,9 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
             </strong>}
             {settled && <ul>{result.wins.map((win) => <li key={win.id}>{win.label} · {win.symbol.label} ×{win.symbol.multiplier}</li>)}</ul>}
           </section>
+
+          <CyberExchange wallet={wallet} busy={busy || active || auto} error={error}
+            onExchange={exchange} onRefresh={() => void refreshWallet()} />
 
           <details className={styles.payTable}>
             <summary>配当表</summary>

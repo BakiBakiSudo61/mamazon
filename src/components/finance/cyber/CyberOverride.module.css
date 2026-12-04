@@ -210,3 +210,24 @@
 @media (prefers-reduced-motion: reduce) {
   .game *, .game *::before { animation: none !important; }
 }
+
+.playChoices, .exchangeActions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.playChoices { margin-bottom: 12px; }
+.exchangeHeading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.exchange h3 { margin: 0; font: inherit; font-weight: 800; }
+.exchange dl { margin: 10px 0; font-size: .78rem; }
+.exchange dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
+.exchange dd { margin: 0; color: var(--lime); overflow-wrap: anywhere; }
+.exchange label { display: grid; gap: 5px; font-size: .77rem; }
+.exchange input {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #10202a;
+  color: var(--ink);
+  font: inherit;
+}
+.exchangeActions { margin-top: 9px; }
+.exchangeError { color: #ff9aad; font-size: .77rem; margin: 8px 0 0; }

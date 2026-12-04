@@ -71,7 +71,7 @@ export function CasinoLobby() {
           <p>ファイナンス残高を使用</p>
         </div>
         <div className={`${styles.grid} ${styles.soloGrid}`}>{solo.map((game) => <GameLink key={game.to} game={game} singlePlayer />)}</div>
-        <p className={styles.footnote}>ゲームには架空のポイントを使用します。ひとり用の勝ち分には累進課税がかかります。</p>
+        <p className={styles.footnote}>ゲームには架空のポイントを使用します。ファイナンス残高を直接使うゲームでは勝ち分に累進課税がかかる場合があります。</p>
       </section>
     </div>
   );

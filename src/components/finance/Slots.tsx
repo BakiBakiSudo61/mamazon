@@ -13,7 +13,7 @@ import { useSlotSound } from './useSlotSound';
 import { coinBurst, cutIn, ensureCasinoFonts, flash, popText, shake } from './fx/casinoFx';
 import kit from './ui/kit.module.css';
 import styles from './Slots.module.css';
-import { cyberOverrideId, cyberOverrideName } from './cyber/cyberSlot';
+import { cyberOverrideId, cyberOverrideName } from '../../../shared/cyberSlot';
 import { CyberPreview } from './cyber/CyberSymbols';
 
 const symbolLabels: Record<SlotSymbol, string> = {
@@ -98,7 +98,7 @@ export function SlotSelection() {
           <div className={styles.cabinetPreview} aria-hidden="true"><CyberPreview /></div>
           <div className={styles.cabinetCopy}>
             <h2>{cyberOverrideName}</h2>
-            <p>電脳ハッキング。専用クレジットで遊べる5ラインの台。</p>
+            <p>5ラインの電脳スロット。無料試遊とクレジット交換に対応。</p>
             <span>この台で遊ぶ <ArrowUpRight size={17} aria-hidden="true" /></span>
           </div>
         </Link>
