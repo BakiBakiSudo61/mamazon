@@ -193,3 +193,109 @@
 @media (prefers-reduced-motion: reduce) {
   .game *, .game *::before { animation: none !important; }
 }
+
+/* ===========================================
+   豪華版：電光ティッカー、金の縁取り、資産の電光表示、当たりの発光
+   =========================================== */
+.cabinet {
+  border-color: #c98a4a;
+  box-shadow: inset 0 0 0 2px #e8a56333, inset 0 0 80px #ff1e2718, 0 0 30px #ff1e2722, 0 18px 55px #0009;
+}
+.ticker {
+  margin: calc(-1 * clamp(10px, 2.6vw, 23px)) calc(-1 * clamp(10px, 2.6vw, 23px)) 0;
+  overflow: hidden;
+  border-bottom: 1px solid #c98a4a88;
+  background: #070203;
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+  font-size: .74rem;
+  white-space: nowrap;
+}
+.ticker > div { display: flex; width: max-content; }
+.ticker span { padding: 6px 14px; color: #ff5a5a; border-inline-end: 1px solid #2a0d10; }
+.ticker span[data-up='true'] { color: #4dff8a; }
+.ticker b { color: #ffe2a8; font-weight: 800; }
+.cabinetHeader h2 { text-shadow: 0 0 14px #ffcf7366, 0 3px 0 #5a1a00; letter-spacing: .02em; }
+.balance {
+  border-color: #c98a4a99;
+  background: linear-gradient(#0a0203, #1a0609);
+  box-shadow: inset 0 0 24px #000c;
+}
+.balance strong { text-shadow: 0 0 16px #ffcf7366; font-variant-numeric: tabular-nums; }
+.balance strong[data-debt='true'], .balance strong[data-falling='true'] { text-shadow: 0 0 16px #ff1e2788; }
+.boardFrame { border: 2px solid #c98a4a; box-shadow: 0 0 0 4px #2a0d10, 0 0 0 5px #c98a4a55, 0 0 26px #ff1e2733; }
+.boardFrame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(#0000 0 40%, #ffffff08 50%, #0000 60%), radial-gradient(ellipse at center, transparent 60%, #000a);
+}
+.boardFrame[data-win] { border-color: #ffcf73; box-shadow: 0 0 0 4px #2a0d10, 0 0 0 5px #ffcf73, 0 0 36px #ffcf7377; }
+.boardFrame[data-win='jackpot'] { box-shadow: 0 0 0 4px #2a0d10, 0 0 0 5px #fff3c8, 0 0 60px #ffcf73cc, 0 0 110px #ff1e2766; }
+.cell[data-hit='true'] { background: radial-gradient(circle, #ffcf7340, #4d2020 70%); box-shadow: inset 0 0 0 2px #ffcf73, inset 0 0 30px #ffcf7355; }
+.cell[data-hit='true'] img { filter: drop-shadow(0 0 12px #ffcf73); }
+.game .primary { box-shadow: 0 0 22px #ffcf7355; letter-spacing: .12em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .game:not([data-reduced='true']) .ticker > div { animation: ticker 26s linear infinite; }
+  .game:not([data-reduced='true']) .boardFrame[data-phase='rolling'] { animation: frame-hum .8s ease-in-out infinite alternate; }
+  .game:not([data-reduced='true']) .boardFrame[data-win='jackpot'] { animation: frame-jackpot .45s ease-in-out infinite alternate; }
+  .game:not([data-reduced='true']) .cell[data-hit='true'] img { animation: hit-pulse .55s ease-in-out infinite alternate; }
+  .game:not([data-reduced='true']) .boardFrame::after { animation: sheen 5s ease-in-out infinite; background-size: 100% 300%, 100% 100%; }
+}
+@keyframes ticker { to { transform: translateX(-50%); } }
+@keyframes frame-hum { to { box-shadow: 0 0 0 4px #2a0d10, 0 0 0 5px #ffcf7388, 0 0 34px #ff1e2755; } }
+@keyframes frame-jackpot { to { box-shadow: 0 0 0 4px #2a0d10, 0 0 0 5px #fff3c8, 0 0 90px #ffcf73, 0 0 140px #ff1e2788; } }
+@keyframes hit-pulse { to { transform: scale(1.08); filter: drop-shadow(0 0 18px #ffcf73); } }
+@keyframes sheen { 0%, 100% { background-position: 0 -100%, 0 0; } 50% { background-position: 0 200%, 0 0; } }
+
+/* 資産が減ると数字が赤熱して滴り落ちる */
+.balance strong { position: relative; }
+.drips { position: absolute; inset: auto 0 0; height: 0; pointer-events: none; }
+.drips i {
+  position: absolute;
+  top: -4px;
+  width: 7px;
+  height: 12px;
+  border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+  background: linear-gradient(#ff7278, #b3121c);
+  box-shadow: 0 0 8px #ff1e27;
+  opacity: 0;
+}
+.drips i:nth-child(1) { left: 12%; }
+.drips i:nth-child(2) { left: 37%; }
+.drips i:nth-child(3) { left: 58%; }
+.drips i:nth-child(4) { left: 81%; }
+
+/* 残り20%未満：画面の四隅が赤く脈打つ（10%未満で速くなる） */
+.dangerEdges {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 0 0, #ff1e2766, transparent 32%),
+    radial-gradient(circle at 100% 0, #ff1e2766, transparent 32%),
+    radial-gradient(circle at 0 100%, #ff1e2766, transparent 32%),
+    radial-gradient(circle at 100% 100%, #ff1e2766, transparent 32%);
+  opacity: .5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drips i { animation: drip 1.1s cubic-bezier(.5, 0, .9, .6) both; }
+  .drips i:nth-child(2) { animation-delay: .12s; }
+  .drips i:nth-child(3) { animation-delay: .25s; }
+  .drips i:nth-child(4) { animation-delay: .07s; }
+  .dangerEdges { animation: edges 1.2s ease-in-out infinite alternate; }
+  .dangerEdges[data-critical='true'] { animation-duration: .72s; }
+  /* ALL-IN の第3リール：ズームインしたまま震え続ける */
+  .game:not([data-reduced='true']) .cabinet[data-slow='true'] .boardFrame { animation: all-in-zoom .12s linear infinite alternate; transform-origin: 80% 50%; }
+}
+@keyframes drip {
+  0% { opacity: 0; transform: translateY(0) scaleY(.4); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(46px) scaleY(1.3); }
+}
+@keyframes edges { from { opacity: .25; } to { opacity: .95; } }
+@keyframes all-in-zoom { from { transform: scale(1.06) translate(1px, 0); } to { transform: scale(1.065) translate(-1px, 1px); } }
