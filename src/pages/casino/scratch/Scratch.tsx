@@ -27,6 +27,7 @@ import {
 import { Payout } from './Payout';
 import { Playfield } from './Playfield';
 import { Foil } from './Foil';
+import { AutoLane } from './Lanes';
 import './scratch.css';
 
 const upgradeKeys = Object.keys(upgrades) as Upgrade[];
@@ -40,14 +41,16 @@ function Desk() {
   const { account, send, busy, error, reload, generation } =
     useScratchAccount();
   const [amount, setAmount] = useState('100');
-  const [now, setNow] = useState(Date.now);
+  const [clock, setClock] = useState(Date.now);
+  // 自動機の完了時刻はサーバーの時計で決まるので、端末の時計のずれを補正して比べる
+  const now = clock + (account?.skew ?? 0);
   const [tab, setTab] = useState<'cards' | 'upgrades' | 'machines'>('cards');
   const [group, setGroup] = useState(1);
   const [selected, setSelected] = useState<CardId>('lucky');
   const [soundOn, toggleSound] = useCasinoSound();
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 150);
+    const timer = setInterval(() => setClock(Date.now()), 150);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
@@ -263,11 +266,7 @@ function Desk() {
                 {g.lastId === id && g.result ? (
                   <Playfield id={id} face={g.lastFace} settled panelRef={panel} />
                 ) : (
-                  <img
-                    className="scratch-foil-preview"
-                    src={'/scratch/playfields/' + id + '.webp'}
-                    alt=""
-                  />
+                  <Playfield id={id} preview panelRef={panel} />
                 )}
                 <button
                   className="scratch-buy"
@@ -406,83 +405,19 @@ function Desk() {
             })}
           {tab === 'machines' && (
             <>
-              <img
-                className="scratch-machine"
-                src="/scratch/machine.webp"
-                alt="真鍮のホイールでカードを削る卓上自動機"
-              />
-              <p>強化でチケットを取得し、Mamazonで引き換えると使えます。</p>
+              <p>強化でチケットを取得し、Mamazonで引き換えると使えます。セットした券は機械が自動で削り、結果は機械の上に表示されます。</p>
               {g.lanes.map((lane, i) => (
-                <div className="scratch-lane" key={i}>
-                  <strong>自動削り機 {i + 1}号</strong>
-                  {!owned[i] ? (
-                    vouchers[i] ? (
-                      <Link to={'/product/' + machineId(i)}>
-                        Mamazonで引き換える ↗
-                      </Link>
-                    ) : (
-                      <button onClick={() => setTab('upgrades')}>
-                        購入チケットへ
-                      </button>
-                    )
-                  ) : (
-                    <>
-                      <select
-                        aria-label={`レーン${i + 1}のカード`}
-                        value={lane.selected}
-                        onChange={(e) =>
-                          void send({
-                            type: 'select',
-                            lane: i,
-                            id: e.target.value as CardId,
-                          })
-                        }
-                      >
-                        {cards
-                          .filter(
-                            (c) =>
-                              c.auto && g.lifetime >= threshold[tier(c.id) - 1],
-                          )
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name} · {fmt(price(g, c.id))} G
-                            </option>
-                          ))}
-                      </select>
-                      <button
-                        disabled={
-                          !!lane.ticket || !canBuy(g, lane.selected, now)
-                        }
-                        onClick={() => void send({ type: 'load', lane: i })}
-                      >
-                        {lane.ticket ? '稼働中' : '1枚セット'}
-                      </button>
-                      {lane.ticket && (
-                        <progress
-                          aria-label="削り進捗"
-                          value={Math.max(0, now - lane.start)}
-                          max={lane.due - lane.start}
-                        />
-                      )}
-                      <label>
-                        <input
-                          type="checkbox"
-                          disabled={!g.levels.refill}
-                          checked={lane.repeat}
-                          onChange={(e) =>
-                            void send({
-                              type: 'repeat',
-                              lane: i,
-                              enabled: e.target.checked,
-                            })
-                          }
-                        />{' '}
-                        自動補充
-                      </label>
-                      <small>{lane.result}</small>
-                    </>
-                  )}
-                </div>
+                <AutoLane
+                  key={i}
+                  lane={lane}
+                  index={i}
+                  owned={owned[i]}
+                  voucher={vouchers[i]}
+                  game={g}
+                  now={now}
+                  send={(action) => void send(action)}
+                  openUpgrades={() => setTab('upgrades')}
+                />
               ))}
             </>
           )}

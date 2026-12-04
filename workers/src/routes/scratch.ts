@@ -67,6 +67,7 @@ function publicView(account: ScratchAccount) {
     ...account.game.lanes.map((l) => l.ticket),
   ])
     if (t) t.secret = -1;
+  account.now = Date.now();
   return account;
 }
 export async function handleScratch(request: Request, env: Env, user: string) {

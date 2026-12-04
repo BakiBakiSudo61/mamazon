@@ -207,11 +207,11 @@ export function floatNumber(el: Element | null | undefined, amount: number, suff
 }
 
 /* ---------- coins / confetti ---------- */
-export function coinBurst(el: Element | null | undefined, count = 18, { spread = 1, confetti = false, theme }: { spread?: number; confetti?: boolean; theme?: FxTheme } = {}) {
+export function coinBurst(el: Element | null | undefined, count = 18, { spread = 1, confetti = false, theme, glyphs, colors: palette }: { spread?: number; confetti?: boolean; theme?: FxTheme; glyphs?: string[]; colors?: string[] } = {}) {
   if (!el || prefersReducedMotion() || typeof document === 'undefined') return;
   const r = el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const colors = ['#f0bd4f', '#ff985b', '#9ad07f', '#eee4cd', '#d23a2c'];
+  const colors = palette ?? ['#f0bd4f', '#ff985b', '#9ad07f', '#eee4cd', '#d23a2c'];
   for (let i = 0; i < count; i++) {
     const c = document.createElement('i');
     c.className = 'cfx-coin';
@@ -220,6 +220,11 @@ export function coinBurst(el: Element | null | undefined, count = 18, { spread =
       c.dataset.shape = 'bit';
       c.textContent = Math.random() < .5 ? '0' : '1';
       c.style.setProperty('--cfx-c', ['#00f0ff', '#ff4fd8', '#8aff76'][i % 3]);
+    } else if (glyphs?.length && i % 3 !== 0) {
+      // カードごとの記号（クローバー・稲妻・トランプなど）を金貨に混ぜて飛ばす
+      c.dataset.shape = 'glyph';
+      c.textContent = glyphs[i % glyphs.length];
+      c.style.setProperty('--cfx-c', colors[i % colors.length]);
     } else if (theme === 'market' && i % 3 === 0) {
       c.dataset.shape = 'bill';
     } else if (confetti && i % 2) {
