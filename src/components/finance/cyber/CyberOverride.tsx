@@ -6,6 +6,7 @@ import { useSlotSound } from '../useSlotSound';
 import { api } from '../../../api/client';
 import { useAuthStore } from '../../../stores/authStore';
 import { CyberExchange } from './CyberExchange';
+import { CyberReel } from './CyberReel';
 import { CyberSymbol } from './CyberSymbols';
 import {
   cyberCreditRate, cyberOverrideName, lines, normal, spin, symbols,
@@ -16,15 +17,16 @@ import styles from './CyberOverride.module.css';
 
 const columns = [0, 1, 2] as const;
 const demo = [[symbols[3], symbols[0], symbols[5]], [symbols[5], symbols[1], symbols[4]], [symbols[6], symbols[2], symbols[3]]];
-const strips = columns.map((column) => symbols.map((_, index) => symbols[(index * 3 + column * 2) % symbols.length]));
 const practiceWagers = ['1', '3', 'MAX'] as const;
 const exchangeWagers = ['1', '3', '10', '30', '100', 'MAX'] as const;
 const walletPath = '/finance/gamble/slots/cyber-override';
 const reducedMotion = '(prefers-reduced-motion: reduce)';
+const stopDuration = 360;
+const rewriteDuration = 470;
 
 type Round = {
   result: SpinResult;
-  stage: 'freeze' | 'override' | 'rolling' | 'bug' | 'rewrite' | 'decrypt' | 'result';
+  stage: 'freeze' | 'override' | 'rolling' | 'settling' | 'bug' | 'rewrite' | 'decrypt' | 'result';
   stopped: number[];
   last?: number;
   number: number;
@@ -94,6 +96,7 @@ function consoleStatus(round: Round | null, mode: Mode) {
     case 'bug': return ['red', '[ERR] ZERO-DAY // CORRUPTED SYMBOL'];
     case 'rewrite': return ['yellow', '[WARN] REWRITING SYMBOL…'];
     case 'decrypt': return ['yellow', '[WARN] DECRYPTION IN PROGRESS'];
+    case 'settling': return ['blue', '[SCAN] リール停止中…'];
     case 'rolling':
       if (round.result.alert) return ['red', '[WARN] FIREWALL BREACH DETECTED'];
       if (round.stopped.length === 2 && round.result.reach) return ['yellow', '[WARN] リーチ'];
@@ -124,7 +127,15 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
   const [round, setRound] = useState<Round | null>(null);
   const [wager, setWager] = useState<typeof exchangeWagers[number]>('1');
   const [auto, setAuto] = useState(false);
-  const [reduced, setReduced] = useState(() => window.matchMedia(reducedMotion).matches);
+  const [reduceEffects, setReduceEffects] = useState(false);
+  const [systemReduced, setSystemReduced] = useState(() => window.matchMedia(reducedMotion).matches);
+  const reduced = systemReduced || reduceEffects;
+  useEffect(() => {
+    const preference = window.matchMedia(reducedMotion);
+    const update = (event: MediaQueryListEvent) => setSystemReduced(event.matches);
+    preference.addEventListener('change', update);
+    return () => preference.removeEventListener('change', update);
+  }, []);
   const launchLock = useRef(false);
   const { soundOn, prepareSound, playSound, playBeat, toggleSound } = useSlotSound(true);
   const active = round !== null && round.stage !== 'result';
@@ -260,12 +271,8 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
       if (stopped.length === 2 && round.result.reach) playSound('reach');
       return;
     }
-    if (round.result.reach && !reduced) {
-      playSound(round.result.reach === 'bug' ? 'glitch' : 'reach');
-      setRound({ ...current, stage: round.result.reach });
-      return;
-    }
-    finish(current);
+    if (reduced) finish(current);
+    else setRound({ ...current, stage: 'settling' });
   }
 
   function skip() {
@@ -284,6 +291,14 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
         break;
       case 'override': setRound({ ...round, stage: 'rolling' }); break;
       case 'rolling': stop(columns.find((column) => !round.stopped.includes(column))); break;
+      case 'settling': {
+        const reach = round.result.reach;
+        if (reach && !reduced) {
+          playSound(reach === 'bug' ? 'glitch' : 'reach');
+          setRound({ ...round, stage: reach });
+        } else finish(round);
+        break;
+      }
       case 'bug':
         playSound('glitch');
         setRound({ ...round, stage: 'rewrite' });
@@ -294,10 +309,13 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
 
   useEffect(() => {
     if (!round || round.stage === 'result' || round.stage === 'decrypt') return;
-    const delays = { freeze: 1500, override: 900, rolling: auto ? 420 : 3600, bug: 530, rewrite: 470 };
+    const delays = {
+      freeze: 1500, override: 900, rolling: auto ? 420 : 3600,
+      settling: reduced ? 0 : stopDuration, bug: 530, rewrite: rewriteDuration,
+    };
     const timer = window.setTimeout(tick, delays[round.stage]);
     return () => window.clearTimeout(timer);
-  }, [auto, round]);
+  }, [auto, reduced, round]);
 
   const startAgain = useEffectEvent(() => {
     if (!canPlay) setAuto(false);
@@ -344,7 +362,7 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
   }, []);
 
   function toggleReduced() {
-    setReduced(!reduced);
+    setReduceEffects(!reduceEffects);
     if (!reduced && active) skip();
   }
 
@@ -358,7 +376,7 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
       <div className={styles.toolbar}>
         <Link to="/finance/casino/slots"><ArrowLeft size={16} aria-hidden="true" /> 台を選び直す</Link>
         <div>
-          <button type="button" onClick={toggleReduced} aria-pressed={reduced}>演出軽減</button>
+          <button type="button" onClick={toggleReduced} aria-pressed={reduced} disabled={systemReduced}>演出軽減</button>
           <button type="button" onClick={toggleSound} aria-pressed={soundOn}>
             {soundOn ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />} サウンド
           </button>
@@ -381,26 +399,16 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
               {columns.map((column) => {
                 const rolling = stage === 'rolling' && !round?.stopped.includes(column);
                 const glitched = (stage === 'bug' || stage === 'rewrite') && round?.last === column;
-                const otherSymbols = board.filter((_, index) => index !== column).flat();
-                const errorSymbol = symbols.find((symbol) => !otherSymbols.includes(symbol)) ?? symbols[6];
+                const settling = !reduced && (stage === 'rolling' || stage === 'settling') && !rolling;
+                const motion = rolling ? 'spin' : settling ? 'settle'
+                  : glitched && stage === 'rewrite' && !reduced ? 'rewrite' : 'still';
+                const otherSymbols = glitched ? board.filter((_, index) => index !== column).flat() : [];
+                const corrupted = glitched ? symbols.find((symbol) => !otherSymbols.includes(symbol)) : undefined;
                 return (
-                  <div key={column} role="group" aria-label={`リール ${column + 1}`} className={styles.reel}
-                    data-rewrite={glitched && stage === 'rewrite'}>
-                    {rolling || (glitched && stage === 'rewrite') ? (
-                      <div className={styles.strip} aria-hidden="true">
-                        {[...strips[column], ...strips[column]].map((symbol, index) => (
-                          <div className={styles.cell} key={index}><CyberSymbol symbol={symbol} decorative /></div>
-                        ))}
-                      </div>
-                    ) : (
-                      (glitched ? [errorSymbol, errorSymbol, errorSymbol] : board[column]).map((symbol, row) => (
-                        <div className={styles.cell} data-hit={marked(column, row)} key={row}>
-                          <CyberSymbol symbol={symbol} />
-                          {glitched && <span className={styles.corrupt} aria-hidden="true">#?@!</span>}
-                        </div>
-                      ))
-                    )}
-                  </div>
+                  <CyberReel key={column} column={column} result={board[column]}
+                    hits={[0, 1, 2].map((row) => !!marked(column, row))}
+                    corrupted={corrupted} motion={motion} reduced={reduced}
+                    duration={motion === 'rewrite' ? rewriteDuration : stopDuration} />
                 );
               })}
             </div>
