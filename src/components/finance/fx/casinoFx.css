@@ -87,6 +87,56 @@
 }
 .cfx-coin[data-shape='bar'] { border-radius: 2px; width: 6px; height: 14px; background: var(--cfx-c, #f0bd4f); box-shadow: none; }
 
+/* --- 台ごとのテーマ：CYBER OVERRIDE（ネオン端末） --- */
+.cfx-cutin[data-theme='cyber'] {
+  background: linear-gradient(90deg, #05080ef2, #071a24f2 50%, #05080ef2);
+  border-color: #00f0ff;
+  color: #d9fbff;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  box-shadow: 0 0 40px #00f0ff66, 0 24px 60px #000a;
+}
+.cfx-cutin[data-theme='cyber'] b { position: relative; font-weight: 900; letter-spacing: .12em; text-shadow: -3px 0 #ff003c, 3px 0 #00f0ff, 0 0 18px #00f0ff; }
+.cfx-cutin[data-theme='cyber'] small { font-family: inherit; color: #8aff76; }
+.cfx-cutin[data-theme='cyber'][data-tone='bad'] { border-color: #ff003c; box-shadow: 0 0 40px #ff003c88; color: #ffd9e1; }
+.cfx-cutin[data-theme='cyber'][data-tone='bad'] small { color: #ff829a; }
+.cfx-cutin[data-theme='cyber'][data-tone='gold'] { border-color: #ff4fd8; background: linear-gradient(90deg, #1a0526f2, #3a0a4af2 30%, #0a3a4af2 70%, #1a0526f2); color: #fff; }
+.cfx-cutin[data-theme='cyber'][data-tone='gold'] small { color: #ffe47b; }
+.cfx-pop[data-theme='cyber'] { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 900; color: #00f0ff; text-shadow: -2px 0 #ff003c, 2px 0 #00f0ff, 0 0 12px #00f0ff; }
+.cfx-pop[data-theme='cyber'][data-tone='good'] { color: #8aff76; }
+.cfx-pop[data-theme='cyber'][data-tone='bad'] { color: #ff5375; }
+.cfx-coin[data-shape='bit'] {
+  width: auto; height: auto; border-radius: 0; background: none; box-shadow: none;
+  color: var(--cfx-c); font: 900 18px 'JetBrains Mono', ui-monospace, monospace; text-shadow: 0 0 8px var(--cfx-c);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cfx-cutin[data-theme='cyber'] b { animation: cfx-glitch var(--cfx-dur, 1300ms) steps(1) forwards, cfx-cut var(--cfx-dur, 1300ms) cubic-bezier(.2, .9, .2, 1) forwards; }
+}
+/* 文字が読めるよう、乱れるのは一瞬だけ */
+@keyframes cfx-glitch { 0%, 100% { clip-path: none; translate: 0; } 18% { clip-path: inset(30% 0 42% 0); translate: 6px 0; } 21% { clip-path: none; translate: 0; } 46% { clip-path: inset(62% 0 10% 0); translate: -5px 0; } 48% { clip-path: none; translate: 0; } }
+
+/* --- 台ごとのテーマ：ALL-IN MELTDOWN（相場の電光掲示） --- */
+.cfx-cutin[data-theme='market'] {
+  background: repeating-linear-gradient(90deg, #120406 0 3px, #1a0609 3px 6px);
+  border-color: #ffcf6e;
+  color: #ffcf6e;
+  font-family: 'Archivo Black', 'Dela Gothic One', sans-serif;
+  box-shadow: 0 0 46px #ff3b3b55, 0 24px 60px #000a;
+}
+.cfx-cutin[data-theme='market'] b { letter-spacing: .06em; text-shadow: 0 0 16px #ffcf6e99, 0 4px 0 #5a1a00; }
+.cfx-cutin[data-theme='market'] small { color: #ff9b9b; font-family: ui-monospace, monospace; }
+.cfx-cutin[data-theme='market'][data-tone='bad'] { background: #b3121c; border-color: #ffcf6e; color: #fff; }
+.cfx-cutin[data-theme='market'][data-tone='bad'] small { color: #ffe2a8; }
+.cfx-cutin[data-theme='market'][data-tone='good'] { border-color: #39e27a; color: #6dffa0; }
+.cfx-cutin[data-theme='market'][data-tone='good'] b { text-shadow: 0 0 16px #39e27a99, 0 4px 0 #063015; }
+.cfx-pop[data-theme='market'] { font-family: ui-monospace, 'JetBrains Mono', monospace; font-weight: 900; }
+.cfx-pop[data-theme='market'][data-tone='good'] { color: #6dffa0; }
+.cfx-pop[data-theme='market'][data-tone='bad'] { color: #ff5a5a; }
+.cfx-coin[data-shape='bill'] {
+  width: 26px; height: 13px; border-radius: 2px;
+  background: linear-gradient(90deg, #2f6b3a, #8fd19e 50%, #2f6b3a);
+  box-shadow: inset 0 0 0 2px #1f4a28;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cfx-pop, .cfx-float { animation-name: cfx-fade; }
   .cfx-coin { display: none; }

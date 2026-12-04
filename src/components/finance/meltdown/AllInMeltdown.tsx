@@ -10,6 +10,7 @@ import {
   type MeltdownSession, type MeltdownSpin, type MeltdownSymbol,
 } from './meltdownSlot';
 import styles from './AllInMeltdown.module.css';
+import { coinBurst, crackOn, cutIn, ensureCasinoFonts, flash, popText, shake } from '../fx/casinoFx';
 
 const columns = [0, 1, 2] as const;
 const demo = [[symbols[4], symbols[0], symbols[3]], [symbols[2], symbols[1], symbols[5]], [symbols[6], symbols[3], symbols[0]]];
@@ -18,6 +19,18 @@ const reducedMotion = '(prefers-reduced-motion: reduce)';
 const candleLevels = [20, 27, 23, 31, 29, 37, 30, 40, 38, 47, 42, 52];
 const reelStop = 320;
 const allInStop = 780;
+/** 筐体上部を流れる架空の相場ティッカー（装飾） */
+const tickers = [
+  ['MMZN', '▲', '+12.4%'], ['YOLO', '▼', '−38.1%'], ['GACHA', '▲', '+777%'], ['DEBT', '▲', '+250%'],
+  ['HODL', '▼', '−99.9%'], ['MOON', '▲', '+1,000%'], ['RAMEN', '▼', '−4.2%'], ['FOMO', '▲', '+66.6%'],
+] as const;
+
+function Ticker() {
+  const row = tickers.map(([name, arrow, change]) => (
+    <span key={name} data-up={arrow === '▲'}><b>{name}</b> {arrow} {change}</span>
+  ));
+  return <div className={styles.ticker} aria-hidden="true"><div>{row}{row}</div></div>;
+}
 
 type Round = {
   spin: MeltdownSpin;
@@ -176,6 +189,12 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
     saveMeltdown(storageKey, drawn.next);
     prepareSound();
     playSound('metalSpin');
+    if (!reduced && (rate === 100 || leverage >= 100)) {
+      cutIn(rate === 100 ? 'ALL-IN' : `レバレッジ ×${leverage}`, {
+        theme: 'market', tone: 'bad', size: 'small', duration: 1000,
+        sub: rate === 100 ? `全資産 ${yen(drawn.stake)} を投入` : '追証のリスクが跳ね上がる',
+      });
+    }
     setRound({ spin: drawn, phase: 'rolling', stopped: 0 });
   }
 
@@ -219,6 +238,57 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
     return () => window.clearTimeout(timer);
   }, [reduced, round, slow]);
 
+  /* --- 演出：停止の衝撃、暴落チャート、ロスカットの判子、当たりと資産の増減を画面全体で見せる --- */
+  const cabinetRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const balanceRef = useRef<HTMLDivElement>(null);
+  const seen = useRef<{ spin: MeltdownSpin; phase: Round['phase']; stopped: number } | null>(null);
+  useEffect(() => { ensureCasinoFonts(); }, []);
+  useEffect(() => {
+    if (!round) return;
+    const before = seen.current?.spin === round.spin ? seen.current : null;
+    seen.current = { spin: round.spin, phase: round.phase, stopped: round.stopped };
+    if (reduced) return;
+    const board = boardRef.current;
+    const { spin } = round;
+    if (round.phase !== 'result' && round.stopped > (before?.stopped ?? 0)) shake(board, round.stopped === 3 ? 5 : 3, 160);
+    if (round.phase === before?.phase) return;
+    if (round.phase === 'chart') {
+      const up = spin.payout > 0n;
+      flash(up ? '#39e27a' : '#ff1e27', .3);
+      if (!up) shake(cabinetRef.current, 6, 400);
+    } else if (round.phase === 'stamp') {
+      flash('#b3121c', .7);
+      crackOn(board, 1.8);
+      shake(cabinetRef.current, 14, 620);
+    } else if (round.phase === 'miracle') {
+      flash('#ffe8a3', .85);
+      coinBurst(board, 54, { theme: 'market', spread: 1.7, confetti: true });
+    } else if (round.phase === 'result') {
+      const gained = spin.payout + spin.miracle;
+      const net = gained - spin.stake - spin.seized - spin.margin;
+      if (net !== 0n) popText(balanceRef.current, `${net > 0n ? '+' : ''}${yen(net)}`, { theme: 'market', tone: net > 0n ? 'good' : 'bad', size: 26 });
+      if (spin.miracle > 0n) return;
+      const id = spin.symbol?.id;
+      if (id === 'god') {
+        flash('#ffe8a3', .8);
+        shake(cabinetRef.current, 10, 560);
+        coinBurst(board, 50, { theme: 'market', spread: 1.6, confetti: true });
+        cutIn('億り人', { theme: 'market', tone: 'gold', sub: `777 揃い // +${yen(gained)}`, duration: 2000 });
+      } else if (id === 'bull') {
+        flash('#39e27a', .4);
+        coinBurst(board, 30, { theme: 'market', spread: 1.2 });
+        cutIn('暴騰', { theme: 'market', tone: 'good', sub: `+${yen(gained)}`, duration: 1500 });
+      } else if (gained > 0n) {
+        coinBurst(board, 12, { theme: 'market', spread: .8 });
+      } else if (id === 'skull' && !spin.liquidation) {
+        cutIn('全額没収', { theme: 'market', tone: 'bad', sub: '破産ドクロ', duration: 1300 });
+      } else if ((id === 'crash' || id === 'bill') && !spin.liquidation) {
+        cutIn(id === 'crash' ? '大暴落' : '追証', { theme: 'market', tone: 'bad', size: 'small', sub: `${yen(-spin.seized)} 没収`, duration: 1100 });
+      }
+    }
+  }, [reduced, round]);
+
   function refinance(tips?: bigint) {
     const next = freshSession(tips);
     saveMeltdown(storageKey, next);
@@ -245,17 +315,19 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
         </div>
       </div>
       <div className={styles.layout}>
-        <div className={styles.cabinet} data-danger={danger} data-slow={slow}
+        <div ref={cabinetRef} className={styles.cabinet} data-danger={danger} data-slow={slow}
           data-liquidation={round?.phase === 'stamp'}>
+          <Ticker />
           <header className={styles.cabinetHeader}>
             <h2 id="meltdown-title">{meltdownName}</h2>
             <span>仮想円・無料プレイ</span>
           </header>
-          <div className={styles.balance} role="status">
+          <div ref={balanceRef} className={styles.balance} role="status">
             <span>仮想資産</span>
             <strong key={session.balance.toString()} data-falling={falling} data-debt={session.balance < 0n}>{yen(session.balance)}</strong>
           </div>
-          <div className={styles.boardFrame}>
+          <div ref={boardRef} className={styles.boardFrame} data-phase={round?.phase ?? 'idle'}
+            data-win={result ? result.miracle > 0n || result.symbol?.id === 'god' ? 'jackpot' : result.payout > 0n ? 'hit' : undefined : undefined}>
             <div className={styles.board} aria-label="3×3リール">
               {columns.map((column) => {
                 const spinning = active && column >= round.stopped;

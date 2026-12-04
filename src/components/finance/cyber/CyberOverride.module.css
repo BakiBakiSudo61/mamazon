@@ -229,3 +229,85 @@
 }
 .exchangeActions { margin-top: 9px; }
 .exchangeError { color: #ff9aad; font-size: .77rem; margin: 8px 0 0; }
+
+/* ===========================================
+   豪華版：ネオン筐体・CRT 走査線・HUD コーナー・当たりの発光
+   =========================================== */
+.cabinet {
+  border-color: #1fd8ff66;
+  box-shadow: 0 0 0 1px #00f0ff22, 0 0 32px #00f0ff26, inset 0 0 60px #00f0ff10, 0 12px 36px #0008;
+  background-image:
+    linear-gradient(#00f0ff0d 1px, transparent 1px),
+    linear-gradient(90deg, #00f0ff0d 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+.cabinet[data-mode='INTRUSION'] { --border: #9b2a44; border-color: #ff5375aa; box-shadow: 0 0 34px #ff003c33, inset 0 0 60px #ff003c14, 0 12px 36px #0008; }
+.cabinet:is([data-mode='OVERCLOCK'], [data-mode='ROOT ACCESS']) { border-color: #ff4fd8aa; box-shadow: 0 0 40px #ff4fd844, inset 0 0 70px #ff4fd818, 0 12px 36px #0008; }
+.header h2 {
+  position: relative;
+  text-shadow: 0 0 10px #00f0ffaa, 0 0 26px #00f0ff55;
+}
+.header h2::before, .header h2::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.header h2::before { color: #ff003c; }
+.header h2::after { color: #8aff76; }
+.mode strong { letter-spacing: .12em; text-shadow: 0 0 10px currentColor; }
+.cabinet[data-mode='INTRUSION'] .mode strong { color: #ff5375; }
+.cabinet[data-mode='ROOT ACCESS'] .mode strong { color: #ffe47b; }
+
+/* 盤面：CRT の走査線と周辺減光、四隅の HUD ブラケット */
+.boardWrap { border-color: #1fd8ff88; box-shadow: 0 0 22px #00f0ff22, inset 0 0 0 1px #00f0ff22; }
+.boardWrap::before, .boardWrap::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.boardWrap::before {
+  background:
+    repeating-linear-gradient(#0000 0 2px, #0000002e 2px 3px),
+    radial-gradient(ellipse at center, transparent 55%, #000a 100%);
+}
+.boardWrap::after {
+  inset: 6px;
+  background:
+    linear-gradient(#00f0ff, #00f0ff) top left / 18px 2px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) top left / 2px 18px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) top right / 18px 2px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) top right / 2px 18px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) bottom left / 18px 2px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) bottom left / 2px 18px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) bottom right / 18px 2px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) bottom right / 2px 18px no-repeat;
+  opacity: .75;
+}
+.lines { z-index: 3; }
+.lines polyline { stroke-width: 3px; stroke-dasharray: none; opacity: 1; filter: drop-shadow(0 0 6px #00f0ff); }
+.boardWrap[data-win='big'] .lines polyline, .boardWrap[data-win='jackpot'] .lines polyline { stroke: #ff4fd8; filter: drop-shadow(0 0 8px #ff4fd8); }
+.boardWrap[data-win] { border-color: var(--cyan); box-shadow: 0 0 30px #00f0ff55, inset 0 0 0 1px #00f0ff66; }
+.boardWrap[data-win='jackpot'] { border-color: #ffe47b; box-shadow: 0 0 40px #ffe47b77, 0 0 80px #ff4fd855; }
+.cell[data-hit='true'] { background: radial-gradient(circle, #00f0ff33, #0c2530 70%); box-shadow: inset 0 0 0 2px #5eefff, inset 0 0 26px #00f0ff55; }
+.cell[data-hit='true'] img { filter: drop-shadow(0 0 10px #00f0ff); }
+
+/* 停止ボタン：押せるときだけネオンが灯る */
+.stops button:not(:disabled) { border-color: #00f0ff; color: #00f0ff; background: #062430; box-shadow: 0 0 12px #00f0ff44, inset 0 0 12px #00f0ff22; font-weight: 800; letter-spacing: .1em; }
+.game .primary { box-shadow: 0 0 20px #00f0ff66; letter-spacing: .14em; }
+.result[data-win='true'] { border-color: var(--cyan); box-shadow: 0 0 22px #00f0ff33; }
+.payout { text-shadow: 0 0 14px currentColor; font-size: clamp(1.5rem, 5vw, 2.2rem); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .game:not([data-reduced='true']) .header h2::before { animation: glitch-a 4.2s steps(1) infinite; }
+  .game:not([data-reduced='true']) .header h2::after { animation: glitch-b 4.2s steps(1) infinite; }
+  .game:not([data-reduced='true']) .boardWrap[data-stage='rolling'] { animation: board-hum .9s ease-in-out infinite alternate; }
+  .game:not([data-reduced='true']) .boardWrap[data-win] .lines polyline { stroke-dasharray: 14 8; animation: line-run .6s linear infinite; }
+  .game:not([data-reduced='true']) .boardWrap[data-win='jackpot'] { animation: jackpot-glow .5s ease-in-out infinite alternate; }
+  .game:not([data-reduced='true']) .cell[data-hit='true'] img { animation: hit-pulse .55s ease-in-out infinite alternate; }
+  .game:not([data-reduced='true']) .stops button:not(:disabled) { animation: stop-blink 1s ease-in-out infinite alternate; }
+}
+@keyframes glitch-a { 0%, 91%, 97%, 100% { opacity: 0; transform: none; } 92%, 95% { opacity: .8; transform: translate(-3px, 1px); clip-path: inset(10% 0 55% 0); } }
+@keyframes glitch-b { 0%, 92%, 98%, 100% { opacity: 0; transform: none; } 93%, 96% { opacity: .8; transform: translate(3px, -1px); clip-path: inset(55% 0 8% 0); } }
+@keyframes board-hum { to { box-shadow: 0 0 34px #00f0ff55, inset 0 0 0 1px #00f0ff55; } }
+@keyframes line-run { to { stroke-dashoffset: -22; } }
+@keyframes jackpot-glow { to { box-shadow: 0 0 60px #ffe47baa, 0 0 110px #ff4fd877; } }
+@keyframes hit-pulse { to { transform: scale(1.08); filter: drop-shadow(0 0 16px #00f0ff); } }
+@keyframes stop-blink { to { box-shadow: 0 0 20px #00f0ff88, inset 0 0 16px #00f0ff44; } }

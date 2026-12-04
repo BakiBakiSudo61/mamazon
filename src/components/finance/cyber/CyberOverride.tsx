@@ -13,6 +13,7 @@ import {
   type CyberAction, type CyberReceipt, type CyberWallet, type Mode, type SpinResult,
 } from '../../../../shared/cyberSlot';
 import { loadSession, saveSession } from './cyberSlot';
+import { coinBurst, cutIn, ensureCasinoFonts, flash, popText, shake } from '../fx/casinoFx';
 import styles from './CyberOverride.module.css';
 
 const columns = [0, 1, 2] as const;
@@ -371,6 +372,79 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
   const winnings = result?.payout.toLocaleString('ja-JP');
   const settled = result && result.multiplier > 0;
 
+  /* --- 演出：停止の衝撃、リーチ、フリーズ、当たり、モード移行を画面全体で見せる --- */
+  const cabinetRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const seen = useRef<{ number: number; stage?: Round['stage']; stopped: number } | null>(null);
+  useEffect(() => { ensureCasinoFonts(); }, []);
+  useEffect(() => {
+    if (!round) return;
+    const before = seen.current?.number === round.number ? seen.current : null;
+    seen.current = { number: round.number, stage: round.stage, stopped: round.stopped.length };
+    if (reduced) return;
+    const board = boardRef.current;
+    if (round.stopped.length > (before?.stopped ?? 0)) {
+      shake(board, round.stopped.length === 3 ? 4 : 2.5, 150);
+      const reel = board?.querySelectorAll('[role="group"]')[round.last ?? 0];
+      reel?.animate([{ boxShadow: 'inset 0 0 0 2px #00f0ff, inset 0 0 30px #00f0ff66' }, { boxShadow: 'inset 0 0 0 0 transparent' }], { duration: 380, easing: 'ease-out' });
+      if (round.stage === 'rolling' && round.stopped.length === 2 && round.result.reach) {
+        cutIn('REACH', { theme: 'cyber', tone: 'gold', size: 'small', sub: round.result.reach === 'bug' ? 'ZERO-DAY 検出' : '復号待機', duration: 950 });
+      }
+    }
+    if (round.stage === before?.stage) return;
+    switch (round.stage) {
+      case 'freeze':
+        flash('#113e90', .65);
+        shake(cabinetRef.current, 10, 520);
+        break;
+      case 'override':
+        flash('#fff', .55);
+        coinBurst(board, 30, { theme: 'cyber', spread: 1.3 });
+        break;
+      case 'bug':
+        flash('#ff003c', .35);
+        shake(board, 7, 300);
+        break;
+      case 'result': {
+        const { multiplier, payout } = round.result;
+        if (multiplier > 0) popText(board, `+${payout.toLocaleString('ja-JP')}`, { theme: 'cyber', tone: 'good', size: multiplier >= 15 ? 34 : 24 });
+        if (multiplier >= 50) {
+          flash('#00f0ff', .6);
+          shake(cabinetRef.current, 9, 520);
+          coinBurst(board, 48, { theme: 'cyber', spread: 1.6 });
+          cutIn('JACKPOT', { theme: 'cyber', tone: 'gold', sub: `×${multiplier} // OVERRIDE ACCEPTED`, duration: 1900 });
+        } else if (multiplier >= 15) {
+          flash('#ff4fd8', .35);
+          coinBurst(board, 28, { theme: 'cyber', spread: 1.2 });
+          cutIn('BIG WIN', { theme: 'cyber', tone: 'gold', sub: `×${multiplier}`, duration: 1400 });
+        } else if (multiplier > 0) {
+          coinBurst(board, 10, { theme: 'cyber', spread: .8 });
+        }
+        break;
+      }
+    }
+  }, [reduced, round]);
+
+  /* モードが変わった瞬間は、当たりや SYSTEM OVERRIDE の演出が引いてから大きく告知する */
+  const modeDelay = useEffectEvent(() => stage === 'override' ? 1000 : result?.multiplier && result.multiplier >= 15 ? 1700 : 250);
+  const seenMode = useRef(mode.name);
+  useEffect(() => {
+    if (mode.name === seenMode.current) return;
+    const entered = mode.name;
+    seenMode.current = entered;
+    if (reduced || entered === 'NORMAL') return;
+    const conf = {
+      INTRUSION: { tone: 'bad' as const, sub: 'セキュリティ突破チャレンジ開始' },
+      OVERCLOCK: { tone: 'gold' as const, sub: 'ボーナス突入' },
+      'ROOT ACCESS': { tone: 'gold' as const, sub: '最上位モード' },
+    }[entered];
+    const timer = window.setTimeout(() => {
+      cutIn(entered, { theme: 'cyber', ...conf, duration: 1600 });
+      if (entered !== 'INTRUSION') flash('#ff4fd8', .4);
+    }, modeDelay());
+    return () => window.clearTimeout(timer);
+  }, [mode.name, reduced]);
+
   return (
     <section className={styles.game} data-reduced={reduced} aria-labelledby="cyber-title">
       <div className={styles.toolbar}>
@@ -383,18 +457,18 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
         </div>
       </div>
       <div className={styles.layout}>
-        <div className={styles.cabinet} data-mode={mode.name} data-alert={stage === 'rolling' && round?.result.alert}
+        <div ref={cabinetRef} className={styles.cabinet} data-mode={mode.name} data-alert={stage === 'rolling' && round?.result.alert}
           data-rolling={stage === 'rolling'} data-jackpot={!!result && result.multiplier >= 50}>
           <header className={styles.header}>
             <div>
               <Terminal size={19} aria-hidden="true" />
-              <h2 id="cyber-title">{cyberOverrideName}</h2>
+              <h2 id="cyber-title" data-text={cyberOverrideName}>{cyberOverrideName}</h2>
             </div>
             <p>横3本＋斜め2本</p>
           </header>
           <div className={styles.mode}><strong>{mode.name}</strong><span>{modeDetail(mode)}</span></div>
           {mode.name === 'INTRUSION' && <Meter label="セキュリティ突破" value={mode.progress} />}
-          <div className={styles.boardWrap}>
+          <div ref={boardRef} className={styles.boardWrap} data-stage={stage ?? 'idle'} data-win={result ? result.multiplier >= 50 ? 'jackpot' : result.multiplier >= 15 ? 'big' : result.multiplier > 0 ? 'hit' : undefined : undefined}>
             <div className={styles.board} aria-label="3列のリール">
               {columns.map((column) => {
                 const rolling = stage === 'rolling' && !round?.stopped.includes(column);
@@ -481,7 +555,7 @@ export function CyberOverride({ storageKey }: { storageKey: string }) {
             {message && <p role="status" className={styles.note}>{message}</p>}
           </section>
 
-          <section className={styles.result} aria-label="スピン結果">
+          <section className={styles.result} aria-label="スピン結果" data-win={settled || undefined}>
             <div role="status">
               {result ? <>
                 <span>{settled ? `${result.wins.length}ライン的中 · ×${result.multiplier}` : '当たりなし'}</span>

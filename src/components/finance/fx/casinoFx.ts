@@ -9,6 +9,8 @@ import { useSyncExternalStore } from 'react';
 import './casinoFx.css';
 
 export type FxTone = 'plain' | 'good' | 'bad' | 'gold' | 'info';
+/** 台ごとの見た目。cyber=ネオン端末、market=相場の電光掲示 */
+export type FxTheme = 'cyber' | 'market';
 
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,18 +44,20 @@ export function flash(color = '#fff', opacity = .7) {
 /* ---------- cut-in ---------- */
 let cutEl: HTMLDivElement | null = null;
 let cutTimer: ReturnType<typeof setTimeout> | undefined;
-export function cutIn(text: string, { tone = 'plain', sub, size, duration = 1300 }: { tone?: FxTone; sub?: string; size?: 'small'; duration?: number } = {}) {
+export function cutIn(text: string, { tone = 'plain', sub, size, duration = 1300, theme }: { tone?: FxTone; sub?: string; size?: 'small'; duration?: number; theme?: FxTheme } = {}) {
   if (typeof document === 'undefined') return;
   ensureCasinoFonts();
   cutEl?.remove();
   const el = document.createElement('div');
   el.className = 'cfx-cutin';
   el.dataset.tone = tone;
+  if (theme) el.dataset.theme = theme;
   if (size) el.dataset.size = size;
   el.setAttribute('aria-hidden', 'true');
   el.style.setProperty('--cfx-dur', `${duration}ms`);
   const big = document.createElement('b');
   big.textContent = text;
+  big.dataset.text = text;
   el.appendChild(big);
   if (sub) {
     const small = document.createElement('small');
@@ -163,7 +167,7 @@ export function crackOn(el: Element | null | undefined, size = 1) {
 }
 
 /* ---------- onomatopoeia / numbers ---------- */
-export function popText(el: Element | null | undefined, text: string, { tone, size = 18 }: { tone?: 'good' | 'bad'; size?: number } = {}) {
+export function popText(el: Element | null | undefined, text: string, { tone, size = 18, theme }: { tone?: 'good' | 'bad'; size?: number; theme?: FxTheme } = {}) {
   if (!el || typeof document === 'undefined') return;
   ensureCasinoFonts();
   const r = el.getBoundingClientRect();
@@ -171,6 +175,7 @@ export function popText(el: Element | null | undefined, text: string, { tone, si
   s.className = 'cfx-pop';
   s.setAttribute('aria-hidden', 'true');
   if (tone) s.dataset.tone = tone;
+  if (theme) s.dataset.theme = theme;
   s.textContent = text;
   s.style.left = `${r.left + r.width * (.3 + Math.random() * .4)}px`;
   s.style.top = `${r.top + r.height * .25}px`;
@@ -194,7 +199,7 @@ export function floatNumber(el: Element | null | undefined, amount: number, suff
 }
 
 /* ---------- coins / confetti ---------- */
-export function coinBurst(el: Element | null | undefined, count = 18, { spread = 1, confetti = false }: { spread?: number; confetti?: boolean } = {}) {
+export function coinBurst(el: Element | null | undefined, count = 18, { spread = 1, confetti = false, theme }: { spread?: number; confetti?: boolean; theme?: FxTheme } = {}) {
   if (!el || prefersReducedMotion() || typeof document === 'undefined') return;
   const r = el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -203,7 +208,13 @@ export function coinBurst(el: Element | null | undefined, count = 18, { spread =
     const c = document.createElement('i');
     c.className = 'cfx-coin';
     c.setAttribute('aria-hidden', 'true');
-    if (confetti && i % 2) {
+    if (theme === 'cyber') {
+      c.dataset.shape = 'bit';
+      c.textContent = Math.random() < .5 ? '0' : '1';
+      c.style.setProperty('--cfx-c', ['#00f0ff', '#ff4fd8', '#8aff76'][i % 3]);
+    } else if (theme === 'market' && i % 3 === 0) {
+      c.dataset.shape = 'bill';
+    } else if (confetti && i % 2) {
       c.dataset.shape = 'bar';
       c.style.setProperty('--cfx-c', colors[i % colors.length]);
     } else c.style.setProperty('--cfx-w', `${10 + Math.random() * 10}px`);
