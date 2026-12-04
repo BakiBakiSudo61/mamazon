@@ -39,36 +39,43 @@ interface SlotMachine {
   pairs: readonly PayRule[];
 }
 
+/**
+ * 3ライン（中央・両斜め）のうち最も高い配当を払う。2つ揃いは左から2つが同じときだけ。
+ * 全盤面（6^9通り）で計算した還元率：クラシック約94.5%、ルビー約94.3%、コズミック約95.1%。
+ */
 export const slotMachines = {
   classic: {
     name: 'クラシック',
-    description: 'どの絵柄のペアでも当たり。セブン3つで50倍。',
+    description: 'セブンかダイヤは左から2つで当たり。セブン3つで23倍。',
     triples: [
-      { symbols: ['7️⃣'], multiplier: 50 },
-      { symbols: ['💎'], multiplier: 20 },
-      { symbols: null, multiplier: 10 },
+      { symbols: ['7️⃣'], multiplier: 23 },
+      { symbols: ['💎'], multiplier: 10 },
+      { symbols: null, multiplier: 4 },
     ],
-    pairs: [{ symbols: null, multiplier: 2 }],
+    pairs: [
+      { symbols: ['7️⃣'], multiplier: 3 },
+      { symbols: ['💎'], multiplier: 2 },
+    ],
   },
   ruby: {
     name: 'ルビー・ガーデン',
-    description: 'りんごかチェリーを3つ揃えると30倍。',
+    description: 'りんごかチェリーは左から2つで当たり。3つ揃えると16倍。',
     triples: [
-      { symbols: ['🍎', '🍒'], multiplier: 30 },
-      { symbols: ['🍇'], multiplier: 16 },
-      { symbols: null, multiplier: 8 },
+      { symbols: ['🍎', '🍒'], multiplier: 16 },
+      { symbols: ['🍇'], multiplier: 9 },
+      { symbols: null, multiplier: 4 },
     ],
-    pairs: [{ symbols: null, multiplier: 2 }],
+    pairs: [{ symbols: ['🍎', '🍒'], multiplier: 2 }],
   },
   cosmic: {
     name: 'コズミック・セブン',
-    description: 'ペアはダイヤ同士かセブン同士。セブン3つで90倍。',
+    description: '当たりは少なめ、セブン3つで40倍の一発台。',
     triples: [
-      { symbols: ['7️⃣'], multiplier: 90 },
-      { symbols: ['💎'], multiplier: 35 },
-      { symbols: null, multiplier: 12 },
+      { symbols: ['7️⃣'], multiplier: 40 },
+      { symbols: ['💎'], multiplier: 14 },
+      { symbols: null, multiplier: 2 },
     ],
-    pairs: [{ symbols: ['💎', '7️⃣'], multiplier: 2 }],
+    pairs: [{ symbols: ['7️⃣'], multiplier: 2 }],
   },
 } as const satisfies Record<string, SlotMachine>;
 
@@ -82,10 +89,10 @@ export function isSlotMachine(value: unknown): value is SlotMachineId {
 
 export function slotMultiplier(machine: SlotMachineId, [first, second, third]: SlotReel): number {
   const cabinet: SlotMachine = slotMachines[machine];
-  const triples = first === second && second === third;
-  const symbol = first === second || first === third ? first : second === third ? second : null;
-  if (symbol === null) return 0;
-  return (triples ? cabinet.triples : cabinet.pairs).find((rule) => !rule.symbols || rule.symbols.includes(symbol))?.multiplier ?? 0;
+  // 2つ揃いは左のリールから2つ続いたときだけ数える
+  if (first !== second) return 0;
+  const rules: readonly PayRule[] = second === third ? cabinet.triples : cabinet.pairs;
+  return rules.find((rule) => !rule.symbols || rule.symbols.includes(first))?.multiplier ?? 0;
 }
 
 export function scoreSlotBoard(machine: SlotMachineId, board: SlotBoard) {

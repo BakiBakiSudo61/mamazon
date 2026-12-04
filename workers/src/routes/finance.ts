@@ -3,6 +3,7 @@ import { handleMeltdownSlot } from './meltdownSlot';
 import type { Env } from '../types';
 import { getSession } from '../middleware/auth';
 import { isSlotMachine, scoreSlotBoard, slotMultiplier, slotSymbols, type SlotBoard, type SlotReel } from '../../../shared/slots';
+import { highLowOdds, isHighLowCard, type HighLowGuess } from '../../../shared/highLow';
 import { marketChange, marketHour } from '../../../shared/market';
 import { marketStories } from '../games/marketNews';
 
@@ -288,6 +289,18 @@ function financeDelta(db: D1Database, userId: string, delta: number, minimum = 0
     .bind(delta, userId, minimum);
 }
 
+const highLowKey = (userId: string) => `highlow:card:${userId}`;
+const drawCard = () => crypto.getRandomValues(new Uint32Array(1))[0] % 13 + 1;
+
+/** ハイ&ローの今のカード。まだなければ配って保存する。 */
+async function highLowCard(env: Env, userId: string) {
+  const stored = Number(await env.SESSIONS.get(highLowKey(userId)));
+  if (isHighLowCard(stored)) return stored;
+  const card = drawCard();
+  await env.SESSIONS.put(highLowKey(userId), String(card), { expirationTtl: 7 * 86400 });
+  return card;
+}
+
 function balanceShortfall() {
   return json({ error: 'ファイナンス残高が不足しています' }, 400);
 }
@@ -391,54 +404,33 @@ export async function handleFinance(path: string, request: Request, env: Env, se
 
   if (request.method === 'POST') {
     // --- Casino: High & Low ---
+    // 今のカードはサーバーが配って保存する。ブラウザから送られたカードは使わない。
     if (path === '/finance/gamble/highlow') {
-      const { amount, guess, currentCard } = await request.json() as { amount: number, guess: 'high' | 'low', currentCard: number };
-      if (amount <= 0) return json({ error: '無効な金額です' }, 400);
+      const { amount, guess } = await request.json() as { amount: number, guess: HighLowGuess };
+      if (!Number.isSafeInteger(amount) || amount <= 0) return json({ error: '無効な金額です' }, 400);
       if (amount > 1_000_000) return json({ error: 'ベット上限は100万ptです' }, 400);
-      if (currentCard < 1 || currentCard > 13) return json({ error: '無効なカードです' }, 400);
+      if (guess !== 'high' && guess !== 'low') return json({ error: '予想が無効です' }, 400);
 
-      const user = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?').bind(userId).first<{ finance_balance: string }>();
-      const finBal = parseInt(user?.finance_balance || '0');
-      if (!user || finBal < amount) {
-        return json({ error: 'ファイナンス残高が不足しています' }, 400);
-      }
-
-      // Draw a new card (1-13)
-      const newCard = Math.floor(Math.random() * 13) + 1;
-
-      // Dynamic odds based on win probability with 10% house edge
-      const highWinProb = (13 - currentCard) / 13;
-      const lowWinProb  = (currentCard - 1) / 13;
-      const HOUSE_EDGE = 0.10;
-      const calcOdds = (p: number) => p > 0 ? Math.max(1.05, (1 - HOUSE_EDGE) / p) : 2.0;
-      const odds = guess === 'high' ? calcOdds(highWinProb) : calcOdds(lowWinProb);
-
-      let win = false;
-      let draw = false;
-      if (newCard === currentCard) {
-        draw = true;
-      } else if (guess === 'high' && newCard > currentCard) {
-        win = true;
-      } else if (guess === 'low' && newCard < currentCard) {
-        win = true;
-      }
+      const currentCard = await highLowCard(env, userId);
+      const odds = highLowOdds(currentCard, guess);
+      if (odds === 0) return json({ error: 'この向きには当たりがありません' }, 400);
+      const newCard = drawCard();
+      const win = guess === 'high' ? newCard > currentCard : newCard < currentCard;
 
       let payout = 0;
       let taxAmount = 0;
       if (win) {
-        const rawPayout = Math.floor(amount * odds);
-        const taxed = applyProgressiveTax(rawPayout - amount);
+        const taxed = applyProgressiveTax(Math.floor(amount * odds) - amount);
         taxAmount = taxed.taxAmount;
         payout = amount + taxed.afterTax;
-      } else if (draw) {
-        payout = amount; // return stake
       }
 
       const settled = await financeDelta(env.DB, userId, payout - amount, amount).first<{ finance_balance: string }>();
       if (!settled) return balanceShortfall();
+      await env.SESSIONS.put(highLowKey(userId), String(newCard), { expirationTtl: 7 * 86400 });
       const newBalance = Number(settled.finance_balance);
 
-      return json({ newCard, result: win ? 'win' : draw ? 'draw' : 'lose', payout, newBalance, odds: parseFloat(odds.toFixed(2)), taxAmount });
+      return json({ currentCard, newCard, result: win ? 'win' : 'lose', payout, newBalance, odds, taxAmount });
     }
 
     // --- Casino: Slots ---
@@ -1089,6 +1081,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       return json({ success: true, newBalance: newShoppingBalance, newFinanceBalance });
     }
   } else if (request.method === 'GET') {
+    if (path === '/finance/gamble/highlow') {
+      return json({ currentCard: await highLowCard(env, userId) });
+    }
+
     // --- Admin: User List ---
     if (path === '/finance/admin/users') {
       const admin = await env.DB.prepare('SELECT is_admin FROM users WHERE id = ?').bind(userId).first<{ is_admin: number }>();

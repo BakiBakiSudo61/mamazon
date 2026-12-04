@@ -110,5 +110,6 @@ export type SpinResult = NonNullable<ReturnType<typeof spin>>;
 
 export type CyberWallet = { credits: string; financeBalance: string; mode: Mode };
 export type CyberAction = { kind: 'deposit' | 'withdraw' | 'spin'; amount: string };
-export type CyberSpinWire = Omit<SpinResult, 'next' | 'bet' | 'payout'> & { bet: string; payout: string };
+/** charged は、クレジットが足りずにファイナンス残高から自動チャージしたクレジット数 */
+export type CyberSpinWire = Omit<SpinResult, 'next' | 'bet' | 'payout'> & { bet: string; payout: string; charged?: string };
 export type CyberReceipt = { wallet: CyberWallet; spin?: CyberSpinWire };

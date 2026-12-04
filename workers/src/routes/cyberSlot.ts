@@ -99,7 +99,7 @@ export async function handleCyberSlot(path: string, request: Request, db: D1Data
   const { id, kind, amount } = input ?? {};
   if (typeof id !== 'string' || !/^[a-f\d-]{36}$/i.test(id) ||
       (kind !== 'deposit' && kind !== 'withdraw' && kind !== 'spin') ||
-      typeof amount !== 'string' || !(/^[1-9]\d{0,17}$/.test(amount) || (kind === 'spin' && amount === 'MAX'))) {
+      typeof amount !== 'string' || !(/^[1-9]\d{0,17}$/.test(amount) || (kind !== 'deposit' && amount === 'MAX'))) {
     return json({ error: '操作またはクレジット数が無効です。' }, 400);
   }
 
@@ -121,13 +121,22 @@ export async function handleCyberSlot(path: string, request: Request, db: D1Data
     let newFinance: string | null = null;
     let result: CyberSpinWire | undefined;
     if (kind === 'spin') {
+      // クレジットが足りなければ、不足分だけファイナンス残高から自動でチャージする
+      const charged = quantity > credits ? quantity - credits : 0n;
+      if (charged > 0n) {
+        const points = charged * cyberCreditRate * finance.scale;
+        if (finance.units < points) return json({ error: 'ファイナンス残高が不足しています。' }, 400);
+        credits += charged;
+        newFinance = formatFinance(finance.units - points, finance.scale);
+      }
       const played = spin({ credits, mode }, quantity, secureRandom, true);
-      if (!played) return json({ error: '交換用クレジットが不足しています。' }, 400);
+      if (!played) return json({ error: 'クレジットがありません。' }, 400);
       ({ credits, mode } = played.next);
       result = {
         board: played.board, wins: played.wins, multiplier: played.multiplier,
         freeze: played.freeze, alert: played.alert, reach: played.reach, refilled: played.refilled,
         bet: played.bet.toString(), payout: played.payout.toString(),
+        ...(charged > 0n ? { charged: charged.toString() } : {}),
       };
     } else {
       const points = quantity * cyberCreditRate * finance.scale;
@@ -136,6 +145,8 @@ export async function handleCyberSlot(path: string, request: Request, db: D1Data
         credits += quantity;
         newFinance = formatFinance(finance.units - points, finance.scale);
       } else {
+        // MAX は残っているクレジットをすべて戻す（台を離れるときの自動払い戻し）
+        if (quantity === 0n) return json({ wallet });
         if (credits < quantity) return json({ error: '交換用クレジットが不足しています。' }, 400);
         if (finance.units + points > maxFinanceBalance * finance.scale) {
           return json({ error: 'ファイナンス残高の上限を超えます。' }, 400);

@@ -149,7 +149,30 @@ export function CyberOverride() {
   const bet = wager === 'MAX' ? session.credits : BigInt(wager);
   const [tone, log] = consoleStatus(round, mode);
   const betCost = (bet * cyberCreditRate).toLocaleString('ja-JP');
-  const canPlay = bet > 0n && bet <= session.credits;
+  /* クレジットが足りない分は、回すときにファイナンス残高から自動でチャージされる */
+  const chargeable = wallet ? BigInt(wallet.financeBalance) / cyberCreditRate : 0n;
+  const canPlay = bet > 0n && bet <= session.credits + chargeable;
+  const shortfall = bet > session.credits ? bet - session.credits : 0n;
+
+  /* 台を離れるとき、残ったクレジットをファイナンス残高へ自動で戻す */
+  const leftover = useRef(false);
+  const credits = wallet?.credits;
+  useEffect(() => { leftover.current = !!credits && credits !== '0'; }, [credits]);
+  useEffect(() => {
+    const returnCredits = (keepalive: boolean) => {
+      if (!leftover.current) return;
+      leftover.current = false;
+      const body = { id: crypto.randomUUID(), kind: 'withdraw', amount: 'MAX' } satisfies CyberAction & { id: string };
+      void (keepalive ? api.beacon(walletPath, body) : api.post(walletPath, body))
+        .then(() => fetchMe(), () => undefined);
+    };
+    const onPageHide = () => returnCredits(true);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      returnCredits(false);
+    };
+  }, [fetchMe]);
 
   useEffect(() => {
     let cancelled = false;
@@ -206,6 +229,7 @@ export function CyberOverride() {
   async function start() {
     if (launchLock.current || exchangeLock.current || active || !canPlay) return;
     launchLock.current = true;
+    leftover.current = true; // 自動チャージされるかもしれないので、離れるときは必ず払い戻しを試す
     prepareSound();
     let result: SpinResult;
     let settledWallet: CyberWallet;
@@ -215,8 +239,12 @@ export function CyberOverride() {
     try {
       const receipt = await send({ kind: 'spin', amount: wager });
       if (!receipt.spin) throw new Error('抽選結果を取得できませんでした。');
-      const { bet: staked, payout, ...details } = receipt.spin;
+      const { bet: staked, payout, charged, ...details } = receipt.spin;
       settledWallet = receipt.wallet;
+      if (charged) {
+        setMessage(`${BigInt(charged).toLocaleString('ja-JP')} クレジットをファイナンス残高から自動チャージしました。`);
+        void fetchMe();
+      }
       result = { ...details, bet: BigInt(staked), payout: BigInt(payout),
         next: { credits: BigInt(receipt.wallet.credits), mode: receipt.wallet.mode } };
     } catch (err) {
@@ -530,7 +558,7 @@ export function CyberOverride() {
         <div className={styles.side}>
           <section className={styles.controls} aria-label="スロット操作">
             <div className={styles.credits}><span>交換用クレジット</span><strong>{session.credits.toLocaleString('ja-JP')}</strong></div>
-            <p className={styles.note}>ファイナンス残高からチャージして遊びます。払い出しはクレジットに加算され、いつでも残高へ戻せます。</p>
+            <p className={styles.note}>クレジットが足りないときは、回すたびに不足分をファイナンス残高から自動でチャージします。台を離れると、残りは自動で残高に戻ります。</p>
             <fieldset className={styles.bets} disabled={active || auto || busy}>
               <legend>BET</legend>
               {wagers.map((choice) => (
@@ -539,9 +567,9 @@ export function CyberOverride() {
             </fieldset>
             <div className={styles.wager}>
               <span>1回のBET</span>
-              <span><strong>{bet.toLocaleString('ja-JP')} クレジット</strong>（{betCost} pt相当）</span>
+              <span><strong>{bet.toLocaleString('ja-JP')} クレジット</strong>（{betCost} pt相当{shortfall > 0n && `・${shortfall.toLocaleString('ja-JP')} を自動チャージ`}）</span>
             </div>
-            {!canPlay && wallet && <p className={styles.note}>クレジットが不足しています。下の「クレジット交換」でチャージしてください。</p>}
+            {!canPlay && wallet && <p className={styles.note}>{wager === 'MAX' ? 'MAX はクレジットが残っているときだけ使えます。' : 'ファイナンス残高が足りません。'}</p>}
             <div className={styles.mainControls}>
               {active ? (
                 <button type="button" className={styles.primary} onClick={() => stop()} disabled={stage !== 'rolling'}>
@@ -575,8 +603,11 @@ export function CyberOverride() {
             {settled && <ul>{result.wins.map((win) => <li key={win.id}>{win.label} · {win.symbol.label} ×{win.symbol.multiplier}</li>)}</ul>}
           </section>
 
-          <CyberExchange wallet={wallet} busy={busy || active || auto} error={error}
-            onExchange={exchange} onRefresh={() => void refreshWallet()} />
+          <details className={styles.payTable}>
+            <summary>手動でクレジットを交換する</summary>
+            <CyberExchange wallet={wallet} busy={busy || active || auto} error={error}
+              onExchange={exchange} onRefresh={() => void refreshWallet()} />
+          </details>
 
           <details className={styles.payTable}>
             <summary>配当表</summary>

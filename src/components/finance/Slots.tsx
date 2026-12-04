@@ -443,7 +443,7 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
                 {[{ count: 3, rules: machine.triples }, { count: 2, rules: machine.pairs }].flatMap(({ count, rules }) =>
                   rules.map(({ symbols, multiplier }) => (
                     <span key={`${count}-${multiplier}`}>
-                      <em>{symbols ? symbols.map((symbol) => symbolLabels[symbol]).join(' または ') : count === 3 ? 'その他の同じ絵柄' : 'すべての同じ絵柄'} ×{count}</em>
+                      <em>{symbols ? symbols.map((symbol) => symbolLabels[symbol]).join(' または ') : 'その他の同じ絵柄'} {count === 3 ? '×3' : '左から×2'}</em>
                       <b>×{multiplier}</b>
                     </span>
                   )),

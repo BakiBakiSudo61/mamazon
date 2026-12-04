@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronUp, ChevronDown, Loader, ArrowUpDown } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
@@ -9,25 +9,21 @@ import { PlayingCard } from './ui/PlayingCard';
 import { ResultBanner } from './ui/ResultBanner';
 import kit from './ui/kit.module.css';
 import styles from './HighLow.module.css';
+import { highLowChance, highLowOdds, type HighLowGuess } from '../../../shared/highLow';
 
 const SUITS = ['♠', '♣', '♥', '♦'];
 const getSuit = (n: number) => SUITS[(n - 1) % 4];
 
-function calcOdds(card: number, dir: 'high' | 'low'): number {
-  const p = dir === 'high' ? (13 - card) / 13 : (card - 1) / 13;
-  if (p <= 0) return 0;
-  return Math.round(Math.max(1.05, 0.90 / p) * 100) / 100;
-}
-const chance = (card: number, dir: 'high' | 'low') =>
-  Math.round(((dir === 'high' ? 13 - card : card - 1) / 13) * 100);
+const chance = (card: number, guess: HighLowGuess) => Math.round(highLowChance(card, guess) * 100);
 
-type Outcome = { result: 'win' | 'draw' | 'lose'; payout: number; bet: number };
+type Outcome = { result: 'win' | 'lose'; payout: number; bet: number };
 
 export function HighLow() {
   const { user, fetchMe } = useAuthStore();
   const addToast = useUIStore((s) => s.addToast);
   const [bet, setBet] = useState(100);
-  const [currentCard, setCurrentCard] = useState(7);
+  /* 今のカードはサーバーが配る。届くまでは null */
+  const [currentCard, setCurrentCard] = useState<number | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [loading, setLoading] = useState(false);
@@ -35,17 +31,26 @@ export function HighLow() {
 
   const balance = Number(user?.finance_balance ?? 0);
 
-  const play = async (guess: 'high' | 'low') => {
-    if (bet <= 0 || bet > balance || loading) return;
+  useEffect(() => {
+    let cancelled = false;
+    api.get<{ currentCard: number }>('/finance/gamble/highlow').then(
+      (res) => { if (!cancelled) setCurrentCard(res.currentCard); },
+      () => { if (!cancelled) addToast({ type: 'error', message: 'カードを配れませんでした。ページを再読み込みしてください。' }); },
+    );
+    return () => { cancelled = true; };
+  }, [addToast]);
+
+  const play = async (guess: HighLowGuess) => {
+    if (bet <= 0 || bet > balance || loading || currentCard === null) return;
     setLoading(true);
     setOutcome(null);
     try {
-      const res = await api.post<{ newCard: number; result: Outcome['result']; payout: number }>(
-        '/finance/gamble/highlow', { amount: bet, guess, currentCard }
+      const res = await api.post<{ currentCard: number; newCard: number; result: Outcome['result']; payout: number }>(
+        '/finance/gamble/highlow', { amount: bet, guess }
       );
       setFaceDown(true);
       setTimeout(() => {
-        setHistory((h) => [currentCard, ...h].slice(0, 10));
+        setHistory((h) => [res.currentCard, ...h].slice(0, 10));
         setCurrentCard(res.newCard);
         setFaceDown(false);
       }, 420);
@@ -60,15 +65,16 @@ export function HighLow() {
     }
   };
 
-  const highOdds = calcOdds(currentCard, 'high');
-  const lowOdds = calcOdds(currentCard, 'low');
-  const hiPct = chance(currentCard, 'high');
-  const loPct = chance(currentCard, 'low');
-  const cantBet = loading || bet > balance;
+  const card = currentCard ?? 7;
+  const highOdds = currentCard === null ? 0 : highLowOdds(card, 'high');
+  const lowOdds = currentCard === null ? 0 : highLowOdds(card, 'low');
+  const hiPct = currentCard === null ? 0 : chance(card, 'high');
+  const loPct = currentCard === null ? 0 : chance(card, 'low');
+  const cantBet = loading || bet > balance || currentCard === null;
 
   return (
     <div className={kit.game}>
-      <GameHeader icon={ArrowUpDown} title="ハイ&ロー" desc="次のカードが今より高いか低いかを予想。同じ数字なら引き分けで返金。" />
+      <GameHeader icon={ArrowUpDown} title="ハイ&ロー" desc="次のカードが今より高いか低いかを予想。同じ数字はハズレ。" />
 
       <section className={`${kit.panel} ${styles.table}`}>
         <div className={styles.stage}>
@@ -77,7 +83,7 @@ export function HighLow() {
             <PlayingCard rank={1} suit="♠" faceDown size="md" />
           </div>
           <div className={styles.current}>
-            <PlayingCard rank={currentCard} suit={getSuit(currentCard)} faceDown={faceDown} size="lg" />
+            <PlayingCard rank={card} suit={getSuit(card)} faceDown={faceDown || currentCard === null} size="lg" />
           </div>
           <div className={styles.odds}>
             <div className={styles.oddsRow}>
@@ -107,9 +113,7 @@ export function HighLow() {
       {outcome && (
         outcome.result === 'win'
           ? <ResultBanner kind="win" title="WIN" sub={`払戻 ¥${outcome.payout.toLocaleString()}`} amount={outcome.payout - outcome.bet} />
-          : outcome.result === 'draw'
-            ? <ResultBanner kind="push" title="DRAW" sub="同じ数字 — 賭け金を返却" amount={0} />
-            : <ResultBanner kind="lose" title="LOSE" amount={-outcome.bet} />
+          : <ResultBanner kind="lose" title="LOSE" amount={-outcome.bet} />
       )}
 
       <section className={`${kit.panel} ${styles.controls}`}>
