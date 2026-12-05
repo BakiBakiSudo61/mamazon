@@ -628,11 +628,23 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 6px;
+  margin-inline: -6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
-
-.starBarRow:hover .starBarFill {
-  opacity: 0.8;
+.starBarRow:disabled { cursor: default; opacity: .55; }
+.starBarRow[aria-pressed='true'] { background: var(--shop-sage, #e6efe7); box-shadow: inset 0 0 0 1px var(--shop-pine, #1f4d3a); }
+.starBarRow[aria-pressed='true'] .starBarLabel { font-weight: 800; }
+@media (hover: hover) {
+  .starBarRow:not(:disabled):hover .starBarFill { opacity: 0.8; }
+  .starBarRow:not(:disabled):hover .starBarLabel { text-decoration: underline; }
 }
 
 .starBarLabel {
@@ -643,6 +655,7 @@
 }
 
 .starBarTrack {
+  display: block;
   flex: 1;
   height: 18px;
   background: var(--surface-2);
@@ -651,6 +664,7 @@
 }
 
 .starBarFill {
+  display: block;
   height: 100%;
   background: var(--shop-orange);
   border-radius: 4px;
@@ -875,6 +889,18 @@
   margin: 0.5rem 0 0; 
   line-height: 1.6; 
 }
+
+/* 並び替え・絞り込み・役に立った */
+.reviewTools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+.reviewShown { margin: 0; font-size: .9rem; font-weight: 700; color: var(--text); }
+.reviewShown button { margin-inline-start: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--shop-pine, inherit); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.reviewSort { display: flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+.reviewSort select { min-height: 40px; padding-inline: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); font-size: 16px; }
+.helpfulRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: .4rem; color: var(--text-muted); font-size: .82rem; }
+.helpfulBtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface, #fff); color: var(--text); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.helpfulBtn[aria-pressed='true'] { border-color: var(--shop-pine, #1f4d3a); color: var(--shop-pine, #1f4d3a); background: var(--shop-sage, #e6efe7); }
+.helpfulBtn:disabled { opacity: .6; cursor: default; }
+@media (hover: hover) { .helpfulBtn:not(:disabled):hover, .reviewShown button:hover { background: var(--shop-sage, #e6efe7); } }
 
 /* Review CTA in sidebar */
 .reviewCta {

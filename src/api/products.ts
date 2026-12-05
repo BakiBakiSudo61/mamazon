@@ -26,6 +26,9 @@ export const productsApi = {
 
   getReviews: (id: string) => api.get<{ reviews: Review[] }>(`/products/${id}/reviews`),
 
+  voteHelpful: (reviewId: string) => api.post<{ helpful: number; voted: boolean }>(`/reviews/${reviewId}/helpful`, {}),
+  suggest: (q: string) =>
+    api.get<{ products: Pick<Product, 'id' | 'name' | 'price' | 'images_json' | 'category'>[]; categories: { category: string; count: number }[] }>(`/products/search?q=${encodeURIComponent(q)}`),
   getReviewEligibility: (id: string) =>
     api.get<{ eligible: boolean; order_id: string | null; already_reviewed: boolean }>(`/products/${id}/review-eligibility`),
 

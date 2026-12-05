@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { Package, ChevronLeft, ExternalLink, Truck, RotateCcw } from 'lucide-react';
+import { Package, ChevronLeft, ExternalLink, Truck, RotateCcw, ShoppingCart } from 'lucide-react';
 import { ordersApi } from '../api/orders';
 import { useUIStore } from '../stores/uiStore';
 import { useAuthStore } from '../stores/authStore';
+import { useCartStore } from '../stores/cartStore';
 import { Badge } from '../components/ui/Badge';
 import { formatPrice, multiplyPrice, computeOrderStatus } from '../utils/price';
 import type { Order, OrderItem } from '../types';
@@ -38,6 +39,8 @@ export const OrderDetail: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [returning, setReturning] = useState(false);
+  const addItem = useCartStore((s) => s.addItem);
+  const [reordering, setReordering] = useState<string>();
   // フロント側でタイマー再描画してステータスを進行させる
   const [tick, setTick] = useState(0);
 
@@ -75,6 +78,24 @@ export const OrderDetail: React.FC = () => {
     }
   };
 
+  // 再度購入：同じ数量でカートに入れる。まとめて入れたときはカートへ移動する
+  const reorder = async (targets: RawOrderItem[], key: string) => {
+    setReordering(key);
+    let added = 0;
+    for (const item of targets) {
+      try { await addItem(item.product_id, item.quantity); added += 1; } catch { /* 在庫切れ・削除済みは飛ばす */ }
+    }
+    setReordering(undefined);
+    if (added === 0) {
+      addToast({ type: 'error', message: '在庫切れか販売終了のため、カートに入れられませんでした' });
+    } else if (targets.length > 1) {
+      addToast({ type: 'success', message: added === targets.length ? `${added}点をカートに入れました` : `${targets.length}点中${added}点をカートに入れました（残りは在庫切れか販売終了）` });
+      navigate('/cart');
+    } else {
+      addToast({ type: 'success', message: `「${targets[0].name ?? '商品'}」をカートに入れました` });
+    }
+  };
+
   if (loading) {
     return (
       <div className={styles.page}>
@@ -99,6 +120,13 @@ export const OrderDetail: React.FC = () => {
   }
 
   const items = (order.items ?? []) as unknown as RawOrderItem[];
+  const canReorder = order.payment_method !== 'scratch_ticket';
+  const shipTo = (() => {
+    try {
+      const a = typeof order.shipping_addr === 'string' ? JSON.parse(order.shipping_addr) : order.shipping_addr;
+      return a?.prefecture ? `〒${a.zip} ${a.prefecture}${a.city}${a.line1}${a.line2 ? ` ${a.line2}` : ''}` : undefined;
+    } catch { return undefined; }
+  })();
   const displayStatus = computeOrderStatus(order.status, order.created_at);
 
   return (
@@ -175,9 +203,16 @@ export const OrderDetail: React.FC = () => {
 
         {/* Items */}
         <div className={styles.section}>
-          <h2 className={styles.sectionTitle}>
-            <Package size={18} /> 注文商品（{items.length}点）
-          </h2>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.sectionTitle}>
+              <Package size={18} aria-hidden="true" /> 注文商品（{items.length}点）
+            </h2>
+            {canReorder && items.length > 1 && (
+              <button type="button" className={styles.reorderAll} disabled={!!reordering} onClick={() => reorder(items, 'all')}>
+                <ShoppingCart size={15} aria-hidden="true" />{reordering === 'all' ? 'カートに入れています…' : 'すべて再度購入'}
+              </button>
+            )}
+          </div>
           <div className={styles.itemList}>
             {items.map((item) => {
               const images: string[] = (() => {
@@ -204,13 +239,21 @@ export const OrderDetail: React.FC = () => {
                     </p>
                     <p className={styles.itemSubtotal}>小計: {formatPrice(subtotal)}</p>
                   </div>
-                  <Link
-                    to={`/product/${item.product_id}`}
-                    className={styles.viewProductBtn}
-                  >
-                    <ExternalLink size={14} />
-                    商品ページ
-                  </Link>
+                  <div className={styles.itemActions}>
+                    {canReorder && (
+                      <button type="button" className={styles.reorderBtn} disabled={!!reordering} onClick={() => reorder([item], item.id)}>
+                        <ShoppingCart size={14} aria-hidden="true" />
+                        {reordering === item.id ? '追加中…' : '再度購入'}
+                      </button>
+                    )}
+                    <Link
+                      to={`/product/${item.product_id}`}
+                      className={styles.viewProductBtn}
+                    >
+                      <ExternalLink size={14} aria-hidden="true" />
+                      商品ページ
+                    </Link>
+                  </div>
                 </div>
               );
             })}
@@ -222,7 +265,7 @@ export const OrderDetail: React.FC = () => {
           <div className={styles.summaryRow}>
             <Truck size={16} className={styles.summaryIcon} />
             <span>配送先</span>
-            <span className={styles.summaryVal}>架空の住所（発送なし）</span>
+            <span className={styles.summaryVal}>{shipTo ?? '架空の住所'}（発送なし）</span>
           </div>
           <div className={styles.summaryRow}>
             <span className={styles.summaryLabel}>支払い方法</span>
@@ -234,6 +277,12 @@ export const OrderDetail: React.FC = () => {
             <span className={styles.summaryLabel}>合計金額</span>
             <span className={styles.totalAmt}>{formatPrice(order.total_amount)}</span>
           </div>
+          {order.used_points && BigInt(order.used_points) > 0n && (
+            <div className={styles.summaryRow}>
+              <span className={styles.summaryLabel}>うちポイント利用</span>
+              <span className={styles.summaryVal}>{Number(order.used_points).toLocaleString('ja-JP')} pt</span>
+            </div>
+          )}
           {order.earned_points && BigInt(order.earned_points) > 0n && (
             <div className={styles.summaryRow} style={{ color: '#f59e0b' }}>
               <span className={styles.summaryLabel}>🎁 獲得ポイント</span>

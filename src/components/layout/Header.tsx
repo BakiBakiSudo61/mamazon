@@ -1,10 +1,11 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Coins, Crown, Heart, LogOut, Package, Search, ShoppingCart, Store, User } from 'lucide-react';
+import { ArrowLeft, ChevronDown, CircleHelp, Coins, Crown, Heart, LogOut, Package, ShoppingCart, Store, User } from 'lucide-react';
 import { catalogPath, categories } from '../../catalog';
 import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
 import { Brand } from './Brand';
+import { SearchBox } from './SearchBox';
 import styles from './Header.module.css';
 
 const accountLinks = [
@@ -13,6 +14,7 @@ const accountLinks = [
   { to: '/lists', label: 'リスト（欲しいもの・お気に入り）', icon: Heart },
   { to: '/collection', label: 'コレクション', icon: Crown },
   { to: '/finance', label: 'ファイナンス・カジノ', icon: Coins },
+  { to: '/help', label: 'ヘルプ', icon: CircleHelp },
 ];
 
 export function Header() {
@@ -26,12 +28,6 @@ export function Header() {
   const query = searching ? params.get('q') ?? '' : '';
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = new FormData(event.currentTarget).get('q');
-    navigate(catalogPath({ q: typeof value === 'string' ? value.trim() : '', c: category }));
-  }
 
   async function handleLogout() {
     setMenuOpen(false);
@@ -56,11 +52,7 @@ export function Header() {
           )}
           <Brand />
         </div>
-        <form className={styles.searchForm} onSubmit={handleSearch} role="search" key={location.key}>
-          <Search size={19} aria-hidden="true" className={styles.searchIcon} />
-          <input type="search" name="q" defaultValue={query} aria-label="商品名やキーワード" placeholder="商品名やキーワードで探す" enterKeyHint="search" />
-          <button type="submit">検索</button>
-        </form>
+        <SearchBox key={location.key} query={query} category={category} />
         <nav className={styles.actions} aria-label="アカウントとカート">
           {user ? (
             <>

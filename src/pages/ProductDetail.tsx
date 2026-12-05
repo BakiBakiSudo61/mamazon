@@ -2,7 +2,7 @@ import { machineLane } from '../../shared/scratch/catalog';
 import { MachineExchange } from '../components/product/MachineExchange';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Star, ShoppingCart, Shield, ChevronLeft, ChevronRight, Truck, Clock, Lock, User, Edit3, CheckCircle } from 'lucide-react';
+import { Star, ShoppingCart, Shield, ChevronLeft, ChevronRight, Truck, Clock, Lock, User, Edit3, CheckCircle, ThumbsUp } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { productsApi } from '../api/products';
@@ -18,6 +18,7 @@ import { RelatedShelves } from '../components/product/RelatedShelves';
 import { RecentlyViewed } from '../components/product/RecentlyViewed';
 import { useRecentStore } from '../stores/recentStore';
 import { formatPrice } from '../utils/price';
+import { pointsForPrice } from '../../shared/points';
 import styles from './ProductDetail.module.css';
 
 const PLACEHOLDER = 'https://placehold.co/600x500/1a1a2e/e0e0e0?text=No+Image';
@@ -44,10 +45,7 @@ function getDeadlineText(): string {
   return `${h}時間${m}分以内に注文した場合`;
 }
 
-function calcPoints(price: string): number {
-  try { return Math.floor(Number(BigInt(String(price).replace(/[^0-9]/g, '') || '0')) * 0.01); }
-  catch { return 0; }
-}
+const calcPoints = (price: string) => Number(pointsForPrice(price));
 
 const StarRating: React.FC<{ rating: number; size?: number }> = ({ rating, size = 16 }) => (
   <div style={{ display: 'flex', gap: 2 }}>
@@ -97,6 +95,9 @@ export const ProductDetail: React.FC = () => {
   const navigate = useNavigate();
   const [product, setProduct] = useState<Product | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewSort, setReviewSort] = useState<'newest' | 'helpful' | 'high' | 'low'>('newest');
+  const [starFilter, setStarFilter] = useState(0);
+  const [votingId, setVotingId] = useState<string>();
   const [imgIndex, setImgIndex] = useState(0);
   const [qty, setQty] = useState(1);
   const [loadedProductId, setLoadedProductId] = useState<string>();
@@ -195,6 +196,27 @@ export const ProductDetail: React.FC = () => {
       addToast({ type: 'error', message: err instanceof Error ? err.message : '注文に失敗しました' });
     } finally {
       setBuyingNow(false);
+    }
+  };
+
+  const shownReviews = reviews
+    .filter((r) => !starFilter || r.rating === starFilter)
+    .sort((a, b) =>
+      reviewSort === 'helpful' ? (b.helpful ?? 0) - (a.helpful ?? 0) || b.created_at.localeCompare(a.created_at)
+        : reviewSort === 'high' ? b.rating - a.rating || b.created_at.localeCompare(a.created_at)
+          : reviewSort === 'low' ? a.rating - b.rating || b.created_at.localeCompare(a.created_at)
+            : b.created_at.localeCompare(a.created_at));
+
+  const toggleHelpful = async (review: Review) => {
+    if (!user) { addToast({ type: 'info', message: 'ログインすると投票できます' }); return; }
+    setVotingId(review.id);
+    try {
+      const res = await productsApi.voteHelpful(review.id);
+      setReviews((prev) => prev.map((r) => (r.id === review.id ? { ...r, helpful: res.helpful, voted: res.voted ? 1 : 0 } : r)));
+    } catch (err) {
+      addToast({ type: 'error', message: err instanceof Error ? err.message : '投票できませんでした' });
+    } finally {
+      setVotingId(undefined);
     }
   };
 
@@ -308,7 +330,7 @@ export const ProductDetail: React.FC = () => {
             </div>
             <div className={styles.pointsRow}>
               <span className={styles.pointsBadge}>{calcPoints(product.price).toLocaleString()}pt</span>
-              <span className={styles.pointsNote}>(1%ポイント還元)</span>
+              <span className={styles.pointsNote}>(ポイント還元)</span>
             </div>
 
             </>}
@@ -362,7 +384,7 @@ export const ProductDetail: React.FC = () => {
           <div className={styles.buyBox}>
             <div className={styles.buyBoxInner}>
               {lane>=0 ? (user ? <MachineExchange key={user.id+product.id} lane={lane}/> : <Link to="/">ログインしてチケットを確認</Link>) : <><div className={styles.buyBoxPrice}>{formatPrice(product.price)}</div>
-              <div className={styles.buyBoxPoints}>{calcPoints(product.price).toLocaleString()}pt <span>(1%)</span></div>
+              <div className={styles.buyBoxPoints}>{calcPoints(product.price).toLocaleString()}pt</div>
               
               <div className={styles.buyBoxDivider} />
               
@@ -471,13 +493,21 @@ export const ProductDetail: React.FC = () => {
                     const count = reviews.filter((r) => r.rating === star).length;
                     const pct = reviews.length > 0 ? Math.round((count / reviews.length) * 100) : 0;
                     return (
-                      <div key={star} className={styles.starBarRow}>
+                      <button
+                        type="button"
+                        key={star}
+                        className={styles.starBarRow}
+                        aria-pressed={starFilter === star}
+                        disabled={count === 0}
+                        onClick={() => setStarFilter(starFilter === star ? 0 : star)}
+                        aria-label={`星${star}つのレビュー ${count}件 ${pct}%${starFilter === star ? '（絞り込み中。押すと解除）' : 'に絞り込む'}`}
+                      >
                         <span className={styles.starBarLabel}>星{star}つ</span>
-                        <div className={styles.starBarTrack}>
-                          <div className={styles.starBarFill} style={{ width: `${pct}%` }} />
-                        </div>
+                        <span className={styles.starBarTrack}>
+                          <span className={styles.starBarFill} style={{ width: `${pct}%` }} />
+                        </span>
                         <span className={styles.starBarPct}>{pct}%</span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -555,8 +585,23 @@ export const ProductDetail: React.FC = () => {
                   {user && eligibleOrderId && !alreadyReviewed && <p>購入済みの方は「レビューを書く」から最初のレビューを投稿できます。</p>}
                 </div>
               ) : (
+                <>
+                <div className={styles.reviewTools}>
+                  <p className={styles.reviewShown} role="status">
+                    {starFilter ? <>星{starFilter}つのレビュー {shownReviews.length}件 <button type="button" onClick={() => setStarFilter(0)}>すべて表示</button></> : `${reviews.length}件のレビュー`}
+                  </p>
+                  <label className={styles.reviewSort}>
+                    <span>並び替え</span>
+                    <select value={reviewSort} onChange={(e) => setReviewSort(e.target.value as typeof reviewSort)}>
+                      <option value="newest">新しい順</option>
+                      <option value="helpful">役に立った順</option>
+                      <option value="high">評価の高い順</option>
+                      <option value="low">評価の低い順</option>
+                    </select>
+                  </label>
+                </div>
                 <div className={styles.reviewList}>
-                  {reviews.map((r) => (
+                  {shownReviews.map((r) => (
                     <div key={r.id} className={styles.reviewCard}>
                       <div className={styles.reviewUser}>
                         <div className={styles.userAvatar}>
@@ -577,9 +622,19 @@ export const ProductDetail: React.FC = () => {
                       </span>
                       <span className={styles.verifiedBadge}>仮想購入者</span>
                       {r.body && <p className={styles.reviewBody}>{r.body}</p>}
+                      <div className={styles.helpfulRow}>
+                        {r.helpful > 0 && <span>{r.helpful.toLocaleString('ja-JP')}人のお客様がこれが役に立ったと考えています</span>}
+                        {r.user_id !== user?.id && (
+                          <button type="button" className={styles.helpfulBtn} aria-pressed={!!r.voted} disabled={votingId === r.id} onClick={() => toggleHelpful(r)}>
+                            <ThumbsUp size={14} aria-hidden="true" fill={r.voted ? 'currentColor' : 'none'} />
+                            {r.voted ? '役に立った（取り消す）' : '役に立った'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
+                </>
               )}
             </div>
           </div>

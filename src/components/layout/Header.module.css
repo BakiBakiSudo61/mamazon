@@ -5,14 +5,6 @@
 .iconButton, .accountButton, .cart, .login { display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0; min-width: 44px; min-height: 44px; border-radius: 10px; color: var(--shop-pine); background: transparent; font-size: .82rem; font-weight: 750; gap: 7px; }
 .iconButton:hover, .accountButton:hover, .cart:hover, .login:hover { color: var(--shop-pine); background: var(--shop-sage); }
 .login, .accountButton { padding-inline: 10px; }
-.searchForm { display: flex; align-items: center; gap: 8px; position: relative; background: #f0f2e9; border: 1px solid #d9dfd3; border-radius: 12px; padding: 3px; min-width: 0; }
-.searchForm:focus-within { border-color: var(--shop-pine); }
-.searchIcon { color: var(--shop-pine); flex: 0 0 auto; margin-left: 11px; }
-.searchForm input { width: 100%; min-width: 0; padding: 0; min-height: 42px; border: 0; color: var(--shop-ink); background: transparent; font-size: 1rem; }
-.searchForm input:focus { box-shadow: none; }
-.searchForm input::placeholder { color: #55645b; font-size: .87rem; }
-.searchForm button { height: 44px; padding: 0 18px; background: var(--shop-pine); color: white; border-radius: 9px; flex: 0 0 auto; font-weight: 750; }
-.searchForm button:hover { background: #315a48; }
 .categories { display: flex; gap: clamp(15px, 2.65vw, 36px); overflow-x: auto; scrollbar-width: thin; }
 .categories a { display: inline-flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding: 4px 2px 2px; border-bottom: 2px solid transparent; color: var(--shop-muted); font-size: .8rem; font-weight: 700; }
 .categories a:is(:hover, [aria-current]) { color: var(--shop-pine); border-bottom-color: var(--shop-rust); }
@@ -26,7 +18,7 @@
 .cart span { border-radius: 100px; padding: 2px 5px; background: var(--shop-peach); color: var(--shop-rust); font-size: .68rem; }
 @media (max-width: 700px) {
   .inner { grid-template-columns: minmax(0, 1fr) auto; gap: 7px; padding: 9px 0 3px; }
-  .searchForm { grid-row: 2; grid-column: 1 / -1; }
+  .inner > form { grid-row: 2; grid-column: 1 / -1; }
   .categories { gap: 17px; }
   .categories a { min-height: 44px; font-size: .76rem; }
   .actions { gap: 2px; }

@@ -52,7 +52,10 @@ export const Footer: React.FC = () => {
             <Link to="/search">商品一覧</Link>
             {user && <Link to="/orders">注文履歴</Link>}
             <Link to={user ? '/account' : '/'}>{user ? 'アカウント' : 'ログイン'}</Link>
+            {user && <Link to="/lists">リスト</Link>}
             <Link to="/seller/register">出品者登録</Link>
+            <Link to="/help">ヘルプ・よくある質問</Link>
+            <Link to="/help#terms">利用規約</Link>
           </nav>
           <p className={styles.copy}>&copy; 2026 Mamazon. 架空のECサイトです。</p>
         </div>
