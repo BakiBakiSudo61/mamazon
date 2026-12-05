@@ -173,7 +173,7 @@ function reload(m: Match, now: number) {
   emit(
     m,
     { kind: 'load' },
-    `第${m.round}セット。有効${live}個、空${total - live}個のパルスをセットしました。`,
+    `第${m.round}ラウンド。実弾${live}発、空弾${total - live}発が入っています。`,
   );
 }
 
@@ -257,7 +257,7 @@ function pulse(m: Match, actor: Player, seat: unknown, now: number) {
   emit(
     m,
     { kind: 'pulse', actor: actor.seat, target: victim.seat, live, damage },
-    `席${actor.seat + 1} → 席${victim.seat + 1}。${live ? `有効パルスで${damage}ダメージ。` : '空パルス。'}${keep ? '手番を継続します。' : ''}`,
+    `席${actor.seat + 1} → 席${victim.seat + 1}。${live ? `実弾で${damage}ダメージ。` : '空弾。'}${keep ? '手番を継続します。' : ''}`,
   );
   const survivors = m.players.filter((p) => p.life > 0);
   if (survivors.length === 1) return finish(m, [survivors[0].seat]);
@@ -281,7 +281,7 @@ function activateItem(m: Match, actor: Player, key: unknown, seat: unknown, now:
       break;
     case 'vent':
       event.live = consumeCharge(m);
-      message += event.live ? '有効パルスを排出。' : '空パルスを排出。';
+      message += event.live ? '実弾を排出。' : '空弾を排出。';
       scheduleReload(m, now);
       break;
     case 'boost':

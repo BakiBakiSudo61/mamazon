@@ -34,7 +34,7 @@ const info = {
   buckshot: {
     title: 'バックショット',
     english: 'Buckshot',
-    rule: '有効・空のパルスの残数を読み、自分か相手を選択。自分に空パルスなら続けて行動できます。ライフが残った最後の1人が勝者です。',
+    rule: '実弾・空弾の残数を読み、自分か相手を選択。自分に空弾なら続けて行動できます。ライフが残った最後の1人が勝者です。',
   },
 };
 const money = (n: number) => n.toLocaleString('ja-JP') + ' pt';
@@ -262,7 +262,7 @@ function MovePanel({
         <span>
           残り{' '}
           <b>
-            有効 {g.charges?.live ?? 0} / 空 {g.charges?.blank ?? 0}
+            実弾 {g.charges?.live ?? 0} / 空弾 {g.charges?.blank ?? 0}
           </b>
         </span>
         <span>
@@ -270,7 +270,7 @@ function MovePanel({
         </span>
         {g.peek !== null && (
           <span>
-            次のパルス <b>{g.peek ? '有効' : '空'}</b>
+            次の弾 <b>{g.peek ? '実弾' : '空弾'}</b>
           </span>
         )}
         {g.boosted && <span>増幅中</span>}
@@ -294,7 +294,7 @@ function MovePanel({
               disabled={blocked}
               onClick={() => send({ action: 'pulse', target })}
             >
-              パルスを放つ
+              選んだ席に発射
             </button>
           </div>
           <div className={styles.items}>
@@ -446,8 +446,39 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
       </header>
       <div className={styles.stage}>
         <Suspense fallback={<div className={styles.poster} />}>
-          <Stage game={game} view={g} seats={r.settings.capacity} roster={r.seats} mySeat={r.me} target={chosen} />
+          <Stage
+            game={game}
+            view={g}
+            seats={r.settings.capacity}
+            roster={r.seats}
+            mySeat={r.me}
+            target={chosen}
+          />
         </Suspense>
+        {game === 'buckshot' && g?.charges && (
+          <div className={styles.shellHud} role="status">
+            <strong>
+              {g.event.kind === 'load'
+                ? 'ラウンド ' + g.round + ' · 装填内容'
+                : g.event.kind === 'pulse'
+                  ? (r.seats.find((p) => p.seat === g.event.target)?.name ?? '') +
+                    ' · ' +
+                    (g.event.live ? '実弾 −' + g.event.damage + 'ライフ' : '空弾 · ダメージなし')
+                  : '残弾'}
+            </strong>
+            <span aria-hidden="true">
+              {Array.from({ length: g.charges.live }, (_, i) => (
+                <i key={'l' + i} data-live="true" />
+              ))}
+              {Array.from({ length: g.charges.blank }, (_, i) => (
+                <i key={'b' + i} />
+              ))}
+            </span>
+            <small>
+              実弾 {g.charges.live}発 ／ 空弾 {g.charges.blank}発
+            </small>
+          </div>
+        )}
         <div className={styles.stageCaption}>
           <strong>
             {r.status === 'waiting'

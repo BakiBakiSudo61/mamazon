@@ -289,3 +289,37 @@
     animation: none;
   }
 }
+.shellHud {
+  position: absolute;
+  left: 50%;
+  bottom: 2.5rem;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: max-content;
+  max-width: 90%;
+  padding: 6px 12px;
+  color: #fff2d6;
+  border: 1px solid #9a8057;
+  border-radius: 6px;
+  background: #191711ea;
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+.shellHud span {
+  display: flex;
+  gap: 4px;
+}
+.shellHud i {
+  width: 9px;
+  height: 19px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(#72b6ad 0 67%, #3c7873 67% 77%, #d1ab60 77%);
+}
+.shellHud i[data-live='true'] {
+  background: linear-gradient(#ec705e 0 77%, #d1ab60 77%);
+}
+.shellHud small {
+  color: #fff0d4;
+}

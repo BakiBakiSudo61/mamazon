@@ -307,99 +307,74 @@ export function cups(group: T.Group, seats: number, trim: T.Material) {
   };
 }
 
-export function pulseMachine(parent: T.Group, brass: T.Material, dark: T.Material) {
-  const body = metal('#29352f', 0.55, 0.4),
-    enamel = metal('#c8bb95', 0.16, 0.45);
-  const rotor = new T.Group();
-  parent.add(rotor);
-  mesh(parent, new T.CylinderGeometry(0.8, 0.89, 0.12, 12), dark, 0, 0.075);
-  ring(parent, 0.72, 0.035, 0.155, brass);
-  mesh(rotor, new T.CylinderGeometry(0.52, 0.59, 0.17, 24), body, 0, 0.23);
-  const core = metal('#aa6340', 0.25, 0.31);
-  core.emissive.set('#a44526');
-  const drum = mesh(rotor, new T.CylinderGeometry(0.2, 0.2, 0.82, 24), core, 0, 0.54, 0.06);
-  drum.rotation.x = Math.PI / 2;
-  for (const z of [-0.39, -0.26, -0.13, 0, 0.13, 0.26, 0.39]) {
-    mesh(rotor, new T.TorusGeometry(0.224, 0.033, 8, 32), brass, 0, 0.54, z);
-  }
-  for (const z of [-0.44, 0.46]) {
-    const collar = mesh(rotor, new T.CylinderGeometry(0.28, 0.3, 0.11, 12), enamel, 0, 0.54, z);
-    collar.rotation.x = Math.PI / 2;
-    mesh(rotor, new T.BoxGeometry(0.1, 0.35, 0.12), body, 0, 0.32, z);
-  }
-  const lens = mesh(rotor, new T.SphereGeometry(0.2, 18, 10), core, 0, 0.54, 0.54);
-  lens.scale.z = 0.42;
-  const dial = mesh(rotor, new T.CylinderGeometry(0.191, 0.191, 0.024, 24), dark, 0, 0.54, -0.513);
-  dial.rotation.x = Math.PI / 2;
-  mesh(rotor, new T.TorusGeometry(0.18, 0.014, 6, 32), brass, 0, 0.54, -0.534);
-  const dialMarks = new T.InstancedMesh(new T.BoxGeometry(0.009, 0.033, 0.008), enamel, 11);
-  const dialStamp = new T.Object3D();
-  for (let i = 0; i < 11; i++) {
-    const theta = (i - 5) * 0.28;
-    dialStamp.position.set(0.139 * Math.sin(theta), 0.54 + 0.139 * Math.cos(theta), -0.536);
-    dialStamp.rotation.z = -theta;
-    dialStamp.updateMatrix();
-    dialMarks.setMatrixAt(i, dialStamp.matrix);
-  }
-  rotor.add(dialMarks);
-  const pointer = mesh(rotor, new T.BoxGeometry(0.018, 0.13, 0.014), core, 0, 0.55, -0.55);
-  for (const x of [-0.23, 0.23]) {
-    const guard = mesh(rotor, new T.CylinderGeometry(0.021, 0.021, 0.88, 8), brass, x, 0.59, 0.02);
-    guard.rotation.x = Math.PI / 2;
-  }
-  // The two separate rows on the fixed plinth show only the public remaining counts.
-  const live = metal('#c55238', 0.14, 0.38),
-    blank = metal('#68b4cf', 0.15, 0.38);
-  live.emissive.set('#bf3826');
-  blank.emissive.set('#34799c');
-  const panel = mesh(parent, new T.BoxGeometry(1.26, 0.1, 0.42), body, 0, 0.13, 0.97);
-  panel.rotation.x = 0.14;
-  const sockets = new T.InstancedMesh(new T.CylinderGeometry(0.055, 0.055, 0.018, 12), dark, 16);
-  const stamp = new T.Object3D();
-  parent.add(sockets);
-  const signals = Array.from({ length: 16 }, (_, i) => {
-    const x = ((i % 8) - 3.5) * 0.139,
-      z = 0.87 + Math.floor(i / 8) * 0.16;
-    stamp.position.set(x, 0.195, z);
-    stamp.updateMatrix();
-    sockets.setMatrixAt(i, stamp.matrix);
-    const lamp = mesh(parent, new T.SphereGeometry(0.036, 8, 5), i < 8 ? live : blank, x, 0.208, z);
-    lamp.scale.y = 0.48;
-    return lamp;
-  });
-  const arcMat = new T.MeshBasicMaterial({ color: '#ffd39a', transparent: true, depthWrite: false });
-  const arc = mesh(rotor, new T.CylinderGeometry(0.018, 0.058, 1, 8), arcMat, 0, 0.54);
-  arc.rotation.x = Math.PI / 2;
-  const token = mesh(parent, new T.OctahedronGeometry(0.095), brass);
+export function tableShotgun(parent: T.Group) {
+  const gun = new T.Group();
+  parent.add(gun);
+  const walnut = metal('#784329', 0.07, 0.54),
+    steel = metal('#39404a', 0.74, 0.31);
+  // Sculpted exterior of the arcade prop. Its local forward axis is +Z.
+  const stock = new T.Shape();
+  stock.moveTo(-0.85, -0.17);
+  stock.lineTo(-0.85, 0.06);
+  stock.lineTo(-0.45, 0.1);
+  stock.quadraticCurveTo(-0.34, 0.09, -0.16, 0.06);
+  stock.lineTo(-0.14, -0.055);
+  stock.lineTo(-0.35, -0.035);
+  stock.lineTo(-0.57, -0.16);
+  stock.closePath();
+  const stockMesh = mesh(
+    gun,
+    new T.ExtrudeGeometry(stock, { depth: 0.09, bevelThickness: 0.024, bevelSize: 0.018, bevelSegments: 2 }),
+    walnut,
+  );
+  stockMesh.rotation.y = -Math.PI / 2;
+  stockMesh.position.x = 0.045;
+  mesh(gun, new T.BoxGeometry(0.14, 0.17, 0.43), steel, 0, 0.055, -0.035);
+  const tube = mesh(gun, new T.CylinderGeometry(0.052, 0.063, 1.02, 20), steel, 0, 0.108, 0.64);
+  tube.rotation.x = Math.PI / 2;
+  const grip = mesh(gun, new T.CapsuleGeometry(0.087, 0.37, 4, 12), walnut, 0, 0.015, 0.43);
+  grip.rotation.x = Math.PI / 2;
+  const flash = mesh(
+    gun,
+    new T.IcosahedronGeometry(0.12, 0),
+    new T.MeshBasicMaterial({ color: '#ffdc89' }),
+    0,
+    0.108,
+    1.23,
+  );
+  const source = new T.Vector3(),
+    dest = new T.Vector3(),
+    rest = new T.Vector3(0, 0.18, 0.35);
+  const facing = new T.Vector3();
   return (
     view: GameView | null,
     t: number,
     reduced: boolean,
     target: number,
-    seats: number,
+    count: number,
     viewer: number,
-    dt: number,
   ) => {
-    const pulse = view?.event.kind === 'pulse',
-      vent = view?.event.item === 'vent';
-    const dest = pulse && t < 0.8 ? (view.event.target ?? target) : target;
-    const angle = Math.PI - seatAngle(Math.max(0, dest), seats, viewer);
-    const delta = Math.atan2(Math.sin(angle - rotor.rotation.y), Math.cos(angle - rotor.rotation.y));
-    rotor.rotation.y += reduced ? delta : delta * Math.min(1, dt * 15);
-    const impact = pulse && !reduced && t > 0.12 && t < 0.65;
-    const wave = impact ? Math.sin((Math.PI * (t - 0.12)) / 0.53) : 0;
-    pointer.rotation.z = -0.68 + wave * 1.4;
-    arc.visible = impact && !!view.event.live;
-    arc.scale.y = 1.8 * wave;
-    arc.position.z = 0.57 + 0.9 * wave;
-    arcMat.opacity = wave;
-    core.emissive.set(pulse && view.event.live ? '#ff693e' : '#b77d3e');
-    core.emissiveIntensity = 0.5 + wave * 2.5;
-    signals.forEach((lamp, i) => {
-      lamp.visible = i < 8 ? i < (view?.charges?.live ?? 0) : i - 8 < (view?.charges?.blank ?? 0);
-    });
-    token.visible = Boolean(view && (pulse || vent) && !reduced && t < 0.95);
-    token.position.set(0.35 + t * 0.9, 0.4 + Math.sin(t * Math.PI) * 0.6, 0.3 + t * 0.23);
-    token.rotation.z = t * 7;
+    const shot = view?.event.kind === 'pulse' && t < 1.35;
+    const actor = shot ? view?.event.actor : view?.turn;
+    const aimed =
+      actor != null && (shot || (actor === viewer && view?.stage === 'turn' && view.event.kind !== 'load'));
+    const victim = shot ? view?.event.target : target;
+    gun.position.copy(rest);
+    gun.rotation.set(0, Math.PI * 0.5, -0.06);
+    flash.visible = false;
+    if (!aimed || actor == null || victim == null || victim < 0) return;
+    const a = seatAngle(actor, count, viewer),
+      b = seatAngle(victim, count, viewer);
+    source.set(Math.sin(a) * 1.59, 0.42, -Math.cos(a) * 1.59);
+    dest.set(Math.sin(b) * 2.66, 0.93, -Math.cos(b) * 2.66);
+    facing.subVectors(dest, source).normalize();
+    gun.position.copy(source);
+    gun.lookAt(dest);
+    if (shot && !reduced) {
+      const recoil = Math.max(0, 1 - Math.abs(t - 0.23) / 0.15);
+      gun.position.addScaledVector(facing, -0.12 * recoil);
+      flash.visible = !!view?.event.live && t > 0.12 && t < 0.34;
+      flash.scale.setScalar(0.6 + recoil);
+    }
   };
 }

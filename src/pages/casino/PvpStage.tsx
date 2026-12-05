@@ -9,7 +9,7 @@ import pulseArt from '../../assets/casino-cards/buckshot.webp';
 import { createAnimal } from './pvpAnimals';
 import { buildInterior } from './pvpInteriors';
 import { buildChair, buildTable, metal, seatAngle } from './pvpTabletop';
-import { crate, cups, pulseMachine } from './pvpTableProps';
+import { crate, cups, tableShotgun } from './pvpTableProps';
 import { seatAnimals } from './pvpCast';
 import styles from './PvpStage.module.css';
 
@@ -25,7 +25,7 @@ const covers = { 'case-battle': caseArt, 'liars-dice': diceArt, buckshot: pulseA
 const titles = {
   'case-battle': '金庫室の競売卓',
   'liars-dice': '地下酒場のダイス卓',
-  buckshot: '緑のラシャのパルス卓',
+  buckshot: 'ショットガンを囲む対戦卓',
 };
 
 function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: GameKey, seats: number) {
@@ -60,7 +60,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   furniture.add(props);
   const chest = game === 'case-battle' ? crate(props, trim, dark) : null;
   const dice = game === 'liars-dice' ? cups(props, seats, trim) : null;
-  const machine = game === 'buckshot' ? pulseMachine(props, trim, dark) : null;
+  const machine = game === 'buckshot' ? tableShotgun(props) : null;
   if (chest) {
     props.position.set(-0.12, 0.16, 0.49);
     props.scale.setScalar(0.65);
@@ -76,9 +76,8 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   const anchor = new T.Vector3();
   let state: Props = { game, seats, roster: [], mySeat: -1, view: null, target: 0 };
   let frame = 0,
-    last = performance.now(),
-    start = last,
-    until = last + 2200,
+    start = performance.now(),
+    until = start + 2200,
     visible = true,
     disposed = false;
   let width = 0,
@@ -86,14 +85,12 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   function draw(now: number) {
     frame = 0;
     if (disposed || !visible || document.hidden || renderer.getContext().isContextLost()) return;
-    const t = Math.max(0, (now - start) / 1000),
-      dt = Math.min(0.2, (now - last) / 1000);
-    last = now;
+    const t = Math.max(0, (now - start) / 1000);
     const { view, mySeat, target, roster } = state;
     const e = view?.event;
     chest?.(view, t, reduced.matches, mySeat);
     dice?.update(view, t, reduced.matches, mySeat, roster);
-    machine?.(view, t, reduced.matches, target, seats, mySeat, dt);
+    machine?.(view, t, reduced.matches, target, seats, mySeat);
     for (const [seat, animal] of cast) {
       const player = view?.players.find((p) => p.seat === seat);
       const acting = view?.turn;

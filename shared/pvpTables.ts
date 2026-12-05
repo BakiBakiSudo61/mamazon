@@ -22,9 +22,9 @@ export const itemNames = {
   reverse: 'リバース',
 } as const;
 export const itemEffects = {
-  lens: '次のパルスを自分だけ確認',
-  vent: '次のパルスを公開して捨てる',
-  boost: 'この手番の有効パルスを2ダメージに',
+  lens: '次の弾を自分だけ確認',
+  vent: '次の弾を公開して捨てる',
+  boost: 'この手番の実弾を2ダメージに',
   heal: 'ライフを1回復（最大3）',
   jammer: '指定した相手の次の手番を飛ばす',
   reverse: '手番の進行方向を反転',
