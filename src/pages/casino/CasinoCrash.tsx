@@ -7,6 +7,7 @@ import { CrashHistory, Result, TableFoot, TableIntro, TableMessage } from './Sol
 import { useSettled } from './useSettled';
 import { useElapsed } from './useFlightClock';
 import { useSoloTable } from './useSoloTable';
+import { showStageOnPhone } from './phone';
 import s from './SoloTables.module.css';
 
 type Phase = 'idle' | 'live' | 'won' | 'lost';
@@ -127,6 +128,7 @@ export function CasinoCrash() {
 
   const launch = async () => {
     if (live) { void act({ action: 'cashout', id: r.id }); return; }
+    showStageOnPhone(stageRef.current);
     const next = await act({ action: 'start', id: crypto.randomUUID(), stake, auto: target });
     if (next?.round?.status === 'active') sfx('swish');
   };
@@ -169,9 +171,11 @@ export function CasinoCrash() {
         <strong>{money(live ? value : cashoutValue(stake, shownTarget!))}</strong>
         <span>{live ? '収支 ' + (value - r.stake >= 0 ? '+' : '−') + money(Math.abs(value - r.stake)) : '税引後の受け取り額'}</span>
       </div>}
-      <button ref={buttonRef} type="button" className={s.action + (live ? ' ' + s.dock : '')} data-mode={live ? 'cashout' : 'start'}
-        disabled={locked || (!live && (!valid || stake < 1 || stake > (table?.balance ?? 0)))} onClick={() => void launch()}>
-        {live ? <><BadgeDollarSign aria-hidden="true" />利確する<b>{money(value)}</b></> : <><Rocket aria-hidden="true" />ベットして発射</>}</button>
+      <div className={s.dockBar}>
+        <button ref={buttonRef} type="button" className={s.action} data-mode={live ? 'cashout' : 'start'}
+          disabled={locked || (!live && (!valid || stake < 1 || stake > (table?.balance ?? 0)))} onClick={() => void launch()}>
+          {live ? <><BadgeDollarSign aria-hidden="true" />利確する<b>{money(value)}</b></> : <><Rocket aria-hidden="true" />{money(stake)} で発射</>}</button>
+      </div>
       <p className={s.hint}><kbd>Space</kbd> キーでも発射・利確できます</p>
       <details className={s.rules}><summary>ルール</summary>
         <p>利確はサーバーが操作を受け付けた時点の倍率で決まります。自動利確は画面を閉じても有効です。1,000倍まで飛んだら自動で利確します。</p>

@@ -4,6 +4,7 @@ import { coinBurst, cutIn, flash, popText, prefersReducedMotion, sfx } from '../
 import { limits, money, sicBetLabel, sicOdds, sicSpots, type Round, type Wagers } from '../../../shared/soloCasino';
 import { DiceHistory, Result, TableFoot, TableIntro, TableMessage } from './SoloTableUI';
 import { useSoloTable } from './useSoloTable';
+import { showStageOnPhone } from './phone';
 import s from './SoloTables.module.css';
 
 const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
@@ -104,6 +105,7 @@ export function CasinoSicBo() {
   };
   const roll = async () => {
     if (busy || !total || total > available) return;
+    showStageOnPhone(stageRef.current, 190);
     setRolling(true);
     setHeldHistory(table?.history ?? []);
     sfx('dice');
@@ -113,6 +115,12 @@ export function CasinoSicBo() {
     if (next) syncBalance(next.balance);
     if (next?.round) { setWagers({}); celebrate(next.round); }
   };
+  /** チップ額の選択。広い画面はボードの上、スマホは下の操作バーに置く */
+  const rack = (place: 'boardRack' | 'dockRack') => <div className={s.rack + ' ' + s[place]} role="group" aria-label="チップ額">
+    {chips.map(n => <button key={n} type="button" className={s.chip} data-tone={chipTone(n)} aria-pressed={chip === n}
+      aria-label={'チップ ' + money(n)} onClick={() => setChip(n)}>{short(n)}</button>)}
+  </div>;
+  const repeat = () => setWagers({ ...table?.round?.wagers });
   const double = () => setWagers(w => Object.fromEntries(Object.entries(w).map(([k, n]) => [k, n * 2])));
 
   return <article className={s.game + ' ' + s.sic}>
@@ -134,10 +142,7 @@ export function CasinoSicBo() {
       <Result round={r} label={r?.dice ? '出目 ' + r.dice.join('・') : ''}
         detail={r?.wagers ? '的中 ' + (sicSpots.filter(spot => r.wagers?.[spot.key] && sicOdds(spot.key, r.dice!)).length) + '枠' : undefined} />
       <section className={s.board} aria-label="ベットボード">
-        <div className={s.rack} role="group" aria-label="チップ額">
-          {chips.map(n => <button key={n} type="button" className={s.chip} data-tone={chipTone(n)} aria-pressed={chip === n}
-            aria-label={'チップ ' + money(n)} onClick={() => setChip(n)}>{short(n)}</button>)}
-        </div>
+        {rack('boardRack')}
         {sections.map(section => <div key={section.title} className={s.section}>
           <h3>{section.title}</h3>
           <div className={s.spots} style={{ '--cols': section.cols } as CSSProperties}>{section.keys.map(key => {
@@ -155,7 +160,7 @@ export function CasinoSicBo() {
             </button>;
           })}</div>
         </div>)}
-        <p className={s.boardHint}>枠を押すと選んだチップを置きます。置いたチップは右の一覧（スマホでは下）か、右クリックで外せます。</p>
+        <p className={s.boardHint}>枠を押すと選んだチップを置きます。置いたチップはベット一覧か、右クリックで外せます。</p>
       </section>
     </div><section className={s.controls} aria-label="ベット">
       <div className={s.ticket}>
@@ -171,12 +176,21 @@ export function CasinoSicBo() {
       </div>
       <div className={s.tools}>
         <button type="button" disabled={!total || busy} onClick={() => setWagers({})}><Trash2 size={15} aria-hidden="true" />クリア</button>
-        <button type="button" disabled={!table?.round?.wagers || busy} onClick={() => setWagers({ ...table?.round?.wagers })}><Repeat2 size={16} aria-hidden="true" />前回と同じ</button>
+        <button type="button" disabled={!table?.round?.wagers || busy} onClick={repeat}><Repeat2 size={16} aria-hidden="true" />前回と同じ</button>
         <button type="button" disabled={!total || busy || total * 2 > available} onClick={double}>×2</button>
       </div>
       {total > available && <small className={s.warn}>残高またはベット上限（{money(limits.max)}）を超えています。</small>}
-      <button type="button" className={s.action} data-mode="start" disabled={busy || !total || total > available} onClick={() => void roll()}>
-        <Dices aria-hidden="true" />{rolling ? 'ロール中…' : 'ロールする'}{total > 0 && !rolling && <b>{money(total)}</b>}</button>
+      <div className={s.dockBar}>
+        {rack('dockRack')}
+        <div className={s.dockRow}>
+          <button type="button" className={s.dockTool} disabled={!table?.round?.wagers || busy} onClick={repeat}>
+            <Repeat2 size={18} aria-hidden="true" /><span>前回と同じ</span></button>
+          <button type="button" className={s.dockTool} disabled={!total || busy} onClick={() => setWagers({})}>
+            <Trash2 size={17} aria-hidden="true" /><span>クリア</span></button>
+          <button type="button" className={s.action} data-mode="start" disabled={busy || !total || total > available} onClick={() => void roll()}>
+            <Dices aria-hidden="true" />{rolling ? 'ロール中…' : total ? 'ロールする' : 'チップを置いてください'}{total > 0 && !rolling && <b>{money(total)}</b>}</button>
+        </div>
+      </div>
       <details className={s.rules}><summary>ルール</summary>
         <p>「小」は合計4〜10、「大」は11〜17。ゾロ目が出ると大小・奇偶はすべて外れます。シングルは出た個数に応じて2〜4倍。配当倍率は元本込みです。</p>
       </details>

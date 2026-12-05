@@ -10,7 +10,8 @@ export function TableIntro({ name, english, children }: { name: string; english:
   const [soundOn, toggleSound] = useCasinoSound();
   useEffect(ensureCasinoFonts, []);
   return <header className={s.intro}>
-    <div className={s.introTitle}><span lang="en">{english}</span><h2>{name}</h2><p>{children}</p></div>
+    <div className={s.introTitle}><span lang="en">{english}</span><h2>{name}</h2></div>
+    <p className={s.introDesc}>{children}</p>
     <button type="button" className={s.sound} aria-pressed={soundOn} onClick={toggleSound}>
       {soundOn ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}効果音 {soundOn ? 'ON' : 'OFF'}
     </button>

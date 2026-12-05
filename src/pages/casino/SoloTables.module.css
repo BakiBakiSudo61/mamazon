@@ -16,11 +16,13 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* 見出し */
-.intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 4px 0 20px; }
-.introTitle { display: grid; gap: 4px; min-width: 0; }
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title sound' 'desc sound'; align-items: end; gap: 4px 16px; margin: 4px 0 20px; }
+.introTitle { grid-area: title; display: grid; gap: 4px; min-width: 0; }
+.introDesc { grid-area: desc; }
+.sound { grid-area: sound; }
 .introTitle span { color: var(--accent); font: 700 .74rem/1.2 ui-monospace, monospace; letter-spacing: .22em; text-transform: uppercase; }
 .introTitle h2 { margin: 0; font: 400 clamp(2rem, 4.6vw, 3.1rem)/1.15 var(--disp); letter-spacing: .02em; background: linear-gradient(180deg, #fff8e8 20%, var(--gold) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.introTitle p { margin: 2px 0 0; color: var(--f-muted); font-size: .88rem; line-height: 1.6; text-wrap: pretty; }
+.introDesc { margin: 2px 0 0; color: var(--f-muted); font-size: .88rem; line-height: 1.6; text-wrap: pretty; }
 .sound { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--f-border-strong); border-radius: 999px; background: var(--f-surface); color: var(--f-muted); font-size: .8rem; font-weight: 650; transition: color .15s ease-out, border-color .15s ease-out; }
 .sound[aria-pressed=true] { color: var(--gold); border-color: #8a7350; }
 
@@ -33,7 +35,7 @@
 
 /* 舞台（金の額縁つき） */
 .stage {
-  position: relative; isolation: isolate; overflow: hidden; border-radius: 22px;
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; scroll-margin-top: 66px;
   border: 1.5px solid transparent;
   background: linear-gradient(#0c110e, #0c110e) padding-box, var(--frame) border-box;
   box-shadow: 0 22px 50px #02050380, inset 0 0 0 1px #0007;
@@ -69,6 +71,14 @@
 .preview[data-live=true] strong { color: #a8f5cf; }
 
 .actions { display: grid; gap: 8px; }
+/* 主ボタンの置き場。広い画面では操作パネルの中、スマホでは画面下に固定する */
+.dockBar { display: grid; gap: 10px; }
+.dockRow { display: grid; gap: 8px; }
+.rack.dockRack, .dockTool { display: none; }
+.dockTool { place-items: center; width: 52px; min-height: 58px; padding: 0; border: 1px solid var(--f-border-strong); border-radius: 14px; background: var(--f-surface-2); color: var(--f-text); transition: scale .15s ease-out; }
+.dockTool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dockTool:not(:disabled):active { scale: .96; }
+.dockTool:disabled { opacity: .4; }
 .action {
   position: relative; display: flex; gap: 9px; align-items: center; justify-content: center; min-height: 58px; padding: 0 18px; white-space: nowrap;
   border: 0; border-radius: 15px; color: #1d150b; font-size: 1.02rem; font-weight: 800 !important;
@@ -304,24 +314,50 @@
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'main' 'side' 'extra'; }
   .controls { position: static; }
-  /* プレイ中は利確ボタンを画面の下に固定して、舞台を見ながら押せるようにする */
-  .dock { position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 12px 30px #000c; }
-  .actions.dock { grid-template-columns: 1fr auto; padding: 8px; border-radius: 20px; background: #0c110eeb; border: 1px solid var(--f-border-strong); backdrop-filter: blur(8px); }
-  .actions.dock .secondary { width: 58px; min-height: 58px; padding: 0; }
-  .actions.dock .digLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .game:has(.dock) { padding-bottom: 96px; }
+  /* 主ボタンは常に画面の下。舞台を見ながら押せる */
+  .dockBar { position: fixed; z-index: 30; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; padding: 8px; border-radius: 22px; border: 1px solid transparent; background: linear-gradient(#0c110ef2, #0c110ef2) padding-box, linear-gradient(180deg, #8a7350, #2a3530) border-box; backdrop-filter: blur(10px); box-shadow: 0 -6px 30px #000a; }
+  .dockBar .actions { grid-template-columns: minmax(0, 1fr) auto; }
+  .dockBar .secondary { width: 58px; min-height: 58px; padding: 0; }
+  .digLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dockRow { grid-template-columns: auto auto minmax(0, 1fr); }
+  .dockTool { display: grid; }
+  .rack.boardRack { display: none; }
+  .rack.dockRack { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 4px; padding: 6px 6px 8px; border-bottom: 1px dashed #e9cf9a33; }
+  .dockRack .chip { width: 42px; height: 42px; font-size: .7rem; }
+  .dockRack .chip[aria-pressed=true] { translate: 0 -3px; }
+  .game { padding-bottom: 92px; }
+  .sic { padding-bottom: 168px; }
   .spots:has(> [data-kind=any]) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .spot[data-kind=any] { grid-column: 1 / -1; min-height: 44px; grid-auto-flow: column; gap: 10px; }
-  .intro { align-items: flex-start; }
-  .flight { height: 300px; }
-  .readout strong { font-size: 3.2rem; }
+  .intro { margin-bottom: 14px; }
+  .introTitle h2 { font-size: 1.85rem; }
+  .intro { grid-template-areas: 'title sound' 'desc desc'; }
+  .introDesc { font-size: .8rem; }
+  .sound { min-height: 36px; padding: 0 11px; font-size: .74rem; }
+  .flight { height: 270px; }
+  .readout strong { font-size: 3rem; }
+  .readout small { font-size: .8rem; }
+  .minefield { gap: 10px; padding: 12px; }
+  .stageBar { flex-wrap: nowrap; gap: 5px; }
+  .stageBar span { padding: 5px 9px; font-size: .72rem; gap: 4px; }
+  .stageBar b { font-size: .85rem; }
+  .grid { gap: 6px; padding: 7px; }
+  .ladder li { min-width: 62px; padding: 4px 8px; }
+  .stageStatus { font-size: .78rem; }
+  .diceTable { min-height: 0; gap: 10px; padding: 16px 12px; }
+  .bowl { padding: 14px 22px; }
+  .die { width: 50px; padding: 6px; }
+  .total strong { font-size: 2rem; }
+  .board { gap: 10px; padding: 12px; }
+  .spots { gap: 5px; }
   .spot { min-height: 54px; padding: 7px 2px 5px; }
   .spot[data-kind=small], .spot[data-kind=big] { min-height: 66px; }
   .mini > span { width: 13px; height: 13px; padding: 1.5px; border-radius: 3px; }
   .chip { width: 44px; height: 44px; font-size: .72rem; }
-  .stack { min-width: 26px; height: 26px; font-size: .58rem; }
+  /* 置いたチップは倍率の代わりに枠の中に表示して、数字に重ねない */
+  .stack { position: static; min-width: 24px; height: 24px; font-size: .56rem; }
+  .spot:has(.stack) .odds { display: none; }
 }
 @media (max-width: 420px) {
-  .intro { flex-direction: column; gap: 10px; }
   .spotFace small { display: none; }
 }

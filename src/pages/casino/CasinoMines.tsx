@@ -6,6 +6,7 @@ import { fmtX, cashoutValue, limits, minesMultiple, money } from '../../../share
 import { Result, TableFoot, TableIntro, TableMessage } from './SoloTableUI';
 import { useSettled } from './useSettled';
 import { useSoloTable } from './useSoloTable';
+import { showStageOnPhone } from './phone';
 import s from './SoloTables.module.css';
 
 const presets = [1, 3, 5, 10, 20, 24];
@@ -73,6 +74,7 @@ export function CasinoMines() {
     void act({ action: 'open', tile, id: r.id });
   };
   const start = async () => {
+    showStageOnPhone(stageRef.current);
     const nextTable = await act({ action: 'start', id: crypto.randomUUID(), stake, mineCount: count });
     if (nextTable?.round?.status === 'active') sfx('swish');
   };
@@ -125,12 +127,12 @@ export function CasinoMines() {
         <strong>{live && opened ? money(cashoutValue(r.stake, current)) : fmtX(minesMultiple(mines, 1))}</strong>
         <span>{live ? (next ? '次の宝石で ' + fmtX(next) + '（' + money(cashoutValue(r.stake, next)) + '）' : 'すべて掘り当てました') : '受け取り ' + money(cashoutValue(stake, minesMultiple(mines, 1)))}</span>
       </div>
-      {live ? <div className={s.actions + ' ' + s.dock}>
+      <div className={s.dockBar}>{live ? <div className={s.actions}>
         <button type="button" className={s.action} data-mode="cashout" disabled={locked || opened === 0} onClick={() => void act({ action: 'cashout', id: r.id })}>
           <Gem aria-hidden="true" />利確する<b>{money(opened ? cashoutValue(r.stake, current) : 0)}</b></button>
         <button type="button" className={s.secondary} disabled={locked} onClick={dig}><Shuffle size={17} aria-hidden="true" /><span className={s.digLabel}>ランダムに掘る</span></button>
       </div> : <button type="button" className={s.action} data-mode="start" disabled={locked || stake < 1 || stake > (table?.balance ?? 0)} onClick={() => void start()}>
-        <Pickaxe aria-hidden="true" />採掘を始める</button>}
+        <Pickaxe aria-hidden="true" />{money(stake)} で採掘開始</button>}</div>
       <details className={s.rules}><summary>ルール</summary>
         <p>5×5のマスに地雷が隠れています。宝石を掘るたびに倍率が上がり、地雷を掘るとベットは没収です。安全なマスをすべて開けると自動で利確します。途中で画面を閉じても、同じ盤面から再開できます。</p>
       </details>
