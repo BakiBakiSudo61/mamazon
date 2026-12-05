@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Loader, Spade } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { onlineBlackjackPath } from '../../../shared/casinoRooms';
@@ -9,6 +9,8 @@ import { GameHeader } from '../../components/finance/ui/GameHeader';
 import { BetSelector } from '../../components/finance/ui/BetSelector';
 import { PlayingCard } from '../../components/finance/ui/PlayingCard';
 import { ResultBanner } from '../../components/finance/ui/ResultBanner';
+import dock from '../../components/finance/ui/MobileDock.module.css';
+import { showOnPhone } from '../../components/finance/ui/showOnPhone';
 import kit from '../../components/finance/ui/kit.module.css';
 import styles from './CasinoBlackjack.module.css';
 
@@ -33,6 +35,7 @@ const handSum = (cards: number[]) => {
 };
 
 export function CasinoBlackjack() {
+  const tableRef = useRef<HTMLElement>(null);
   const { user, fetchMe } = useAuthStore();
   const addToast = useUIStore((s) => s.addToast);
   const [amount, setAmount] = useState(1000);
@@ -113,7 +116,7 @@ export function CasinoBlackjack() {
       <GameHeader icon={Spade} title="ブラックジャック" desc="21を超えずにディーラーより21に近づけば勝ち。ブラックジャックは2.5倍。" />
       <Link to={onlineBlackjackPath} className={styles.onlineLink}>友達とオンライン対戦</Link>
 
-      <section className={styles.table}>
+      <section ref={tableRef} className={styles.table}>
         <div className={styles.side}>
           <div className={styles.sideHead}>
             <span className={styles.who}>DEALER</span>
@@ -160,24 +163,26 @@ export function CasinoBlackjack() {
 
       <section className={`${kit.panel} ${styles.controls}`}>
         {playing ? (
-          <div className={styles.actions}>
+          <div className={styles.actions}><div className={dock.bar}>
             <button className={`${kit.success} ${styles.act}`} onClick={hit} disabled={loading}>
               {loading ? <Loader size={18} className={kit.spinner} /> : <>HIT<small>もう1枚</small></>}
             </button>
             <button className={`${kit.danger} ${styles.act}`} onClick={stand} disabled={loading}>
               {loading ? <Loader size={18} className={kit.spinner} /> : <>STAND<small>勝負</small></>}
             </button>
-          </div>
+          </div></div>
         ) : (
           <>
             <BetSelector value={amount} onChange={setAmount} presets={[500, 1000, 5000, 10000, 50000]} disabled={loading} />
-            <button
-              className={`${kit.primary} ${kit.block}`}
-              onClick={() => { if (result) reset(); start(); }}
-              disabled={loading || amount > balance}
-            >
-              {loading ? <Loader size={18} className={kit.spinner} /> : result ? 'もう一度 DEAL' : 'DEAL'}
-            </button>
+            <div className={dock.bar}>
+              <button
+                className={`${kit.primary} ${kit.block}`}
+                onClick={() => { if (result) reset(); showOnPhone(tableRef.current); start(); }}
+                disabled={loading || amount > balance}
+              >
+                {loading ? <Loader size={18} className={kit.spinner} /> : `${result ? 'もう一度 DEAL' : 'DEAL'} · ¥${amount.toLocaleString('ja-JP')}`}
+              </button>
+            </div>
           </>
         )}
       </section>

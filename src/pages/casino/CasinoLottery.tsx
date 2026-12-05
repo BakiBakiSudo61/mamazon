@@ -5,6 +5,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
 import { GameHeader } from '../../components/finance/ui/GameHeader';
 import { BetSelector } from '../../components/finance/ui/BetSelector';
+import dock from '../../components/finance/ui/MobileDock.module.css';
 import kit from '../../components/finance/ui/kit.module.css';
 import styles from './CasinoLottery.module.css';
 
@@ -282,6 +283,7 @@ export function CasinoLottery() {
           </div>
           {ticketCount > 1 && <p className={styles.muted}>1枚目は選んだ番号、2枚目以降はおまかせで購入します</p>}
         </div>
+        <div className={dock.bar}>
         <button className={`${kit.primary} ${kit.block}`} onClick={buyTickets} disabled={loading || picks.length !== 6 || total > balance}>
           {loading
             ? <><Loader size={18} className={kit.spinner} /> 購入中 {buyProgress}/{ticketCount}</>
@@ -289,6 +291,7 @@ export function CasinoLottery() {
               ? `あと${6 - picks.length}個選んでください`
               : `${ticketCount}枚購入する ・ ¥${total.toLocaleString()}`}
         </button>
+        </div>
       </section>
 
       <section className={`${kit.panel} ${styles.payouts}`}>

@@ -12,14 +12,19 @@ export function useSoloTable(game: SoloGame) {
   const version = useRef(0);
   const writing = useRef(false);
   const url = '/finance/solo/' + game;
+  /** ヘッダーの残高表示を卓の残高に合わせる */
+  const syncBalance = useCallback((balance: number) => {
+    const { user, setUser } = useAuthStore.getState();
+    if (user && Number(user.finance_balance) !== balance) setUser({ ...user, finance_balance: balance });
+  }, []);
+  const quiet = useRef(false);
   const accept = useCallback((next: Table, sequence: number) => {
     if (sequence !== version.current) return;
     clock.current = { server: next.serverTime, local: performance.now() };
     setTable(next);
     setSynced(true);
-    const { user, setUser } = useAuthStore.getState();
-    if (user && Number(user.finance_balance) !== next.balance) setUser({ ...user, finance_balance: next.balance });
-  }, []);
+    if (!quiet.current) syncBalance(next.balance);
+  }, [syncBalance]);
   const refresh = useCallback(async () => {
     if (writing.current) return;
     const sequence = ++version.current;
@@ -52,25 +57,32 @@ export function useSoloTable(game: SoloGame) {
     timer = window.setTimeout(poll, 650);
     return () => { stopped = true; clearTimeout(timer); };
   }, [live, refresh]);
-  const act = async (body: Record<string, unknown>) => {
-    if (writing.current || !synced) return false;
+  /**
+   * 成功すると更新後の卓を返す（失敗・取り消しは null）。
+   * holdBalance を付けると、演出が終わって syncBalance を呼ぶまでヘッダーの残高を動かさない。
+   */
+  const act = async (body: Record<string, unknown>, { holdBalance = false } = {}): Promise<Table | null> => {
+    if (writing.current || !synced) return null;
     writing.current = true;
+    quiet.current = holdBalance;
     setBusy(true);
     setError('');
     const sequence = ++version.current;
     try {
-      accept(await api.post<Table>(url, body), sequence);
-      return true;
+      const next = await api.post<Table>(url, body);
+      accept(next, sequence);
+      return next;
     } catch (err) {
-      if (sequence !== version.current) return false;
+      if (sequence !== version.current) return null;
       writing.current = false;
       await refresh();
       if (sequence + 1 === version.current) setError(err instanceof Error ? err.message : '通信できませんでした。');
-      return false;
+      return null;
     } finally {
       writing.current = false;
+      quiet.current = false;
       setBusy(false);
     }
   };
-  return { table, clock, busy, locked: busy || !synced, error, refresh, act };
+  return { table, clock, busy, locked: busy || !synced, error, refresh, act, syncBalance };
 }

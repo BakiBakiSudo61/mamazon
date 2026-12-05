@@ -12,6 +12,8 @@ import {
   type BetRate, type Leverage, type MeltdownSpinWire, type MeltdownStats, type MeltdownSymbol,
 } from './meltdownSlot';
 import styles from './AllInMeltdown.module.css';
+import dock from '../ui/MobileDock.module.css';
+import { showOnPhone } from '../ui/showOnPhone';
 import { coinBurst, crackOn, cutIn, ensureCasinoFonts, flash, popText, shake } from '../fx/casinoFx';
 
 const columns = [0, 1, 2] as const;
@@ -420,13 +422,15 @@ export function AllInMeltdown({ storageKey }: { storageKey: string }) {
               <p className={styles.minimum}>最低BET {yen(minimumBet)}</p>
               {!!user && stake < minimumBet && <p className={styles.warning}>BETが {yen(minimumBet)} 以上になる割合を選んでください。</p>}
               {error && <p className={styles.warning} role="alert">{error}</p>}
-              {active ? (
-                <button type="button" onClick={() => round && finish(round)}><SkipForward size={17} aria-hidden="true" /> SKIP</button>
-              ) : (
-                <button type="button" className={styles.primary} disabled={!canPlay} onClick={(event) => void start(Math.round(performance.timeOrigin + event.timeStamp))}>
-                  <Play size={17} aria-hidden="true" /> {pending ? '抽選中…' : 'SPIN'}
-                </button>
-              )}
+              <div className={dock.bar} style={{ '--dock-bg': '#140606f2', '--dock-edge': 'linear-gradient(180deg, #ff5a3c, #4a1410)' } as CSSProperties}>
+                {active ? (
+                  <button type="button" onClick={() => round && finish(round)}><SkipForward size={17} aria-hidden="true" /> SKIP</button>
+                ) : (
+                  <button type="button" className={styles.primary} disabled={!canPlay} onClick={(event) => { showOnPhone(boardRef.current); void start(Math.round(performance.timeOrigin + event.timeStamp)); }}>
+                    <Play size={17} aria-hidden="true" /> {pending ? '抽選中…' : 'SPIN ' + yen(stake)}
+                  </button>
+                )}
+              </div>
             </section>
           )}
           {result && <SpinReceipt spin={result} />}

@@ -6,6 +6,8 @@ import { useUIStore } from '../../stores/uiStore';
 import { GameHeader } from '../../components/finance/ui/GameHeader';
 import { BetSelector } from '../../components/finance/ui/BetSelector';
 import { ResultBanner } from '../../components/finance/ui/ResultBanner';
+import dock from '../../components/finance/ui/MobileDock.module.css';
+import { showOnPhone } from '../../components/finance/ui/showOnPhone';
 import kit from '../../components/finance/ui/kit.module.css';
 import styles from './CasinoRoulette.module.css';
 
@@ -72,6 +74,7 @@ function Wheel({ rotation }: { rotation: number }) {
 }
 
 export function CasinoRoulette() {
+  const stageRef = useRef<HTMLElement>(null);
   const { user, fetchMe } = useAuthStore();
   const addToast = useUIStore((s) => s.addToast);
   const [amount, setAmount] = useState(1000);
@@ -126,7 +129,7 @@ export function CasinoRoulette() {
     <div className={`${kit.game} ${kit.gameWide}`}>
       <GameHeader icon={CircleDot} title="ルーレット" desc="ヨーロピアン（0が1つ）。0が出ると番号賭け以外は負けになります。" />
 
-      <section className={`${kit.panel} ${styles.stage}`} aria-label="ルーレット盤">
+      <section ref={stageRef} className={`${kit.panel} ${styles.stage}`} aria-label="ルーレット盤">
         <div className={styles.wheelWrap}>
           <div className={styles.pointer} aria-hidden="true" />
           <div className={`${styles.wheel} ${spinning ? styles.wheelSpinning : ''}`}>
@@ -212,9 +215,11 @@ export function CasinoRoulette() {
 
         <BetSelector value={amount} onChange={setAmount} presets={[500, 1000, 5000, 10000, 50000]} disabled={spinning} />
 
-        <button className={`${kit.primary} ${kit.block}`} onClick={spin} disabled={spinning || amount <= 0 || amount > balance}>
-          <RotateCw size={18} aria-hidden="true" />{spinning ? '回転中…' : `回す · ${selectedLabel} ×${multiplier}`}
-        </button>
+        <div className={dock.bar}>
+          <button className={`${kit.primary} ${kit.block}`} onClick={() => { showOnPhone(stageRef.current); void spin(); }} disabled={spinning || amount <= 0 || amount > balance}>
+            <RotateCw size={18} aria-hidden="true" />{spinning ? '回転中…' : `回す · ${selectedLabel} ×${multiplier}`}
+          </button>
+        </div>
       </section>
     </div>
   );

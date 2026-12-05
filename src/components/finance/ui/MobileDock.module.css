@@ -1,0 +1,19 @@
+/*
+ * 主ボタンの置き場（カジノ共通）。
+ * 広い画面では箱を作らず（display: contents）元の並びのまま。
+ * スマホでは画面の下に固定して、盤面を見ながら回す・配る・賭けるを押せるようにする。
+ * 台ごとの色は --dock-bg / --dock-edge で上書きできる。
+ */
+.bar { display: contents; }
+
+@media (max-width: 760px) {
+  .bar {
+    position: fixed; z-index: 40; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; gap: 8px;
+    padding: 8px; border-radius: 22px; border: 1px solid transparent;
+    background: linear-gradient(var(--dock-bg, #0c110ef2), var(--dock-bg, #0c110ef2)) padding-box, var(--dock-edge, linear-gradient(180deg, #8a7350, #2a3530)) border-box;
+    backdrop-filter: blur(10px); box-shadow: 0 -6px 30px #000a;
+  }
+  .bar > * { width: auto !important; min-width: 0; min-height: 52px; margin: 0 !important; }
+  :global(#finance-main):has(.bar) { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+}
