@@ -41,7 +41,10 @@ import { Wishlist } from './pages/Wishlist';
 import { Favorites } from './pages/Favorites';
 import { Collection } from './pages/Collection';
 import { AdminPage } from './pages/admin/AdminPage';
+import { gameKeys } from '../shared/pvpTables';
 import { takeCasinoRoomInvite } from './utils/casinoRoomInvite';
+
+const PvpTables = React.lazy(() => import('./pages/casino/PvpTables'));
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, initialized } = useAuthStore();
@@ -121,6 +124,13 @@ const AppRoutes: React.FC = () => {
       {/* Casino Nested Routes */}
       <Route path="/finance/casino" element={<RequireAuth><CasinoLayout /></RequireAuth>}>
         <Route index element={<CasinoLobby />} />
+        {gameKeys.map(game => (
+          <Route key={game} path={game} element={
+            <React.Suspense fallback={<p>卓を読み込み中…</p>}>
+              <PvpTables key={game} game={game} />
+            </React.Suspense>
+          } />
+        ))}
         <Route path="scratch" element={<Scratch />} />
         <Route path="mines" element={<CasinoMines />} />
         <Route path="crash" element={<CasinoCrash />} />

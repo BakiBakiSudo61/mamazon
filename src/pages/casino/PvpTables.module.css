@@ -1,0 +1,291 @@
+.table {
+  --accent: #e7b979;
+  --cover: url('../../assets/casino-cards/case-battle.webp');
+  max-width: 1000px;
+  margin: auto;
+  color: var(--f-text);
+}
+.table[data-game='liars-dice'] {
+  --cover: url('../../assets/casino-cards/liars-dice.webp');
+  --accent: #91e5cd;
+}
+.table[data-game='buckshot'] {
+  --cover: url('../../assets/casino-cards/buckshot.webp');
+  --accent: #a8caff;
+}
+.table h2,
+.table h3,
+.table p {
+  margin: 0;
+}
+.table h2 {
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  letter-spacing: -0.05em;
+  line-height: 1.2;
+}
+.table p {
+  line-height: 1.65;
+}
+.table small {
+  color: var(--f-muted);
+}
+.hero {
+  display: flex;
+  align-items: end;
+  min-height: clamp(190px, 24vw, 285px);
+  padding: clamp(18px, 4vw, 36px);
+  border: 1px solid var(--f-border);
+  border-radius: 20px;
+  background:
+    linear-gradient(90deg, #101714f5, #101714b8 55%, #10171424),
+    var(--cover) center/cover;
+}
+.hero div {
+  max-width: 440px;
+}
+.hero p {
+  margin-top: 10px;
+}
+.hero small,
+.title small {
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font: 700 0.8rem monospace;
+}
+.panes {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 14px;
+  margin: 16px 0;
+  align-items: start;
+}
+.panes section,
+.console,
+.result,
+.chat {
+  display: grid;
+  gap: 14px;
+  padding: clamp(15px, 2.5vw, 24px);
+  border: 1px solid var(--f-border);
+  border-radius: 15px;
+  background: var(--f-surface);
+}
+.table form,
+.table label {
+  display: grid;
+  gap: 8px;
+}
+.table label {
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.table input,
+.table select,
+.table button {
+  font: inherit;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--f-border-strong);
+  color: var(--f-text);
+  background: var(--f-surface-2);
+}
+.table button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.table button:hover:enabled {
+  border-color: var(--accent);
+}
+.table button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.table button.primary {
+  background: var(--accent);
+  color: #152019;
+}
+.table select {
+  color-scheme: dark;
+}
+.panes p,
+.console p,
+.chat li,
+.back {
+  font-size: 0.84rem;
+  color: var(--f-muted);
+}
+.title,
+.stageCaption,
+.hud,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.title,
+.stageCaption,
+.hud {
+  justify-content: space-between;
+}
+.title {
+  padding: 0 0 14px;
+}
+.title span,
+.stageCaption span {
+  color: var(--accent);
+  font-weight: 700;
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--f-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.poster {
+  min-height: 260px;
+  background: var(--cover) center/cover;
+}
+.stageCaption {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  padding: 20px 16px 10px;
+  background: linear-gradient(transparent, #07100edb);
+  pointer-events: none;
+}
+.message {
+  padding: 12px 2px;
+}
+.seats,
+.drops,
+.items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.seats > div,
+.drops > div {
+  display: grid;
+  padding: 12px;
+  gap: 3px;
+  border: 1px solid var(--f-border);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  background: var(--f-surface);
+}
+.seats [data-current='true'],
+.drops [data-rarity='legendary'] {
+  border-color: var(--accent);
+}
+.drops [data-rarity='epic'] {
+  border-color: #c399fb;
+}
+.drops [data-rarity='rare'] {
+  border-color: #84baff;
+}
+.prize small {
+  margin-inline-start: 1em;
+}
+.prize {
+  color: var(--accent);
+  font-weight: 700;
+  padding: 0 2px 10px;
+}
+.reelWindow {
+  min-width: 0;
+  overflow: hidden;
+}
+.reel {
+  display: flex;
+  transform: translateX(-300%);
+  animation: unroll 0.85s cubic-bezier(0.22, 0.6, 0.24, 1) both;
+}
+.reel strong {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+@keyframes unroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-300%);
+  }
+}
+.seats span,
+.drops span {
+  font-size: 0.83rem;
+  color: var(--accent);
+}
+.hud span,
+.items button {
+  display: grid;
+  gap: 4px;
+}
+.hud b {
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  align-items: end;
+}
+.items button {
+  font-size: 0.8rem;
+}
+.result {
+  border-color: var(--accent);
+}
+.chat {
+  margin: 14px 0;
+}
+.chat summary {
+  cursor: pointer;
+}
+.chat ul {
+  list-style: none;
+  padding: 0;
+  max-height: 160px;
+  overflow: auto;
+}
+.chat li {
+  overflow-wrap: anywhere;
+}
+.chat form {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.back {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--accent);
+}
+.table [role='alert'] {
+  padding: 10px;
+  color: #ffb6a7;
+}
+@media (max-width: 650px) {
+  .panes {
+    grid-template-columns: 1fr;
+  }
+  .hero p {
+    font-size: 0.85rem;
+  }
+  .seats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stageCaption {
+    font-size: 0.8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel {
+    animation: none;
+  }
+}

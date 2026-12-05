@@ -75,3 +75,7 @@ export default defineConfig([
 ### ひとり用カジノのデータベース
 
 クラッシュ、マインズ、シックボーを有効にするには、既存の users テーブルを用意した後、Worker のデプロイ前に `workers` で `npx wrangler d1 migrations apply arcademart --remote` を実行します。ローカルでは `--local` を使用します。クラッシュの未精算ラウンドは Worker の毎分の Cron Trigger とプレイ画面へのアクセス時に精算されます。
+
+### 3Dオンライン対戦のデプロイ
+
+ケースバトル、ライアーズダイス、バックショットの参加費と払い戻しには `workers/migrations/0002_pvp_escrow.sql` を使用します。`workers` ディレクトリで `npx wrangler d1 migrations apply arcademart --remote` を実行し、`PVP_TABLES` を含む Worker、フロントエンドの順にデプロイしてください。ローカル検証は `--local` で行えます。

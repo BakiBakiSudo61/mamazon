@@ -1,3 +1,5 @@
+import { gameKeys } from './pvpTables';
+
 export const roomCapacity = 4;
 export const maxPracticeBots = roomCapacity - 1;
 export const roomCodePattern = /^[A-F0-9]{16}$/;
@@ -5,7 +7,10 @@ export const onlineBlackjackPath = '/finance/casino/blackjack/online';
 export const diceDuelPath = '/finance/casino/dice-duel';
 export const antiFairplayPokerPath = '/finance/casino/anti-fairplay-poker';
 export const blindBidPath = '/finance/casino/blind-bid';
-export const casinoInvitePaths = [onlineBlackjackPath, diceDuelPath, antiFairplayPokerPath, blindBidPath];
+export const casinoInvitePaths = [
+  ...gameKeys.map(game => '/finance/casino/' + game),
+  onlineBlackjackPath, diceDuelPath, antiFairplayPokerPath, blindBidPath,
+];
 export const blackjackRoomsApi = '/finance/online-blackjack/rooms';
 export const diceDuelRoomsApi = '/finance/dice-duel/rooms';
 export const antiFairplayPokerRoomsApi = '/finance/anti-fairplay-poker/rooms';
