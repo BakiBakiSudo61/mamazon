@@ -1,54 +1,67 @@
-import { type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCw } from 'lucide-react';
+import { RotateCw, Volume2, VolumeX } from 'lucide-react';
+import { ensureCasinoFonts, useCasinoSound } from '../../components/finance/fx/casinoFx';
 import { fmtX, limits, money, type Round } from '../../../shared/soloCasino';
 import s from './SoloTables.module.css';
 
+/** 見出し。ゲーム名・ひとこと説明・効果音の切り替え */
 export function TableIntro({ name, english, children }: { name: string; english: string; children: ReactNode }) {
-  return <header className={s.intro}><div><span lang="en">{english}</span><h2>{name}</h2></div><p>{children}</p></header>;
+  const [soundOn, toggleSound] = useCasinoSound();
+  useEffect(ensureCasinoFonts, []);
+  return <header className={s.intro}>
+    <div className={s.introTitle}><span lang="en">{english}</span><h2>{name}</h2><p>{children}</p></div>
+    <button type="button" className={s.sound} aria-pressed={soundOn} onClick={toggleSound}>
+      {soundOn ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}効果音 {soundOn ? 'ON' : 'OFF'}
+    </button>
+  </header>;
 }
+
 export function TableMessage({ error, refresh }: { error: string; refresh: () => void }) {
   if (!error) return null;
-  return <div className={s.error} role="alert">{error}<button onClick={refresh}><RotateCw size={15} />再読み込み</button></div>;
+  return <div className={s.error} role="alert">{error}<button type="button" onClick={refresh}><RotateCw size={15} aria-hidden="true" />再読み込み</button></div>;
 }
+
 export function TableFoot() {
   return <footer className={s.foot}><span>架空のゲーム内残高を使用 · 1回の総配当上限 {money(limits.payout)} · 利益に累進課税</span><Link to="/finance/casino#casino-solo">ゲーム一覧へ</Link></footer>;
 }
-export function Settlement({ round }: { round?: Round | null }) {
+
+/** 決着したラウンドの結果。払い戻し・収支・税をまとめて見せる */
+export function Result({ round, label, detail }: { round?: Round | null; label: string; detail?: ReactNode }) {
   if (!round || round.status === 'active') return null;
-  return <div role="status" className={s.settlement} data-win={round.payout > 0}>
-    <span>{round.payout ? '払い戻し' : 'ラウンド終了'}</span><strong>{money(round.payout)}</strong>
-    {round.tax > 0 && <small>税額 {money(round.tax)} 控除済み</small>}</div>;
+  const net = round.payout - round.stake;
+  const tone = net > 0 ? 'win' : net === 0 ? 'even' : 'lose';
+  return <div role="status" className={s.result} data-tone={tone}>
+    <div className={s.resultHead}><b>{label}</b>{detail && <span>{detail}</span>}</div>
+    <dl>
+      <div><dt>払い戻し</dt><dd>{money(round.payout)}</dd></div>
+      <div><dt>収支</dt><dd data-net={tone}>{net > 0 ? '+' : net < 0 ? '−' : '±'}{money(Math.abs(net))}</dd></div>
+      {round.tax > 0 && <div><dt>税（控除済み）</dt><dd>{money(round.tax)}</dd></div>}
+    </dl>
+  </div>;
 }
-export function CrashTrail({ multiple, elapsed }: { multiple: number; elapsed: number }) {
-  // Keep the axes stable in the opening seconds, then widen the visible time window.
-  const seconds = Math.max(0, elapsed / 1000);
-  const span = Math.max(12, seconds);
-  const top = Math.max(2.1, multiple / 100 * 1.1);
-  const pts = Array.from({ length: 65 }, (_, i) => {
-    const t = seconds * i / 64;
-    const x = 14 + 570 * t / span;
-    const y = 146 - 126 * (Math.exp(0.06 * t) - 1) / (top - 1);
-    return [x, Math.max(8, y)];
-  });
-  const line = pts.map(p => p.join(',')).join(' ');
-  const [x, y] = pts[64];
-  return <svg className={s.chart} viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">
-    {[32,70,108,146].map(h => <line key={h} x1="0" x2="600" y1={h} y2={h} stroke="white" strokeOpacity=".11" strokeDasharray="3 7" />)}
-    <polygon points={'14,146 ' + line + ' ' + x + ',146'} fill="rgb(255 153 69 / .17)" />
-    <polyline points={line} fill="none" stroke="#ffd19c" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-    <circle cx={x} cy={y} r="5" fill="#fff3d9" />
-  </svg>;
+
+/** クラッシュの直近の墜落倍率（新しい順） */
+export function CrashHistory({ rounds }: { rounds: Round[] }) {
+  return <section className={s.history} aria-label="直近の墜落倍率">
+    <h3>直近の墜落倍率</h3>
+    {rounds.length ? <ol>{rounds.map(r => {
+      const peak = r.peak ?? 100;
+      const tier = peak >= 1000 ? 'mega' : peak >= 200 ? 'good' : 'bad';
+      return <li key={r.id} data-tier={tier}>{fmtX(peak)}</li>;
+    })}</ol> : <small>最初のラウンド後に表示されます。</small>}
+  </section>;
 }
-export function History({ rounds, dice }: { rounds: Round[]; dice?: boolean }) {
-  return <section className={s.history}><h3>{dice ? '直近の出目' : '直近のクラッシュ倍率'}</h3><div>
-    {!rounds.length && <small>最初のラウンド後に表示されます。</small>}
-    {rounds.map(r => {
-      if (!dice) return <span key={r.id} data-good={(r.peak ?? 0) >= 200}>{fmtX(r.peak ?? 100)}</span>;
-      const faces = r.dice!;
-      const sum = faces.reduce((a,b) => a+b, 0);
-      const kind = faces.every(n => n === faces[0]) ? 'ゾロ目' : sum <= 10 ? '小' : '大';
-      return <span key={r.id} data-kind={kind} title={faces.join(' · ')}>{sum} {kind}</span>;
-    })}
-  </div></section>;
+
+/** シックボーの直近の出目（新しい順） */
+export function DiceHistory({ rounds }: { rounds: Round[] }) {
+  return <section className={s.history} aria-label="直近の出目">
+    <h3>直近の出目</h3>
+    {rounds.length ? <ol>{rounds.map(r => {
+      const faces = r.dice ?? [];
+      const sum = faces.reduce((a, b) => a + b, 0);
+      const kind = faces.length && faces.every(n => n === faces[0]) ? 'ゾロ目' : sum <= 10 ? '小' : '大';
+      return <li key={r.id} data-kind={kind}><b>{sum}</b>{kind}<small>{faces.join('·')}</small></li>;
+    })}</ol> : <small>最初のラウンド後に表示されます。</small>}
+  </section>;
 }
