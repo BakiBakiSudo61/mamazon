@@ -1,0 +1,92 @@
+.game { --accent: #ffc391; max-width: 1040px; margin: auto; color: var(--f-text); }
+.crash { --row: 0%; }
+.mines { --row: 50%; --accent: #82e3b8; }
+.sic { --row: 100%; --accent: #f5cb9a; }
+.game button, .game input, .game select { font: inherit; }
+.game button { cursor: pointer; }
+.game button:disabled { cursor: default; }
+.intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin: 5px 0 22px; }
+.intro h2 { margin: 4px 0 0; font-size: clamp(1.8rem, 4vw, 2.8rem); letter-spacing: -.055em; line-height: 1.12; }
+.intro span { color: var(--accent); font: 600 .75rem/1.2 monospace; letter-spacing: .15em; text-transform: uppercase; }
+.intro p, .controls p, .foot, .history small { color: var(--f-muted); font-size: .83rem; line-height: 1.65; }
+.intro p, .controls p { margin: 0; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); align-items: start; gap: 16px; }
+.play, .controls { display: grid; gap: 13px; min-width: 0; }
+.controls, .board, .history { padding: clamp(14px, 2.3vw, 22px); border-radius: 17px; background: var(--f-surface); border: 1px solid var(--f-border); }
+.controls { gap: 18px; }
+.controls h3, .history h3 { font-size: .88rem; margin: 0; }
+.field { display: grid; gap: 6px; font-weight: 650; font-size: .85rem; }
+.field input, .field select { width: 100%; min-height: 44px; padding: 7px 12px; color-scheme: dark; background: var(--f-surface-2); border: 1px solid var(--f-border-strong); border-radius: 8px; color: var(--f-text); }
+.controls small, .board small, .metrics small { color: var(--f-muted); font-size: .76rem; }
+.action { display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 52px; background: var(--accent); color: #171c18; border: 0; border-radius: 12px; font-weight: 760 !important; }
+.action:hover:enabled { filter: brightness(1.08); }
+.action:disabled { opacity: .46; }
+.action svg { width: 20px; }
+.flight, .minefield, .diceTable { position: relative; isolation: isolate; overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 45%, #17201c); border-radius: 18px; }
+.art { z-index: -2; position: absolute; inset: 0; background: #141c16 url('../../assets/solo-casino.webp') center var(--row) / 100% 300% no-repeat; }
+.flight { height: clamp(255px, 34vw, 365px); }
+.flight .art::after, .minefield .art::after, .diceTable .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0305041c, #06080742 40%, #050704bd); }
+.readout { position: absolute; top: 9%; left: 6%; display: grid; gap: 3px; }
+.readout span, .mineSummary, .diceTable > strong { color: #fff2d9; font-size: .86rem; letter-spacing: .04em; font-weight: 750; }
+.readout strong { font: 680 clamp(2.7rem, 6vw, 5rem)/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.05em; color: #fff3e2; text-shadow: 0 3px 20px #1d0c00; }
+.flight[data-lost=true] .readout strong { color: #ffa38a; }
+.chart { position: absolute; left: 3%; bottom: 28px; width: 94%; height: 52%; }
+.axis { position: absolute; bottom: 10px; left: 5%; right: 5%; display: flex; justify-content: space-between; font: .72rem monospace; color: #ecd9c7; }
+.history { padding: 14px 16px; }
+.history > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.history span { padding: 4px 8px; color: #ffc4b6; background: #4c342e; font-size: .76rem; font-weight: 700; border-radius: 5px; }
+.history span[data-good=true], .history span[data-kind="小"] { color: #a9eed1; background: #223f33; }
+.history span[data-kind="ゾロ目"] { color: #ffe29d; background: #4b4028; }
+.minefield { padding: 16px; }
+.mineSummary { display: flex; justify-content: space-between; max-width: 400px; margin: auto; }
+.mineSummary span { display: inline-flex; align-items: center; gap: 5px; }
+.grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: clamp(4px,1vw,9px); margin: 16px auto; max-width: 365px; }
+.tile { display: grid; place-items: center; aspect-ratio: 1.15; border: 1px solid #57796a; border-radius: 10px; color: #87ae9c; background: linear-gradient(145deg,#344e43,#172f27); box-shadow: inset 0 -4px 0 #0b221aad; }
+.tile:hover:enabled { border-color: #c4ffe2; background: #365d4c; }
+.tile[data-kind=gem] { color: #a5ffdc; background: radial-gradient(ellipse at top,#437962,#12392a); }
+.tile[data-kind=gem] svg { filter: drop-shadow(0 0 5px #44fcbd80); animation: uncover .27s ease-out; }
+.tile[data-kind=bomb] { color: #d4b7a2; background: #342d28; }
+.tile[data-hit=true] { color: #ffe4d4; background: #8b3e29; border-color: #ffa27d; }
+.mineStatus { text-align: center; color: #e6f6eb; font-size: .78rem; }
+.metrics, .tools, .chips, .tabs { display: flex; gap: 8px; }
+.metrics > div { flex: 1; display: grid; gap: 3px; }
+.metrics b { color: var(--accent); font-variant-numeric: tabular-nums; }
+.settlement, .error, .lastHits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 15px; padding: 11px 16px; border: 1px solid var(--f-border); border-radius: 10px; background: var(--f-surface); font-size: .83rem; }
+.settlement strong { margin-left: auto; font-size: 1.15rem; }
+.settlement[data-win=true] { border-color: #498266; color: #b8f8d6; }
+.error { margin-top: 12px; border-color: #936952; color: #ffccbc; }
+.error button { display: inline-flex; gap: 4px; align-items: center; padding: 8px; color: inherit; background: transparent; border: none; text-decoration: underline; }
+.foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 16px 0 0; font-size: .72rem; }
+.foot a { color: var(--accent); }
+.diceTable { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: clamp(160px, 21vw, 225px); }
+.dice { display: flex; gap: clamp(12px, 2vw, 24px); }
+.die { position: relative; display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr); width: clamp(45px,6.2vw,72px); aspect-ratio: 1; box-sizing: content-box; padding: 6px; border-radius: 16%; border: 1px solid #fff0d8; color: #4f3730; background: linear-gradient(135deg,#fff8eb,#efd9b4); box-shadow: inset -3px -4px 2px #bc9b76, 0 7px 10px #160a0a80; }
+.die i[data-on=true] { width: 73%; height: 73%; place-self: center; background: #342c29; border-radius: 100%; }
+.die[data-red=true] i[data-on=true] { background: #b8322c; }
+.die b { position: absolute; inset: 0; display: grid; place-items: center; }
+.dice[data-roll=true] .die { animation: tumble .48s ease-out both; }
+.dice[data-roll=true] .die:nth-child(2) { animation-delay: .06s; }
+.dice[data-roll=true] .die:nth-child(3) { animation-delay: .12s; }
+.board { display: grid; gap: 12px; }
+.tabs, .chips, .tools { flex-wrap: wrap; }
+.tabs button, .chips button, .tools button { min-height: 40px; padding: 6px 10px; border: 1px solid var(--f-border-strong); border-radius: 8px; color: var(--f-text); background: var(--f-surface-2); font-size: .8rem; }
+.tabs button[aria-pressed=true], .chips button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #49392b; }
+.chips button { border-radius: 30px; min-width: 50px; font-variant-numeric: tabular-nums; }
+.tools button { display: flex; align-items: center; gap: 4px; }
+.tools button:disabled { opacity: .4; }
+.spots { display: grid; grid-template-columns: repeat(auto-fit,minmax(70px,1fr)); gap: 6px; }
+.spots button { display: grid; align-content: center; gap: 2px; min-height: 68px; padding: 5px; border: 1px solid #786044; border-radius: 8px; color: #f7e8cd; background: #3b3029; }
+.spots button[data-staked=true], .spots button[data-win=true] { border-color: #edd59c; background: #54402c; }
+.spots em { color: #ffdf9c; font-size: .74rem; font-style: normal; }
+.ticket { display: grid; gap: 5px; }
+.ticket > div { display: flex; justify-content: space-between; font-size: .82rem; }
+.ticket > div:last-child { border-top: 1px solid var(--f-border); padding-top: 8px; font-size: 1rem; }
+@keyframes tumble { from { transform: translateY(-22px) rotate(-50deg) scale(.86); } 65% { transform: translateY(3px) rotate(7deg); } to { transform: none; } }
+@keyframes uncover { from { transform: scale(.65); } to { transform: none; } }
+@media (max-width: 720px) {
+  .layout { grid-template-columns: 1fr; }
+  .intro { display: grid; gap: 6px; margin-bottom: 14px; }
+  .minefield { padding: 13px; }
+  .controls { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .dice[data-roll=true] .die, .tile[data-kind=gem] svg { animation: none; } }

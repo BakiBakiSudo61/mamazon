@@ -32,6 +32,9 @@ import { CasinoOnlineBlackjack } from './pages/casino/CasinoOnlineBlackjack';
 import { CasinoDiceDuel } from './pages/casino/CasinoDiceDuel';
 import { CasinoAntiFairplayPoker } from './pages/casino/CasinoAntiFairplayPoker';
 import { CasinoBlindBid } from './pages/casino/CasinoBlindBid';
+import { CasinoMines } from './pages/casino/CasinoMines';
+import { CasinoCrash } from './pages/casino/CasinoCrash';
+import { CasinoSicBo } from './pages/casino/CasinoSicBo';
 import { CasinoLottery } from './pages/casino/CasinoLottery';
 import { MarketPage } from './pages/MarketPage';
 import { Wishlist } from './pages/Wishlist';
@@ -119,6 +122,9 @@ const AppRoutes: React.FC = () => {
       <Route path="/finance/casino" element={<RequireAuth><CasinoLayout /></RequireAuth>}>
         <Route index element={<CasinoLobby />} />
         <Route path="scratch" element={<Scratch />} />
+        <Route path="mines" element={<CasinoMines />} />
+        <Route path="crash" element={<CasinoCrash />} />
+        <Route path="sic-bo" element={<CasinoSicBo />} />
         <Route path="highlow" element={<CasinoHighLow />} />
         <Route path="slots" element={<CasinoSlots />} />
         <Route path="slots/:machine" element={<CasinoSlots />} />

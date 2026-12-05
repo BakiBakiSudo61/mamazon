@@ -71,3 +71,7 @@ export default defineConfig([
   },
 ])
 ```
+
+### ひとり用カジノのデータベース
+
+クラッシュ、マインズ、シックボーを有効にするには、既存の users テーブルを用意した後、Worker のデプロイ前に `workers` で `npx wrangler d1 migrations apply arcademart --remote` を実行します。ローカルでは `--local` を使用します。クラッシュの未精算ラウンドは Worker の毎分の Cron Trigger とプレイ画面へのアクセス時に精算されます。
