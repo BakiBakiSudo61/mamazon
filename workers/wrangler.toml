@@ -74,3 +74,11 @@ local_protocol = "http"
 
 [triggers]
 crons = ["* * * * *"]
+
+[[durable_objects.bindings]]
+name = "PVP_TABLES"
+class_name = "PvpTable"
+
+[[migrations]]
+tag = "casino-pvp-tables-v1"
+new_sqlite_classes = ["PvpTable"]

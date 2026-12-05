@@ -1,0 +1,655 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Copy, UsersRound, Bot, Check, ArrowRight } from 'lucide-react';
+import { api, BASE_URL } from '../../api/client';
+import { useAuthStore } from '../../stores/authStore';
+import type { User } from '../../types';
+import { roomCodePattern } from '../../../shared/casinoRooms';
+import {
+  caseItemNames,
+  boxNames,
+  boxPrices,
+  itemEffects,
+  itemNames,
+  type BoxType,
+  type GameKey,
+  type GameMove,
+} from '../../../shared/pvpTables';
+import type { TableSnapshot } from '../../../shared/pvpRoom';
+import styles from './PvpTables.module.css';
+
+const Stage = lazy(() => import('./PvpStage'));
+const info = {
+  'case-battle': {
+    title: 'ケースバトル',
+    english: 'Case Battle',
+    rule: '同じケースを一斉に開封。合計価値が最高の席が全アイテムの価値を獲得します。同点なら山分けです。',
+  },
+  'liars-dice': {
+    title: 'ライアーズダイス',
+    english: 'Liar’s Dice',
+    rule: '自分の出目だけを見て、卓全体にある目の個数を宣言。レイズかダウトを選び、最後の1人を目指します。1も通常の目として数えます。',
+  },
+  buckshot: {
+    title: 'バックショット',
+    english: 'Buckshot',
+    rule: '有効・空のパルスの残数を読み、自分か相手を選択。自分に空パルスなら続けて行動できます。ライフが残った最後の1人が勝者です。',
+  },
+};
+const money = (n: number) => n.toLocaleString('ja-JP') + ' pt';
+const errorText = (e: unknown) => (e instanceof Error ? e.message : '通信に失敗しました。');
+const endpoint = (game: GameKey) => '/finance/pvp/' + game;
+
+function Entrance({ game, open }: { game: GameKey; open: (code: string) => void }) {
+  const [capacity, setCapacity] = useState(2);
+  const [fee, setFee] = useState(100);
+  const [box, setBox] = useState<BoxType>('street');
+  const [count, setCount] = useState(3);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api.post<TableSnapshot>(endpoint(game), {
+        capacity,
+        fee,
+        boxType: box,
+        boxCount: count,
+      });
+      open(r.code);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={styles.entry}>
+      <header className={styles.hero}>
+        <div>
+          <small>{info[game].english}</small>
+          <h2>{info[game].title}</h2>
+          <p>{info[game].rule}</p>
+        </div>
+      </header>
+      <div className={styles.panes}>
+        <section>
+          <h3>卓を作る</h3>
+          <label>
+            参加人数
+            <select value={capacity} onChange={(e) => setCapacity(+e.target.value)}>
+              {[2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  {n}人
+                </option>
+              ))}
+            </select>
+          </label>
+          {game === 'case-battle' ? (
+            <>
+              <label>
+                ケース
+                <select value={box} onChange={(e) => setBox(e.target.value as BoxType)}>
+                  {(Object.keys(boxPrices) as BoxType[]).map((k) => (
+                    <option key={k} value={k}>
+                      {boxNames[k]} · {money(boxPrices[k])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                開封数
+                <select value={count} onChange={(e) => setCount(+e.target.value)}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}箱
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : (
+            <label>
+              参加費（pt）
+              <input
+                type="number"
+                min="0"
+                max="100000"
+                step="1"
+                value={fee}
+                onChange={(e) => setFee(+e.target.value)}
+              />
+            </label>
+          )}
+          <button
+            className={styles.primary}
+            disabled={busy || !Number.isInteger(fee) || fee < 0 || fee > 100000}
+            onClick={create}
+          >
+            <UsersRound size={17} /> 卓を作る · {money(game === 'case-battle' ? boxPrices[box] * count : fee)}
+          </button>
+          <p>全員の準備完了で開始。Botを補充した卓は残高を使わず練習できます。</p>
+        </section>
+        <section>
+          <h3>招待された方</h3>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (roomCodePattern.test(code)) open(code);
+              else setError('16桁の招待コードを入力してください。');
+            }}
+          >
+            <label>
+              招待コード
+              <input
+                placeholder="16桁のコード"
+                value={code}
+                maxLength={16}
+                onChange={(e) => setCode(e.target.value.trim().toUpperCase())}
+              />
+            </label>
+            <button>
+              卓を開く <ArrowRight size={16} />
+            </button>
+          </form>
+        </section>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function CaseResults({ room }: { room: TableSnapshot }) {
+  const game = room.view!;
+  const catalog = caseItemNames[room.settings.boxType];
+  return (
+    <section className={styles.drops} aria-label="開封結果" aria-live="polite">
+      {game.players.map((player) => (
+        <div key={player.seat} data-rarity={player.drop?.rarity}>
+          <small>{room.seats.find((s) => s.seat === player.seat)?.name}</small>
+          {player.drop ? (
+            <div className={styles.reelWindow}>
+              <div key={game.round} className={styles.reel}>
+                {[0, 1, 2].map((i) => (
+                  <strong aria-hidden="true" key={i}>
+                    {catalog[(i + game.round + player.seat) % catalog.length]}
+                  </strong>
+                ))}
+                <strong>{player.drop.name}</strong>
+              </div>
+            </div>
+          ) : (
+            <strong>開封待ち</strong>
+          )}
+          <span>{player.drop ? money(player.drop.value) : '—'}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function MovePanel({
+  r,
+  send,
+  target,
+  setTarget,
+  blocked,
+}: {
+  r: TableSnapshot;
+  send: (m: GameMove) => void;
+  target: number;
+  setTarget: (n: number) => void;
+  blocked: boolean;
+}) {
+  const g = r.view!;
+  const [face, setFace] = useState(g.bid?.face ?? 1);
+  const [count, setCount] = useState(g.bid?.count ?? 1);
+  const own = g.players.find((p) => p.seat === r.me);
+  const mine = g.stage === 'turn' && g.turn === r.me;
+  if (r.game === 'liars-dice') {
+    const total = g.players.reduce((sum, p) => sum + p.diceCount, 0);
+    const legal = !g.bid || count > g.bid.count || (count === g.bid.count && face > g.bid.face);
+    return (
+      <section className={styles.console}>
+        <div className={styles.hud}>
+          <span>
+            あなたの出目 <b>{own?.dice?.join(' · ') || '—'}</b>
+          </span>
+          <span>
+            現在の宣言 <b>{g.bid ? g.bid.face + 'の目が' + g.bid.count + '個以上' : 'まだありません'}</b>
+          </span>
+        </div>
+        {mine && (
+          <div className={styles.actions}>
+            <label>
+              出目
+              <select value={face} onChange={(e) => setFace(+e.target.value)}>
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              個数
+              <select value={count} onChange={(e) => setCount(+e.target.value)}>
+                {Array.from({ length: total }, (_, i) => (
+                  <option key={i}>{i + 1}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              className={styles.primary}
+              disabled={blocked || !legal}
+              onClick={() => send({ action: 'bid', face, count })}
+            >
+              宣言する
+            </button>
+            <button disabled={blocked || !g.bid} onClick={() => send({ action: 'doubt' })}>
+              ダウト
+            </button>
+          </div>
+        )}
+      </section>
+    );
+  }
+  const alive = g.players.filter((p) => p.life > 0);
+  return (
+    <section className={styles.console}>
+      <div className={styles.hud}>
+        <span>
+          残り{' '}
+          <b>
+            有効 {g.charges?.live ?? 0} / 空 {g.charges?.blank ?? 0}
+          </b>
+        </span>
+        <span>
+          進行方向 <b>{g.direction > 0 ? '時計回り' : '反時計回り'}</b>
+        </span>
+        {g.peek !== null && (
+          <span>
+            次のパルス <b>{g.peek ? '有効' : '空'}</b>
+          </span>
+        )}
+        {g.boosted && <span>増幅中</span>}
+      </div>
+      {mine && (
+        <>
+          <div className={styles.actions}>
+            <label>
+              対象
+              <select value={target} onChange={(e) => setTarget(+e.target.value)}>
+                {alive.map((p) => (
+                  <option key={p.seat} value={p.seat}>
+                    {r.seats.find((s) => s.seat === p.seat)?.name}
+                    {p.seat === r.me ? '（自分）' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className={styles.primary}
+              disabled={blocked}
+              onClick={() => send({ action: 'pulse', target })}
+            >
+              パルスを放つ
+            </button>
+          </div>
+          <div className={styles.items}>
+            {own?.items?.map((item, i) => (
+              <button
+                key={i}
+                disabled={
+                  blocked ||
+                  (item === 'jammer' && target === r.me) ||
+                  (item === 'heal' && own.life >= 3) ||
+                  (item === 'boost' && g.boosted)
+                }
+                onClick={() => send({ action: 'item', item, target })}
+              >
+                <b>{itemNames[item]}</b>
+                <small>{itemEffects[item]}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => void }) {
+  const path = endpoint(game) + '/' + code;
+  const [room, setRoom] = useState<TableSnapshot | null>(null);
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [copied, setCopied] = useState(false);
+  const [target, setTarget] = useState(-1),
+    [text, setText] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const [offset, setOffset] = useState(0);
+  const pending = useRef(false);
+  const balance = useAuthStore((s) => s.user?.finance_balance);
+  const accept = useCallback((r: TableSnapshot) => {
+    const received = Date.now();
+    setOffset(r.serverTime - received);
+    setNow(received);
+    setRoom((prev) => (prev && prev.revision > r.revision ? prev : r));
+  }, []);
+  const me = room?.me;
+  useEffect(() => {
+    let closed = false,
+      socket: WebSocket | undefined;
+    let retry: ReturnType<typeof setTimeout>;
+    async function sync() {
+      try {
+        const r = await api.get<TableSnapshot>(path);
+        if (!closed) accept(r);
+      } catch (e) {
+        if (!closed) setError(errorText(e));
+      }
+    }
+    function connect() {
+      if (me === undefined || me < 0 || closed) return;
+      const url = new URL(BASE_URL + path + '/stream', window.location.href);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      try {
+        socket = new WebSocket(url);
+      } catch {
+        retry = setTimeout(connect, 2200);
+        return;
+      }
+      socket.onmessage = (e) => {
+        if (!closed) accept(JSON.parse(e.data) as TableSnapshot);
+      };
+      socket.onclose = () => {
+        if (!closed) retry = setTimeout(connect, 2200);
+      };
+    }
+    void sync();
+    connect();
+    const fallback = setInterval(() => {
+      if (socket?.readyState !== WebSocket.OPEN && !document.hidden) void sync();
+    }, 2600);
+    return () => {
+      closed = true;
+      clearInterval(fallback);
+      clearTimeout(retry);
+      socket?.close();
+    };
+  }, [path, me, accept]);
+  useEffect(() => {
+    if (room?.status !== 'playing') return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [room?.status]);
+  useEffect(() => {
+    if (me === undefined || me < 0 || room?.practice || !['playing', 'finished'].includes(room?.status ?? ''))
+      return;
+    let active = true;
+    void api
+      .get<User>('/auth/me')
+      .then((u) => {
+        if (active) useAuthStore.getState().setUser(u);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [me, room?.status, room?.practice]);
+  async function action(type: string, extra: Record<string, unknown> = {}) {
+    if (pending.current || !room) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api.post<TableSnapshot>(path, { action: type, sequence: room.sequence, ...extra });
+      if (type === 'leave') exit();
+      else accept(r);
+      if (type === 'chat') setText('');
+    } catch (e) {
+      setError(errorText(e));
+      try {
+        accept(await api.get<TableSnapshot>(path));
+      } catch {
+        /* keep the action error */
+      }
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  if (!room)
+    return (
+      <div>
+        <p role="status">{error || '卓に接続中…'}</p>
+        <button onClick={exit}>卓の一覧へ</button>
+      </div>
+    );
+  const r = room,
+    g = r.view,
+    self = r.seats.find((p) => p.seat === r.me);
+  const chosen = g?.players.some((p) => p.life > 0 && p.seat === target)
+    ? target
+    : (g?.players.find((p) => p.life > 0 && p.seat !== r.me)?.seat ?? r.me);
+  const sec = Math.max(0, Math.ceil(((g?.dueAt ?? 0) - now - offset) / 1000));
+  return (
+    <>
+      <header className={styles.title}>
+        <div>
+          <small>{info[game].english}</small>
+          <h2>{info[game].title}</h2>
+        </div>
+        <span>{r.practice ? 'Bot練習' : money(r.settings.fee) + ' / 人'}</span>
+      </header>
+      <div className={styles.stage}>
+        <Suspense fallback={<div className={styles.poster} />}>
+          <Stage game={game} view={g} seats={r.settings.capacity} mySeat={r.me} target={chosen} />
+        </Suspense>
+        <div className={styles.stageCaption}>
+          <strong>
+            {r.status === 'waiting'
+              ? '参加者を待っています'
+              : r.status === 'finished'
+                ? '対戦終了'
+                : g
+                  ? g.round
+                    ? 'ラウンド ' + g.round
+                    : '開封待ち'
+                  : r.status === 'reserving'
+                    ? '参加費を確保中…'
+                    : '精算中…'}
+          </strong>
+          {r.status === 'playing' && (
+            <span>
+              {g?.stage === 'turn' && g.turn != null
+                ? g.turn === r.me
+                  ? 'あなたの手番'
+                  : r.seats.find((s) => s.seat === g.turn)?.name + 'の手番'
+                : g?.stage === 'reveal'
+                  ? '次のラウンドまで'
+                  : '次の公開まで'}{' '}
+              · {sec}秒
+            </span>
+          )}
+        </div>
+      </div>
+      <p className={styles.message} role="status">
+        {r.notice || g?.message || info[game].rule}
+      </p>
+      <div className={styles.seats}>
+        {r.seats.map((p) => {
+          const player = g?.players.find((s) => s.seat === p.seat);
+          return (
+            <div key={p.seat} data-current={g?.stage === 'turn' && g.turn === p.seat}>
+              <small>
+                席 {p.seat + 1} {p.seat === r.host ? '· ホスト' : ''}
+              </small>
+              <strong>
+                {p.name}
+                {p.seat === r.me ? '（あなた）' : ''}
+              </strong>
+              <span>
+                {r.status === 'waiting'
+                  ? p.ready
+                    ? '準備完了'
+                    : '待機中'
+                  : game === 'case-battle'
+                    ? money(player?.score ?? 0)
+                    : game === 'liars-dice'
+                      ? 'ダイス ' + (player?.diceCount ?? 0) + '個'
+                      : 'ライフ ' + (player?.life ?? 0)}
+              </span>
+              {game === 'liars-dice' && (g?.stage === 'reveal' || g?.stage === 'finished') && (
+                <b>{player?.dice?.join(' · ')}</b>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {r.status === 'waiting' && (
+        <section className={styles.console}>
+          <div className={styles.hud}>
+            <span>
+              招待コード <b>{code}</b>
+            </span>
+            <button
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(location.href);
+                  setCopied(true);
+                } catch {
+                  setError('上の招待コードを友達に共有してください。');
+                }
+              }}
+            >
+              <Copy size={15} />
+              {copied ? 'コピー済み' : '招待リンク'}
+            </button>
+          </div>
+          <p>
+            {r.practice
+              ? '練習卓です。参加費と賞金は練習ポイントです。'
+              : '全員の準備完了と同時に参加費を確保します。'}{' '}
+            {game === 'case-battle' && boxNames[r.settings.boxType] + ' × ' + r.settings.boxCount + '箱'} ·
+            残高 {money(Number(balance ?? 0))}
+          </p>
+          <div className={styles.actions}>
+            {!self ? (
+              <button
+                className={styles.primary}
+                disabled={busy || r.seats.length >= r.settings.capacity}
+                onClick={() => action('join')}
+              >
+                この卓に参加
+              </button>
+            ) : (
+              <>
+                <button className={styles.primary} disabled={busy} onClick={() => action('ready')}>
+                  <Check size={16} />
+                  {self.ready
+                    ? '準備を解除'
+                    : r.practice
+                      ? '練習の準備完了'
+                      : money(r.settings.fee) + 'で準備完了'}
+                </button>
+                {r.me === r.host && r.seats.length < r.settings.capacity && (
+                  <button disabled={busy} onClick={() => action('bots')}>
+                    <Bot size={16} /> 空席をBotで補充
+                  </button>
+                )}
+                <button disabled={busy} onClick={() => action('leave')}>
+                  退室
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+      {g && (
+        <p className={styles.prize}>
+          {r.practice ? '練習賞金' : '賞金'} ·{' '}
+          {money(
+            game === 'case-battle'
+              ? g.players.reduce((sum, p) => sum + p.score, 0)
+              : r.settings.fee * r.seats.length,
+          )}
+          {!r.practice && balance != null && <small>残高 {money(Number(balance))}</small>}
+        </p>
+      )}
+      {g && game === 'case-battle' && <CaseResults room={r} />}
+      {g && game !== 'case-battle' && r.status === 'playing' && (
+        <MovePanel
+          key={g.round + '-' + g.event.id}
+          r={r}
+          send={(move) => void action('move', { move })}
+          blocked={busy}
+          target={chosen}
+          setTarget={setTarget}
+        />
+      )}
+      {g && r.status === 'finished' && (
+        <section className={styles.result}>
+          <h3>{g?.winners.map((n) => r.seats.find((p) => p.seat === n)?.name).join('・')} の勝利</h3>
+          {r.seats
+            .filter((p) => g?.winners.includes(p.seat))
+            .map((p) => (
+              <p key={p.seat}>
+                {p.name} · {r.practice ? '練習ポイント' : '払い戻し'} {money(p.award)}
+              </p>
+            ))}
+          <button onClick={exit}>新しい卓へ</button>
+        </section>
+      )}
+      {!self && r.status !== 'waiting' && (
+        <p>
+          この卓はすでに開始しています。<button onClick={exit}>新しい卓へ</button>
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {self && (
+        <details className={styles.chat}>
+          <summary>卓チャット（{r.chat.length}）</summary>
+          <ul>
+            {r.chat.map((m, i) => (
+              <li key={i}>
+                <b>{m.name}</b> {m.text}
+              </li>
+            ))}
+          </ul>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void action('chat', { text });
+            }}
+          >
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={160}
+              aria-label="チャットの内容"
+            />
+            <button disabled={!text.trim() || busy}>送信</button>
+          </form>
+        </details>
+      )}
+    </>
+  );
+}
+export default function PvpTables({ game }: { game: GameKey }) {
+  const [params, setParams] = useSearchParams();
+  const code = (params.get('room') ?? '').toUpperCase();
+  return (
+    <article className={styles.table} data-game={game}>
+      {roomCodePattern.test(code) ? (
+        <Table key={game + code} game={game} code={code} exit={() => setParams({})} />
+      ) : (
+        <Entrance key={game} game={game} open={(room) => setParams({ room })} />
+      )}
+      <Link className={styles.back} to="/finance/casino#casino-online">
+        オンライン対戦一覧へ
+      </Link>
+    </article>
+  );
+}

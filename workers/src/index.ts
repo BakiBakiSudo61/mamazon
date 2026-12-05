@@ -6,6 +6,7 @@ import { handleCart } from './routes/cart';
 import { handleOrders } from './routes/orders';
 import { handleSeller } from './routes/seller';
 import { handleUpload } from './routes/upload';
+import { handlePvpTables } from './routes/pvpTables';
 import { handleSoloCasino, settleDueCrashRounds } from './routes/soloCasino';
 import { handleFinance } from './routes/finance';
 import { handleCasinoRooms } from './routes/casinoRooms';
@@ -14,6 +15,7 @@ import { getSession } from './middleware/auth';
 export { BlackjackRoom } from './durable-objects/BlackjackRoom';
 export { DiceDuelRoom } from './durable-objects/DiceDuelRoom';
 export { AntiFairplayPokerRoom } from './durable-objects/AntiFairplayPokerRoom';
+export { PvpTable } from './durable-objects/PvpTable';
 export { BlindBidRoom } from './durable-objects/BlindBidRoom';
 
 const FALLBACK_ORIGINS = [
@@ -147,6 +149,11 @@ export default {
 
       // Auth-required routes
       if (!session) return json({ error: '認証が必要です' }, 401, origin);
+
+      if (path.startsWith('/finance/pvp/')) {
+        const response = await handlePvpTables(path, request, env, session);
+        return response.status === 101 ? response : withHeaders(response, origin, env);
+      }
 
       if (path === '/scratch') return withHeaders(await handleScratch(request, env, session.userId), origin, env);
 
