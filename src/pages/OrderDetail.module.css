@@ -130,6 +130,22 @@
 }
 .viewProductBtn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
+/* 再度購入 */
+.sectionHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 1rem; }
+.sectionHead .sectionTitle { margin: 0; }
+.itemActions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex-shrink: 0; }
+.reorderBtn, .reorderAll { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 40px; padding: 0 .9rem; border: 1px solid var(--shop-pine, var(--accent)); border-radius: var(--radius-md); background: var(--shop-pine, var(--accent)); color: #fff; font: inherit; font-size: .8rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.reorderAll { border-radius: 999px; padding: 0 1.1rem; }
+.reorderBtn:disabled, .reorderAll:disabled { opacity: .6; cursor: default; }
+.itemActions .viewProductBtn { justify-content: center; min-height: 40px; white-space: nowrap; }
+@media (hover: hover) { .reorderBtn:not(:disabled):hover, .reorderAll:not(:disabled):hover { background: #315a48; } }
+@media (max-width: 520px) {
+  .itemRow { flex-wrap: wrap; }
+  .itemInfo { flex: 1 1 0; min-width: 0; }
+  .itemActions { flex-direction: row; width: 100%; padding-inline-start: calc(56px + 1rem); }
+  .itemActions > * { flex: 1; }
+}
+
 /* Summary box */
 .summaryBox {
   background: var(--surface-1);

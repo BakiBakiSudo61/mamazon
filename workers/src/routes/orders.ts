@@ -1,4 +1,5 @@
 import { machineLane } from '../../../shared/scratch/catalog';
+import { calcTieredPoints } from '../../../shared/points';
 import type { Env, SessionData } from '../types';
 
 function json(data: unknown, status = 200) {
@@ -13,30 +14,6 @@ interface CartItem {
   quantity: number;
 }
 
-/** 金額に応じた段階逓減ポイント計算（BigInt版）
- * 〜10,000pt: 1.0% / 〜100,000pt: 0.5% / 〜1,000,000pt: 0.3% / それ以上: 0.1%
- */
-function calcTieredPoints(total: bigint): bigint {
-  const TIERS: Array<{ upto: bigint; rate: bigint }> = [
-    { upto: 10_000n,    rate: 100n }, // 1.0%
-    { upto: 100_000n,   rate: 50n  }, // 0.5%
-    { upto: 1_000_000n, rate: 30n  }, // 0.3%
-  ];
-  const DENOM = 10_000n;
-  let points = 0n;
-  let prev = 0n;
-  for (const tier of TIERS) {
-    if (total <= prev) break;
-    const slice = total < tier.upto ? total - prev : tier.upto - prev;
-    points += slice * tier.rate / DENOM;
-    prev = tier.upto;
-  }
-  if (total > 1_000_000n) {
-    points += (total - 1_000_000n) * 10n / DENOM; // 0.1%
-  }
-  return points;
-}
-
 async function ensurePointsSchema(env: Env) {
   try {
     await env.DB.prepare(`ALTER TABLE users ADD COLUMN points TEXT DEFAULT '0'`).run();
@@ -46,6 +23,9 @@ async function ensurePointsSchema(env: Env) {
   } catch (_) { /* ignore */ }
   try {
     await env.DB.prepare(`ALTER TABLE orders ADD COLUMN earned_points TEXT DEFAULT '0'`).run();
+  } catch (_) { /* column already exists */ }
+  try {
+    await env.DB.prepare(`ALTER TABLE orders ADD COLUMN used_points TEXT DEFAULT '0'`).run();
   } catch (_) { /* column already exists */ }
 }
 
@@ -62,6 +42,8 @@ export async function handleOrders(
       items: CartItem[];
       payment_method: string;
       shipping_addr: object;
+      /** 使うポイント（1pt = 1円）。数字の文字列 */
+      use_points?: string;
     };
 
     if (!body.items?.length) return json({ error: '商品が選択されていません' }, 400);
@@ -80,25 +62,31 @@ export async function handleOrders(
       total += BigInt(product.price) * BigInt(item.quantity);
     }
 
-    // Check buyer balance
-    const buyer = await env.DB.prepare('SELECT balance FROM users WHERE id = ?')
-      .bind(session.userId).first<{ balance: string }>();
-    if (!buyer || BigInt(buyer.balance) < total) {
+    // Check buyer balance（ポイントを使う分は残高から引かない）
+    const buyer = await env.DB.prepare('SELECT balance, points FROM users WHERE id = ?')
+      .bind(session.userId).first<{ balance: string; points: string | null }>();
+    if (!buyer) return json({ error: 'ユーザーが見つかりません' }, 400);
+    const ownedPoints = BigInt(buyer.points || '0');
+    const requested = /^\d{1,30}$/.test(body.use_points ?? '') ? BigInt(body.use_points!) : 0n;
+    if (requested > ownedPoints) return json({ error: 'ポイントが足りません' }, 400);
+    const usedPoints = requested > total ? total : requested;
+    const paid = total - usedPoints;
+    if (BigInt(buyer.balance) < paid) {
       return json({ error: '残高が不足しています' }, 400);
     }
 
     const orderId = `ARC-2026-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
     // Deduct buyer balance
-    const newBuyerBalance = (BigInt(buyer.balance) - total).toString();
-    await env.DB.prepare('UPDATE users SET balance = ? WHERE id = ?')
-      .bind(newBuyerBalance, session.userId).run();
+    const newBuyerBalance = (BigInt(buyer.balance) - paid).toString();
+    await env.DB.prepare('UPDATE users SET balance = ?, points = ? WHERE id = ?')
+      .bind(newBuyerBalance, (ownedPoints - usedPoints).toString(), session.userId).run();
 
     // Insert order
     await env.DB.prepare(
-      `INSERT INTO orders (id, buyer_user_id, total_amount, payment_method, shipping_addr)
-       VALUES (?, ?, ?, ?, ?)`
-    ).bind(orderId, session.userId, total.toString(), body.payment_method, JSON.stringify(body.shipping_addr)).run();
+      `INSERT INTO orders (id, buyer_user_id, total_amount, payment_method, shipping_addr, used_points)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(orderId, session.userId, total.toString(), body.payment_method, JSON.stringify(body.shipping_addr), usedPoints.toString()).run();
 
     // Insert order items & update stock/sales
     for (const item of body.items) {
@@ -134,8 +122,8 @@ export async function handleOrders(
       }
     }
 
-    // Award tiered points to buyer
-    const earnedPoints = calcTieredPoints(total);
+    // Award tiered points to buyer（ポイントで払った分にはポイントを付けない）
+    const earnedPoints = calcTieredPoints(paid);
     if (earnedPoints > 0n) {
       const buyerPoints = await env.DB.prepare('SELECT points FROM users WHERE id = ?')
         .bind(session.userId).first<{ points: string }>();
@@ -224,7 +212,10 @@ export async function handleOrders(
     // Refund buyer
     const buyer = await env.DB.prepare('SELECT balance FROM users WHERE id = ?')
       .bind(session.userId).first<{ balance: string }>();
-    const refundAmount = BigInt(order.total_amount);
+    // ポイントで払った分はポイントで、残りは残高で返す
+    const usedRow = await env.DB.prepare('SELECT used_points FROM orders WHERE id = ?').bind(orderId).first<{ used_points: string | null }>();
+    const usedPoints = BigInt(usedRow?.used_points || '0');
+    const refundAmount = BigInt(order.total_amount) - usedPoints;
     const newBuyerBalance = ((buyer ? BigInt(buyer.balance) : 0n) + refundAmount).toString();
     await env.DB.prepare('UPDATE users SET balance = ? WHERE id = ?')
       .bind(newBuyerBalance, session.userId).run();
@@ -255,11 +246,11 @@ export async function handleOrders(
     const orderWithPoints = await env.DB.prepare('SELECT earned_points FROM orders WHERE id = ?')
       .bind(orderId).first<{ earned_points: string }>();
     const earnedPoints = BigInt(orderWithPoints?.earned_points || '0');
-    if (earnedPoints > 0n) {
+    if (earnedPoints > 0n || usedPoints > 0n) {
       const buyerPts = await env.DB.prepare('SELECT points FROM users WHERE id = ?')
         .bind(session.userId).first<{ points: string }>();
       const currentPts = buyerPts ? BigInt(buyerPts.points || '0') : 0n;
-      const newPts = (currentPts - earnedPoints).toString(); // can go negative
+      const newPts = (currentPts - earnedPoints + usedPoints).toString(); // can go negative
       await env.DB.prepare('UPDATE users SET points = ? WHERE id = ?')
         .bind(newPts, session.userId).run();
     }

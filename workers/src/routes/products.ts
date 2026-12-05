@@ -40,9 +40,30 @@ export async function handleProducts(
 
     if (category) { where += ' AND p.category = ?'; bindings.push(category); }
     if (q) { where += ' AND (p.name LIKE ? OR p.description LIKE ?)'; bindings.push(`%${q}%`, `%${q}%`); }
+    // ストア一覧の絞り込み候補は、キーワードとカテゴリだけで数える
+    const baseWhere = where;
+    const baseBindings = [...bindings];
 
     // Prices are non-negative integer strings and can exceed SQLite's integer range.
     const priceDigits = "LTRIM(p.price, '0')";
+    // 価格は TEXT なので「桁数 → 文字列」で大小を比べる
+    const priceBound = (raw: string | null, op: '>=' | '<=') => {
+      const digits = (raw ?? '').replace(/\D/g, '').replace(/^0+/, '');
+      if (!digits && op === '>=') return;
+      const v = digits || '0';
+      const strict = op === '>=' ? '>' : '<';
+      where += ` AND (LENGTH(${priceDigits}) ${strict} ? OR (LENGTH(${priceDigits}) = ? AND ${priceDigits} ${op} ?))`;
+      bindings.push(v === '0' ? 0 : v.length, v === '0' ? 0 : v.length, v === '0' ? '' : v);
+    };
+    priceBound(url.searchParams.get('min_price'), '>=');
+    if (url.searchParams.get('max_price')) priceBound(url.searchParams.get('max_price'), '<=');
+    const minRating = Number(url.searchParams.get('min_rating'));
+    if (minRating >= 1 && minRating <= 5) { where += ' AND p.review_count > 0 AND p.rating >= ?'; bindings.push(minRating); }
+    const conditions = (url.searchParams.get('condition') ?? '').split(',').filter((c) => /^[a-z_]{1,20}$/.test(c)).slice(0, 8);
+    if (conditions.length) { where += ` AND p.condition IN (${conditions.map(() => '?').join(',')})`; bindings.push(...conditions); }
+    if (url.searchParams.get('in_stock') === '1') where += ' AND (p.stock > 0 OR p.made_to_order = 1)';
+    const store = url.searchParams.get('store');
+    if (store) { where += ' AND p.store_id = ?'; bindings.push(store); }
     const orderMap: Record<string, string> = {
       newest: 'p.created_at DESC',
       price_asc: `LENGTH(${priceDigits}) ASC, ${priceDigits} ASC`,
@@ -75,19 +96,32 @@ export async function handleProducts(
       `SELECT COUNT(*) as total FROM products p ${where}`
     ).bind(...bindings).first<{ total: number }>();
 
-    return json({ products: rows.results, total: countRow?.total ?? 0 });
+    if (url.searchParams.get('facets') !== '1') return json({ products: rows.results, total: countRow?.total ?? 0 });
+    const stores = await env.DB.prepare(
+      `SELECT s.id, s.store_name, COUNT(*) AS count FROM products p JOIN stores s ON p.store_id = s.id
+       ${baseWhere} GROUP BY s.id ORDER BY count DESC, s.store_name LIMIT 30`
+    ).bind(...baseBindings).all();
+    return json({ products: rows.results, total: countRow?.total ?? 0, stores: stores.results });
   }
 
-  // GET /products/search
+  // GET /products/search?q= — ヘッダー検索の候補（商品名とカテゴリ）
   if (path === '/products/search' && request.method === 'GET') {
-    const q = url.searchParams.get('q') ?? '';
-    const rows = await env.DB.prepare(
-      `SELECT p.*, s.store_name FROM products p
-       LEFT JOIN stores s ON p.store_id = s.id
-       WHERE p.name LIKE ? OR p.description LIKE ?
-       ORDER BY p.rating DESC LIMIT 48`
-    ).bind(`%${q}%`, `%${q}%`).all();
-    return json({ products: rows.results });
+    const q = (url.searchParams.get('q') ?? '').trim().slice(0, 60);
+    if (!q) return json({ products: [], categories: [] });
+    const like = `%${q.replace(/[\\%_]/g, (m) => '\\' + m)}%`;
+    const [products, categories] = await env.DB.batch([
+      env.DB.prepare(
+        `SELECT p.id, p.name, p.price, p.images_json, p.category FROM products p
+         WHERE p.name LIKE ? ESCAPE '\\'
+         ORDER BY (p.name LIKE ? ESCAPE '\\') DESC, p.review_count DESC, p.rating DESC LIMIT 6`
+      ).bind(like, `${q.replace(/[\\%_]/g, (m) => '\\' + m)}%`),
+      env.DB.prepare(
+        `SELECT category, COUNT(*) AS count FROM products
+         WHERE category IS NOT NULL AND (category LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\')
+         GROUP BY category ORDER BY count DESC LIMIT 3`
+      ).bind(like, like),
+    ]);
+    return json({ products: products.results, categories: categories.results });
   }
 
   // GET /products/discover — ホームの「おすすめ棚」。カテゴリ・ストア・テーマ別の棚を、ランダムな商品で返す
@@ -95,12 +129,50 @@ export async function handleProducts(
     return json(await discover(env, url));
   }
 
+  // GET /products/by-ids?ids=a,b,c — 指定した順に商品カードの情報を返す（最近チェックした商品・リスト用）
+  if (path === '/products/by-ids' && request.method === 'GET') {
+    const ids = [...new Set((url.searchParams.get('ids') ?? '').split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 60);
+    if (!ids.length) return json({ products: [] });
+    const rows = await env.DB.prepare(
+      `SELECT ${CARD_COLUMNS} FROM products p LEFT JOIN stores s ON p.store_id = s.id
+       WHERE p.id IN (${ids.map(() => '?').join(',')})`
+    ).bind(...ids).all<{ id: string }>();
+    const byId = new Map(rows.results.map((r) => [r.id, r]));
+    return json({ products: ids.map((id) => byId.get(id)).filter(Boolean) });
+  }
+
+  // GET /products/:id/related — 同じカテゴリ・同じストア・一緒に購入された商品
+  const relatedMatch = path.match(/^\/products\/([^/]+)\/related$/);
+  if (relatedMatch && request.method === 'GET') {
+    const id = relatedMatch[1];
+    const base = await env.DB.prepare('SELECT category, store_id FROM products WHERE id = ?').bind(id).first<{ category: string; store_id: string }>();
+    if (!base) return json({ error: '商品が見つかりません' }, 404);
+    const [category, store, together] = await env.DB.batch([
+      env.DB.prepare(
+        `SELECT ${CARD_COLUMNS} FROM products p LEFT JOIN stores s ON p.store_id = s.id
+         WHERE p.category = ? AND p.id != ? ORDER BY p.rating DESC, p.review_count DESC, p.id LIMIT 16`
+      ).bind(base.category, id),
+      env.DB.prepare(
+        `SELECT ${CARD_COLUMNS} FROM products p LEFT JOIN stores s ON p.store_id = s.id
+         WHERE p.store_id = ? AND p.id != ? ORDER BY RANDOM() LIMIT 16`
+      ).bind(base.store_id, id),
+      // 同じ注文に入っていた商品を、一緒に買われた回数の多い順に
+      env.DB.prepare(
+        `SELECT ${CARD_COLUMNS}, COUNT(*) AS together FROM order_items a
+         JOIN order_items b ON b.order_id = a.order_id AND b.product_id != a.product_id
+         JOIN products p ON p.id = b.product_id LEFT JOIN stores s ON p.store_id = s.id
+         WHERE a.product_id = ? GROUP BY p.id ORDER BY together DESC, p.rating DESC LIMIT 16`
+      ).bind(id),
+    ]);
+    return json({ category: category.results, store: store.results, together: together.results });
+  }
+
   // GET /products/:id
   const productMatch = path.match(/^\/products\/([^/]+)$/);
   if (productMatch && request.method === 'GET') {
     const id = productMatch[1];
     const product = await env.DB.prepare(
-      `SELECT p.*, s.store_name, s.rating as store_rating, s.sales_count as store_sales_count
+      `SELECT p.*, s.store_name, s.rating as store_rating, s.sales_count as store_sales_count, s.brand_color as store_brand_color
        FROM products p LEFT JOIN stores s ON p.store_id = s.id
        WHERE p.id = ?`
     ).bind(id).first();
@@ -108,16 +180,35 @@ export async function handleProducts(
     return json(product);
   }
 
-  // GET /products/:id/reviews
+  // GET /products/:id/reviews — 役に立った数と、自分が投票済みかを付けて返す
   const reviewsMatch = path.match(/^\/products\/([^/]+)\/reviews$/);
   if (reviewsMatch && request.method === 'GET') {
     const productId = reviewsMatch[1];
     const rows = await env.DB.prepare(
-      `SELECT r.*, u.display_name, u.avatar_url FROM reviews r
+      `SELECT r.*, u.display_name, u.avatar_url,
+         (SELECT COUNT(*) FROM review_votes v WHERE v.review_id = r.id) AS helpful,
+         EXISTS(SELECT 1 FROM review_votes v WHERE v.review_id = r.id AND v.user_id = ?) AS voted
+       FROM reviews r
        LEFT JOIN users u ON r.user_id = u.id
        WHERE r.product_id = ? ORDER BY r.created_at DESC`
-    ).bind(productId).all();
+    ).bind(session?.userId ?? '', productId).all();
     return json({ reviews: rows.results });
+  }
+
+  // POST /reviews/:id/helpful — 役に立った（もう一度押すと取り消し）
+  const helpfulMatch = path.match(/^\/reviews\/([^/]+)\/helpful$/);
+  if (helpfulMatch && request.method === 'POST') {
+    if (!session) return json({ error: 'ログインが必要です' }, 401);
+    const reviewId = helpfulMatch[1];
+    const review = await env.DB.prepare('SELECT user_id FROM reviews WHERE id = ?').bind(reviewId).first<{ user_id: string }>();
+    if (!review) return json({ error: 'レビューが見つかりません' }, 404);
+    if (review.user_id === session.userId) return json({ error: '自分のレビューには投票できません' }, 400);
+    const del = await env.DB.prepare('DELETE FROM review_votes WHERE review_id = ? AND user_id = ?').bind(reviewId, session.userId).run();
+    const voted = !(del.meta.changes > 0);
+    if (voted) await env.DB.prepare('INSERT OR IGNORE INTO review_votes (review_id, user_id) VALUES (?, ?)').bind(reviewId, session.userId).run();
+    const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM review_votes WHERE review_id = ?').bind(reviewId).first<{ n: number }>();
+    await env.DB.prepare('UPDATE reviews SET helpful = ? WHERE id = ?').bind(row?.n ?? 0, reviewId).run();
+    return json({ helpful: row?.n ?? 0, voted });
   }
 
   // GET /products/:id/review-eligibility (auth required)

@@ -1,6 +1,7 @@
 import type { Env } from './types';
 import { handleAuth } from './routes/auth';
 import { handleProducts } from './routes/products';
+import { handleLists } from './routes/lists';
 import { handleScratch } from './routes/scratch';
 import { handleCart } from './routes/cart';
 import { handleOrders } from './routes/orders';
@@ -149,6 +150,12 @@ export default {
       if (!session) return json({ error: '認証が必要です' }, 401, origin);
 
       if (path === '/scratch') return withHeaders(await handleScratch(request, env, session.userId), origin, env);
+
+      // Lists (wishlist / favorites)
+      if (path === '/lists' || path.startsWith('/lists/')) {
+        const listRes = await handleLists(path, request, env, session);
+        if (listRes) return withHeaders(listRes, origin, env);
+      }
 
       // Cart routes
       if (path.startsWith('/cart')) {

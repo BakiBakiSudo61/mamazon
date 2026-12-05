@@ -1,77 +1,63 @@
-# React + TypeScript + Vite
+# Mamazon
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+架空のECサイトです。お金は「Mamazon残高」という仮想通貨だけで、実際の請求や発送はありません。
+ショップに加えて、残高を増やすためのファイナンス・カジノがあります。
 
-Currently, two official plugins are available:
+## 構成
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| 場所 | 中身 |
+| --- | --- |
+| `src/` | フロントエンド（React 19 + Vite + CSS Modules + zustand） |
+| `workers/` | API（Cloudflare Workers + D1 + KV） |
+| `shared/` | フロントとAPIで共通の計算（ポイント、カジノのルールなど） |
+| `tests/` | `node --test` で動くテスト |
 
-## React Compiler
+フロントは Cloudflare Pages に、API は Workers にデプロイします。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## ショップの主な機能
 
-## Expanding the ESLint configuration
+- ホーム：カテゴリごとの色分け、ランダムなおすすめ棚の無限スクロール、最近チェックした商品
+- 商品一覧：キーワード・カテゴリ・価格帯・評価・状態・在庫・ストアで絞り込み
+- ヘッダー検索：カテゴリを選んで検索、入力中に商品とカテゴリの候補を表示
+- 商品詳細：関連商品の棚（同じカテゴリ・同じストア・一緒に買われている）、レビューの並び替え・星で絞り込み・「役に立った」
+- リスト：欲しいもの・お気に入りなどを自由に作れて、サーバーに保存
+- カート：あとで買う
+- 注文：架空の配送先を選択、ポイント（1pt＝1円）で支払い、返品、再度購入
+- ヘルプ・利用規約（`/help`）、存在しないURLは404ページ
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## 開発
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+```sh
+npm install
+cd workers && npm install && cd ..
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+# D1（ローカル）を作る
+cd workers
+npx wrangler d1 execute arcademart --local --file src/db/schema.sql
+npx wrangler d1 execute arcademart --local --file src/db/seed.sql
+npx wrangler dev --port 8787        # API
+cd ..
+npx vite --port 5173                # フロント
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## チェック
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npx tsc -b              # フロントの型
+(cd workers && npx tsc --noEmit)
+npm run lint
+npm run build
+node --test tests/*.test.mjs
 ```
 
-### ひとり用カジノのデータベース
+## デプロイ
 
-クラッシュ、マインズ、シックボーを有効にするには、既存の users テーブルを用意した後、Worker のデプロイ前に `workers` で `npx wrangler d1 migrations apply arcademart --remote` を実行します。ローカルでは `--local` を使用します。クラッシュの未精算ラウンドは Worker の毎分の Cron Trigger とプレイ画面へのアクセス時に精算されます。
+- フロント：`main` にマージすると Cloudflare Pages が自動でデプロイします。
+- API：`main` の内容で `cd workers && npx wrangler deploy`。
+- DBの変更：`workers/src/db/migrate_*.sql` を本番に流してから API をデプロイします。
+
+```sh
+cd workers
+npx wrangler d1 execute arcademart --remote --file src/db/migrate_lists.sql
+npx wrangler d1 execute arcademart --remote --file src/db/migrate_review_votes.sql
+```

@@ -41,6 +41,7 @@ export interface Product {
   tags_json?: string;
   created_at: string;
   store_name?: string;
+  store_brand_color?: string | null;
   store?: Store;
 }
 
@@ -54,6 +55,7 @@ export interface Order {
   created_at: string;
   updated_at: string;
   earned_points?: string;
+  used_points?: string;
   items?: OrderItem[];
   item_count?: number;
 }
@@ -92,6 +94,8 @@ export interface Review {
   title?: string;
   body?: string;
   helpful: number;
+  /** 自分が「役に立った」を押しているか（1/0） */
+  voted?: number;
   created_at: string;
   // flat fields from JOIN (Workers returns these directly)
   display_name?: string;
@@ -128,4 +132,9 @@ export interface ProductsQuery {
   sort?: 'price_asc' | 'price_desc' | 'rating' | 'newest' | 'recent_bought';
   min_price?: string;
   max_price?: string;
+  min_rating?: string;
+  condition?: string;
+  in_stock?: string;
+  store?: string;
+  facets?: '1';
 }

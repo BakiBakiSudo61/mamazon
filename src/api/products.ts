@@ -8,7 +8,7 @@ export const productsApi = {
       if (v !== undefined && v !== '') params.set(k, String(v));
     });
     const qs = params.toString();
-    return api.get<{ products: Product[]; total: number }>(
+    return api.get<{ products: Product[]; total: number; stores?: { id: string; store_name: string; count: number }[] }>(
       `/products${qs ? `?${qs}` : ''}`
     );
   },
@@ -18,8 +18,17 @@ export const productsApi = {
   search: (q: string, query: ProductsQuery = {}) =>
     productsApi.list({ ...query, q }),
 
+  related: (id: string) =>
+    api.get<{ category: Product[]; store: Product[]; together: Product[] }>(`/products/${id}/related`),
+
+  byIds: (ids: string[]) =>
+    api.get<{ products: Product[] }>(`/products/by-ids?ids=${ids.map(encodeURIComponent).join(',')}`),
+
   getReviews: (id: string) => api.get<{ reviews: Review[] }>(`/products/${id}/reviews`),
 
+  voteHelpful: (reviewId: string) => api.post<{ helpful: number; voted: boolean }>(`/reviews/${reviewId}/helpful`, {}),
+  suggest: (q: string) =>
+    api.get<{ products: Pick<Product, 'id' | 'name' | 'price' | 'images_json' | 'category'>[]; categories: { category: string; count: number }[] }>(`/products/search?q=${encodeURIComponent(q)}`),
   getReviewEligibility: (id: string) =>
     api.get<{ eligible: boolean; order_id: string | null; already_reviewed: boolean }>(`/products/${id}/review-eligibility`),
 

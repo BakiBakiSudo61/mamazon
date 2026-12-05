@@ -13,11 +13,13 @@ interface Props {
   link?: { to: string; label: string };
   /** toneVars() の色。指定すると棚がその色の面になる */
   tone?: CSSProperties;
+  /** 見出しの右に置くボタンなど（link の代わり） */
+  action?: ReactNode;
   products: Product[];
 }
 
 /** 横にスクロールする商品の棚 */
-export function ProductShelf({ id, title, badge, link, tone, products }: Props) {
+export function ProductShelf({ id, title, badge, link, tone, action, products }: Props) {
   const track = useRef<HTMLUListElement>(null);
   const page = (dir: 1 | -1) => {
     const el = track.current;
@@ -29,6 +31,7 @@ export function ProductShelf({ id, title, badge, link, tone, products }: Props) 
       <div className={styles.head}>
         <h2 id={headingId} className={styles.title}>{badge}{title}</h2>
         {link && <Link to={link.to} className={styles.link}>{link.label}<ArrowRight size={16} aria-hidden="true" /></Link>}
+        {action}
       </div>
       <div className={styles.viewport}>
         <ul ref={track} className={styles.track} tabIndex={0} aria-label={`${title}の商品`}>

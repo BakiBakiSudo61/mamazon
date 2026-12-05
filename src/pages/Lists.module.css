@@ -1,0 +1,41 @@
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.page { width: var(--shop-width); margin: 0 auto; padding: 28px 0 56px; color: var(--shop-ink); min-height: 60vh; }
+.title { margin: 0 0 18px; font-size: clamp(1.5rem, 3.4vw, 2.2rem); letter-spacing: -.04em; }
+.layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+.tabs { display: grid; gap: 4px; position: sticky; top: 16px; }
+.tabs > button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--shop-ink); font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
+.tabs > button > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs > button[aria-current='true'] { background: var(--shop-paper); border-color: var(--shop-line); font-weight: 800; color: var(--shop-pine); box-shadow: inset 3px 0 0 var(--shop-pine); }
+.count { color: var(--shop-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.tabs > .newBtn { color: var(--shop-pine); font-weight: 750; border: 1px dashed var(--shop-line); margin-top: 6px; }
+.inlineForm { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.inlineForm input { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--shop-line); border-radius: 10px; background: var(--shop-paper); font-size: 16px; }
+.inlineForm button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--shop-line); border-radius: 10px; background: var(--shop-paper); color: var(--shop-pine); font: inherit; font-weight: 750; }
+.inlineForm button[type='submit'] { background: var(--shop-pine); color: #fff; border-color: var(--shop-pine); }
+.content { min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 16px; }
+.head h2 { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 1.35rem; }
+.sub { color: var(--shop-muted); font-size: .85rem; font-weight: 600; }
+.headActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.headActions button, .remove, .empty a, .empty button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--shop-line); border-radius: 999px; background: var(--shop-paper); color: var(--shop-pine); font: inherit; font-size: .8rem; font-weight: 750; cursor: pointer; }
+.headActions .danger { color: #a3261b; border-color: #efc7c0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.item { display: grid; gap: 8px; align-content: start; }
+.remove { justify-content: center; width: 100%; border-radius: 10px; }
+.empty { display: grid; justify-items: center; gap: 6px; padding: 40px 20px; border: 1px solid var(--shop-line); border-radius: 16px; background: var(--shop-paper); color: var(--shop-muted); text-align: center; }
+.empty p { margin: 0; }
+.empty a, .empty button { margin-top: 8px; }
+@media (hover: hover) {
+  .tabs > button:hover, .headActions button:hover, .remove:hover, .empty a:hover { background: var(--shop-sage); }
+  .headActions .danger:hover { background: #fbe9e6; }
+}
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .tabs { position: static; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; overscroll-behavior-x: contain; }
+  .tabs > button { flex: none; max-width: 70vw; border-color: var(--shop-line); border-radius: 999px; background: var(--shop-paper); }
+  .tabs > button[aria-current='true'] { box-shadow: none; background: var(--shop-pine); color: #fff; border-color: var(--shop-pine); }
+  .tabs > button[aria-current='true'] .count { color: #ffffffcc; }
+  .tabs > .newBtn { margin-top: 0; }
+  .tabs > .inlineForm { flex: none; width: min(320px, 85vw); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+}

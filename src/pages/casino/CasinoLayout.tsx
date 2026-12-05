@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { casinoInvitePaths } from '../../../shared/casinoRooms';
 import { cyberOverrideId } from '../../../shared/cyberSlot';
@@ -19,7 +20,7 @@ export function CasinoLayout() {
       showNavigation={isLobby}
       showBalance={!online && !standalone}
     >
-      <Outlet />
+      <Suspense fallback={<div className="page-loading" role="status">読み込み中...</div>}><Outlet /></Suspense>
     </FinanceShell>
   );
 }
