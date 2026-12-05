@@ -911,10 +911,10 @@
   box-shadow: inset 0 0 0 1px var(--bad);
 }
 .lane-pop[data-win='true'] { color: #2a1700; background: linear-gradient(180deg, #fff0b8, #e2ae45); box-shadow: 0 0 14px #ffcf4a99; }
-.lane-controls { display: grid; gap: 8px; min-width: 0; }
+.lane-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; } /* 列を 1fr に縛らないと、選択肢の長い select の幅で列が広がってはみ出す */
 .lane-controls strong small { display: block; margin-top: 2px; font-size: 0.76rem; font-weight: 400; color: var(--muted); }
 .lane-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.lane-row select { flex: 1 1 10em; min-width: 0; font-size: 16px; padding: 6px 10px; }
+.lane-row select { flex: 1 1 10em; min-width: 0; max-width: 100%; font-size: 16px; padding: 6px 10px; text-overflow: ellipsis; }
 .lane-meter { height: 7px; border-radius: 999px; background: #ffffff18; overflow: hidden; }
 .lane-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c99a3c, #ffe596); }
 .lane-repeat { font-size: 0.82rem; color: var(--muted); }
@@ -1049,4 +1049,8 @@
     background-size: auto, 85% auto, auto;
   }
   .scratch-hero p { max-width: 19em; }
+}
+/* 狭い画面では機械の絵を小さくして、操作の欄を広く取る */
+@media (max-width: 480px) {
+  .scratch-lane { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
 }
