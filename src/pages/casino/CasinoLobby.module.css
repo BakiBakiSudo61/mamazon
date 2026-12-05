@@ -54,12 +54,17 @@
   min-width: 0;
   padding: clamp(11px, 2vw, 18px);
   color: var(--f-text);
-  background: #253b2e;
+  background-color: #253b2e;
+  background-image: var(--card-shade, linear-gradient(90deg, #101613f5 6%, #101613e0 43%, #101613a3 74%, #10161355)), var(--card-art, none);
+  background-size: cover, var(--card-art-size, cover);
+  background-position: center, right var(--card-art-position, center);
+  background-repeat: no-repeat;
   border: 1px solid #496351;
   border-radius: 15px;
   transition: background-color 200ms, transform 200ms, border-color 200ms;
 }
-.card:hover { color: var(--f-text); background: #304b38; border-color: #72917b; transform: translateY(-3px); }
+.card:hover { color: var(--f-text); background-color: #304b38; border-color: #72917b; transform: translateY(-3px); }
+.card:focus-visible { outline: 2px solid var(--f-gold); outline-offset: 3px; }
 .icon {
   display: grid;
   place-items: center;
@@ -74,8 +79,8 @@
 .body p { margin: 0; color: var(--f-muted); font-size: .78rem; line-height: 1.55; overflow-wrap: anywhere; }
 .go { color: #c7dbcb; transition: transform 200ms var(--f-ease); }
 .card:hover .go { transform: translate(2px, -2px); }
-.soloCard { min-height: 105px; background: var(--f-surface); border-color: var(--f-border); }
-.soloCard:hover { background: var(--f-surface-2); }
+.soloCard { min-height: 105px; background-color: var(--f-surface); border-color: var(--f-border); }
+.soloCard:hover { background-color: var(--f-surface-2); }
 .soloCard .icon { background: #354039; color: #d3ded4; }
 .note { color: var(--f-gold); font-size: .74rem; }
 .footnote { color: var(--f-muted); font-size: .8rem; line-height: 1.55; margin: 12px 0 0; }
@@ -93,7 +98,12 @@
   .heroContent { padding: 19px 16px; }
   .heroContent h2 { font-size: clamp(1.65rem, 6.7vw, 2.4rem); }
   .heroContent p { margin-top: 7px; }
-  .soloCard { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 9px; }
+  .soloCard {
+    --card-shade: linear-gradient(155deg, #10161378, #10161326 21%, #101613e8 65%, #101613f5);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 9px;
+  }
   .soloCard .go { grid-area: 1 / 2; }
   .soloCard .body { grid-column: 1 / -1; }
   .soloCard .icon { width: 35px; height: 35px; }
@@ -105,11 +115,26 @@
   .heroActions a:hover, .card:hover, .card:hover .go { transform: none; }
 }
 
-.card[data-game=crash] { --scene: 0%; }
-.card[data-game=mines] { --scene: 50%; }
-.card[data-game=sic-bo] { --scene: 100%; }
+.card[data-game=scratch] { --card-art: url('../../assets/casino-cards/scratch.webp'); }
+.card[data-game=highlow] { --card-art: url('../../assets/casino-cards/highlow.webp'); }
+.card[data-game=slots] { --card-art: url('../../assets/casino-cards/slots.webp'); }
+.card[data-game=roulette] { --card-art: url('../../assets/casino-cards/roulette.webp'); }
+.card[data-game=blackjack] { --card-art: url('../../assets/casino-cards/blackjack.webp'); }
+.card[data-game=horseracing] {
+  --card-art: url('../../assets/casino-cards/horseracing.webp');
+  --card-art-position: 38%;
+}
+.card[data-game=lottery] { --card-art: url('../../assets/casino-cards/lottery.webp'); }
+.card[data-game=blind-bid] { --card-art: url('../../assets/casino-cards/blind-bid.webp'); }
+.card[data-game=anti-fairplay-poker] { --card-art: url('../../assets/casino-cards/anti-fairplay-poker.webp'); }
+.card[data-game="blackjack/online"] { --card-art: url('../../assets/casino-cards/online-blackjack.webp'); }
+.card[data-game=dice-duel] { --card-art: url('../../assets/casino-cards/dice-duel.webp'); }
+
+.card[data-game=crash] { --card-art-position: 0%; }
+.card[data-game=mines] { --card-art-position: 50%; }
+.card[data-game=sic-bo] { --card-art-position: 100%; }
 .card:is([data-game=crash],[data-game=mines],[data-game=sic-bo]) {
-  background-image: linear-gradient(90deg,#101613ec,#101613a8 72%,#10161355), url('../../assets/solo-casino.webp');
-  background-size: cover, auto 300%;
-  background-position: center, right var(--scene);
+  --card-art: url('../../assets/solo-casino.webp');
+  --card-art-size: auto 300%;
+  --card-shade: linear-gradient(90deg, #101613ec, #101613a8 72%, #10161355);
 }
