@@ -28,6 +28,7 @@ import { Payout } from './Payout';
 import { Playfield } from './Playfield';
 import { Foil } from './Foil';
 import { AutoLane } from './Lanes';
+import { showOnPhone } from '../../../components/finance/ui/showOnPhone';
 import './scratch.css';
 
 const upgradeKeys = Object.keys(upgrades) as Upgrade[];
@@ -48,6 +49,7 @@ function Desk() {
   const [selected, setSelected] = useState<CardId>('lucky');
   const [soundOn, toggleSound] = useCasinoSound();
   const panel = useRef<HTMLDivElement>(null);
+  const ticketRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const timer = setInterval(() => setClock(Date.now()), 150);
     return () => clearInterval(timer);
@@ -79,6 +81,8 @@ function Desk() {
   const remaining = (end: number) => Math.max(0, Math.ceil((end - now) / 1000));
   const buy = (id: CardId) => {
     setSelected(id);
+    // スマホでは券の一覧が手削りデスクより下にあるので、買った券を画面に出す
+    showOnPhone(ticketRef.current, 24);
     void send({ type: 'buy', id });
   };
   function buyUpgrade(key: Upgrade) {
@@ -139,7 +143,7 @@ function Desk() {
       <div className="scratch-columns">
         <section className="scratch-work">
           <h3>手削りデスク</h3>
-          <article className="scratch-ticket" data-coin={g.levels.material}>
+          <article ref={ticketRef} className="scratch-ticket" data-coin={g.levels.material}>
             <div
               className="scratch-cover"
               key={id}

@@ -188,7 +188,7 @@ export function CasinoSicBo() {
           <button type="button" className={s.dockTool} disabled={!total || busy} onClick={() => setWagers({})}>
             <Trash2 size={17} aria-hidden="true" /><span>クリア</span></button>
           <button type="button" className={s.action} data-mode="start" disabled={busy || !total || total > available} onClick={() => void roll()}>
-            <Dices aria-hidden="true" />{rolling ? 'ロール中…' : total ? 'ロールする' : 'チップを置いてください'}{total > 0 && !rolling && <b>{money(total)}</b>}</button>
+            <Dices aria-hidden="true" />{rolling ? 'ロール中…' : 'ロールする'}{total > 0 && !rolling && <b>{money(total)}</b>}</button>
         </div>
       </div>
       <details className={s.rules}><summary>ルール</summary>

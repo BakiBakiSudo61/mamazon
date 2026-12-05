@@ -7,6 +7,7 @@ import { GameHeader } from './ui/GameHeader';
 import { BetSelector } from './ui/BetSelector';
 import { ResultBanner } from './ui/ResultBanner';
 import kit from './ui/kit.module.css';
+import dock from './ui/MobileDock.module.css';
 import styles from './HorseRacing.module.css';
 
 type Horse = { no: number; name: string; odds: number };
@@ -348,14 +349,14 @@ export function HorseRacing() {
           </div>
         )}
         <BetSelector value={bet} onChange={setBet} disabled={actionLoading || racing} />
-        <div className={styles.actions}>
+        <div className={styles.actions}><div className={dock.bar}>
           <button className={kit.primary} onClick={placeBet} disabled={actionLoading || racing || bet > balance}>
-            {actionLoading ? <Loader size={18} className={kit.spinner} /> : <><Ticket size={18} /> {raceTime}のレースに賭ける</>}
+            {actionLoading ? <Loader size={18} className={kit.spinner} /> : <><Ticket size={18} /> <span>{raceTime}<span className={styles.wideOnly}>のレース</span>に賭ける</span></>}
           </button>
           <button className={kit.secondary} onClick={runDemo} disabled={actionLoading || racing || bet > balance}>
-            <Zap size={18} /> 今すぐデモレース
+            <Zap size={18} /> <span><span className={styles.wideOnly}>今すぐ</span>デモレース</span>
           </button>
-        </div>
+        </div></div>
       </section>
     </div>
   );

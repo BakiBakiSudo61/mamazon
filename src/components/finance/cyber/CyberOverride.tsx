@@ -12,6 +12,7 @@ import {
   type CyberAction, type CyberReceipt, type CyberWallet, type Mode, type SpinResult,
 } from '../../../../shared/cyberSlot';
 import { reelSettleTime } from '../useSlotReelMotion';
+import { showOnPhone } from '../ui/showOnPhone';
 import { coinBurst, cutIn, ensureCasinoFonts, flash, popText, shake } from '../fx/casinoFx';
 
 /** OVERCLOCK 中に画面端を流れるハッキングログ（装飾） */
@@ -522,13 +523,13 @@ export function CyberOverride() {
                   <Square size={16} aria-hidden="true" /> STOP ALL
                 </button>
               ) : (
-                <button type="button" className={styles.primary} onClick={start} disabled={auto || busy || !canPlay}>
+                <button type="button" className={styles.primary} onClick={() => { showOnPhone(boardRef.current); void start(); }} disabled={auto || busy || !canPlay}>
                   <Play size={16} aria-hidden="true" /> {busy ? '処理中…' : 'SPIN'}
                 </button>
               )}
               <button type="button" onClick={skip} disabled={!active}><SkipForward size={16} aria-hidden="true" /> SKIP</button>
               <button type="button" aria-pressed={auto} aria-keyshortcuts="Escape" disabled={!auto && (locked || busy || !canPlay)}
-                onClick={() => { if (!auto) prepareSound(); setAuto(!auto); }}><Repeat size={16} aria-hidden="true" /> AUTO</button>
+                onClick={() => { if (!auto) { prepareSound(); showOnPhone(boardRef.current); } setAuto(!auto); }}><Repeat size={16} aria-hidden="true" /> AUTO</button>
             </div>
             <p className={styles.note}>Enter で回転・一括停止。Esc で AUTO 解除。</p>
             {error && <p role="alert" className={styles.exchangeError}>{error}</p>}

@@ -139,3 +139,8 @@
 @media (prefers-reduced-motion: reduce) {
   .back, .nav a, .balance { transition: none; }
 }
+
+/* 上部に固定したヘッダーの下に、スクロール先が隠れないようにする */
+:global(html):has(.shell) { scroll-padding-block-start: 72px; }
+/* ナビ付きのヘッダーはスマホで2段になり高くなる */
+@media (max-width: 760px) { :global(html):has(.withNav) { scroll-padding-block-start: 108px; } }

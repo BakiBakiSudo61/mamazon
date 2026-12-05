@@ -88,9 +88,13 @@
 .tool:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
 .tool:disabled { opacity: 0.35; cursor: default; }
 
-.grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
+/* スマホは1行7個にして、押しやすい大きさを保つ */
+@media (max-width: 560px) { .grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .num {
   aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
   display: grid;
   place-items: center;
   border-radius: 50%;

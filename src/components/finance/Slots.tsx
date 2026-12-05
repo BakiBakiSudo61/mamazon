@@ -7,6 +7,8 @@ import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
 import { GameHeader } from './ui/GameHeader';
 import { BetSelector } from './ui/BetSelector';
+import dock from './ui/MobileDock.module.css';
+import { showOnPhone } from './ui/showOnPhone';
 import { ResultBanner } from './ui/ResultBanner';
 import { AnimatedNumber } from './ui/AnimatedNumber';
 import { useSlotSound } from './useSlotSound';
@@ -406,15 +408,21 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
         <div className={styles.actionColumn}>
           <section className={`${kit.panel} ${styles.controls}`}>
             <BetSelector value={bet} onChange={setBet} disabled={spinning || autoLeft !== null} />
-            {spinning ? (
-              <button className={`${kit.secondary} ${kit.block}`} onClick={stopNext} disabled={!resultReady || reelCount === 3} aria-keyshortcuts="Space Enter">
-                {!resultReady ? '回転中…' : reelCount === 3 ? '結果を確認中…' : '次のリールを止める'}
-              </button>
-            ) : (
-              <button className={`${kit.primary} ${kit.block}`} onClick={spin} disabled={bet <= 0 || bet > balance || autoLeft !== null} aria-keyshortcuts="Enter">
-                <Play size={17} aria-hidden="true" /> リールを回す
-              </button>
-            )}
+            <div className={dock.bar}>
+              {autoLeft !== null ? (
+                <button type="button" className={`${kit.danger} ${kit.block}`} onClick={() => setAutoLeft(null)} aria-keyshortcuts="Escape">
+                  <Square size={14} aria-hidden="true" /> オートを止める <kbd className={styles.autoKey}>Esc</kbd>
+                </button>
+              ) : spinning ? (
+                <button className={`${kit.secondary} ${kit.block}`} onClick={stopNext} disabled={!resultReady || reelCount === 3} aria-keyshortcuts="Space Enter">
+                  {!resultReady ? '回転中…' : reelCount === 3 ? '結果を確認中…' : '次のリールを止める'}
+                </button>
+              ) : (
+                <button className={`${kit.primary} ${kit.block}`} onClick={() => { showOnPhone(machineRef.current); void spin(); }} disabled={bet <= 0 || bet > balance} aria-keyshortcuts="Enter">
+                  <Play size={17} aria-hidden="true" /> {`¥${bet.toLocaleString('ja-JP')} で回す`}
+                </button>
+              )}
+            </div>
             <div className={styles.auto} data-on={autoLeft !== null}>
               <div className={styles.autoHead}>
                 <span><Repeat size={15} aria-hidden="true" /> オート</span>
@@ -427,13 +435,9 @@ export function Slots({ machineId }: { machineId: SlotMachineId }) {
                       <button type="button" key={count} aria-pressed={autoCount === count} onClick={() => setAutoCount(count)}>{autoLabel(count)}</button>
                     ))}
                   </div>
-                  <button type="button" className={`${kit.secondary} ${styles.autoStart}`} onClick={startAuto} disabled={spinning || bet <= 0 || bet > balance}>開始</button>
+                  <button type="button" className={`${kit.secondary} ${styles.autoStart}`} onClick={() => { showOnPhone(machineRef.current); startAuto(); }} disabled={spinning || bet <= 0 || bet > balance}>開始</button>
                 </div>
-              ) : (
-                <button type="button" className={`${kit.danger} ${kit.block}`} onClick={() => setAutoLeft(null)} aria-keyshortcuts="Escape">
-                  <Square size={14} aria-hidden="true" /> オートを止める <kbd className={styles.autoKey}>Esc</kbd>
-                </button>
-              )}
+              ) : null}
               <p className={styles.autoNote}>残高が足りなくなると自動的に止まります。</p>
             </div>
             <details className={styles.payTable}>

@@ -335,3 +335,16 @@
 }
 @keyframes log-fall { from { transform: translateY(-50%); } to { transform: translateY(0); } }
 @keyframes rainbow { to { background-position: 200% 0, 0 0; } }
+
+/* スマホでは SPIN・SKIP・AUTO を画面の下に固定して、盤面を見ながら操作できるようにする */
+@media (max-width: 759px) {
+  .mainControls {
+    position: fixed; z-index: 40; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); padding: 8px;
+    border: 1px solid #00f0ff66; border-radius: 16px; background: #050b10f2; backdrop-filter: blur(10px);
+    box-shadow: 0 0 24px #00f0ff26, 0 -6px 30px #000c;
+  }
+  .game .mainControls .primary { grid-column: auto; }
+  .mainControls button { min-height: 52px; }
+  :global(#finance-main):has(.mainControls) { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+}

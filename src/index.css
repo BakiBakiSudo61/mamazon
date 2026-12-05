@@ -46,7 +46,9 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
+  /* hidden だと body がスクロール領域になり、position: sticky のヘッダーが一緒に流れてしまう */
   overflow-x: hidden;
+  overflow-x: clip;
   background-color: var(--bg-main);
 }
 
@@ -62,6 +64,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #root { min-height: 100vh; display: flex; flex-direction: column; }
