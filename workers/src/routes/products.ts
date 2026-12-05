@@ -40,9 +40,30 @@ export async function handleProducts(
 
     if (category) { where += ' AND p.category = ?'; bindings.push(category); }
     if (q) { where += ' AND (p.name LIKE ? OR p.description LIKE ?)'; bindings.push(`%${q}%`, `%${q}%`); }
+    // ストア一覧の絞り込み候補は、キーワードとカテゴリだけで数える
+    const baseWhere = where;
+    const baseBindings = [...bindings];
 
     // Prices are non-negative integer strings and can exceed SQLite's integer range.
     const priceDigits = "LTRIM(p.price, '0')";
+    // 価格は TEXT なので「桁数 → 文字列」で大小を比べる
+    const priceBound = (raw: string | null, op: '>=' | '<=') => {
+      const digits = (raw ?? '').replace(/\D/g, '').replace(/^0+/, '');
+      if (!digits && op === '>=') return;
+      const v = digits || '0';
+      const strict = op === '>=' ? '>' : '<';
+      where += ` AND (LENGTH(${priceDigits}) ${strict} ? OR (LENGTH(${priceDigits}) = ? AND ${priceDigits} ${op} ?))`;
+      bindings.push(v === '0' ? 0 : v.length, v === '0' ? 0 : v.length, v === '0' ? '' : v);
+    };
+    priceBound(url.searchParams.get('min_price'), '>=');
+    if (url.searchParams.get('max_price')) priceBound(url.searchParams.get('max_price'), '<=');
+    const minRating = Number(url.searchParams.get('min_rating'));
+    if (minRating >= 1 && minRating <= 5) { where += ' AND p.review_count > 0 AND p.rating >= ?'; bindings.push(minRating); }
+    const conditions = (url.searchParams.get('condition') ?? '').split(',').filter((c) => /^[a-z_]{1,20}$/.test(c)).slice(0, 8);
+    if (conditions.length) { where += ` AND p.condition IN (${conditions.map(() => '?').join(',')})`; bindings.push(...conditions); }
+    if (url.searchParams.get('in_stock') === '1') where += ' AND (p.stock > 0 OR p.made_to_order = 1)';
+    const store = url.searchParams.get('store');
+    if (store) { where += ' AND p.store_id = ?'; bindings.push(store); }
     const orderMap: Record<string, string> = {
       newest: 'p.created_at DESC',
       price_asc: `LENGTH(${priceDigits}) ASC, ${priceDigits} ASC`,
@@ -75,7 +96,12 @@ export async function handleProducts(
       `SELECT COUNT(*) as total FROM products p ${where}`
     ).bind(...bindings).first<{ total: number }>();
 
-    return json({ products: rows.results, total: countRow?.total ?? 0 });
+    if (url.searchParams.get('facets') !== '1') return json({ products: rows.results, total: countRow?.total ?? 0 });
+    const stores = await env.DB.prepare(
+      `SELECT s.id, s.store_name, COUNT(*) AS count FROM products p JOIN stores s ON p.store_id = s.id
+       ${baseWhere} GROUP BY s.id ORDER BY count DESC, s.store_name LIMIT 30`
+    ).bind(...baseBindings).all();
+    return json({ products: rows.results, total: countRow?.total ?? 0, stores: stores.results });
   }
 
   // GET /products/search

@@ -129,4 +129,9 @@ export interface ProductsQuery {
   sort?: 'price_asc' | 'price_desc' | 'rating' | 'newest' | 'recent_bought';
   min_price?: string;
   max_price?: string;
+  min_rating?: string;
+  condition?: string;
+  in_stock?: string;
+  store?: string;
+  facets?: '1';
 }

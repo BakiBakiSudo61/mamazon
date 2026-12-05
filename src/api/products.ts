@@ -8,7 +8,7 @@ export const productsApi = {
       if (v !== undefined && v !== '') params.set(k, String(v));
     });
     const qs = params.toString();
-    return api.get<{ products: Product[]; total: number }>(
+    return api.get<{ products: Product[]; total: number; stores?: { id: string; store_name: string; count: number }[] }>(
       `/products${qs ? `?${qs}` : ''}`
     );
   },
