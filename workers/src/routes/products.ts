@@ -90,6 +90,11 @@ export async function handleProducts(
     return json({ products: rows.results });
   }
 
+  // GET /products/discover — ホームの「おすすめ棚」。カテゴリ・ストア・テーマ別の棚を、ランダムな商品で返す
+  if (path === '/products/discover' && request.method === 'GET') {
+    return json(await discover(env, url));
+  }
+
   // GET /products/:id
   const productMatch = path.match(/^\/products\/([^/]+)$/);
   if (productMatch && request.method === 'GET') {
@@ -185,4 +190,98 @@ export async function handleProducts(
   }
 
   return null;
+}
+
+/* ---------- おすすめ棚 ---------- */
+
+const SHELVES_PER_PAGE = 4;
+const SHELF_SIZE = 12;
+/** 棚の一覧を何周させるか。商品数が少ないうちは同じ棚が並び続けないように止める */
+const ROUNDS = 3;
+const MIN_ITEMS = 4;
+const CARD_COLUMNS = `p.id, p.store_id, p.name, p.price, p.stock, p.made_to_order, p.category, p.condition,
+  p.rating, p.review_count, p.is_featured, p.images_json, p.created_at, s.store_name`;
+
+type StoreRow = { id: string; store_name: string; logo_url: string | null; brand_color: string | null };
+type ShelfPlan =
+  | { kind: 'category'; category: string }
+  | { kind: 'store'; store: StoreRow }
+  | { kind: 'theme'; theme: keyof typeof themes };
+
+const themes = {
+  under1000: { title: '¥1,000以下で見つかる', where: "LENGTH(LTRIM(p.price, '0')) <= 3" },
+  topRated: { title: '評価★4以上の人気商品', where: 'p.review_count > 0 AND p.rating >= 4' },
+  fresh: { title: '新着からピックアップ', where: 'p.id IN (SELECT id FROM products ORDER BY created_at DESC LIMIT 30)' },
+  featured: { title: '注目の商品', where: 'p.is_featured = 1' },
+} as const;
+
+/** シードから決まる乱数（ページをまたいでも棚の並びが変わらないように） */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle<T>(items: T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+async function discover(env: Env, url: URL) {
+  const page = Math.max(0, Math.min(200, parseInt(url.searchParams.get('page') ?? '0') || 0));
+  const seed = parseInt(url.searchParams.get('seed') ?? '0') || 0;
+
+  const [cats, stores] = await env.DB.batch([
+    env.DB.prepare(`SELECT category, COUNT(*) AS n FROM products GROUP BY category HAVING n >= ${MIN_ITEMS}`),
+    env.DB.prepare(
+      `SELECT s.id, s.store_name, s.logo_url, s.brand_color, COUNT(p.id) AS n
+       FROM stores s JOIN products p ON p.store_id = s.id
+       GROUP BY s.id HAVING n >= 3`
+    ),
+  ]);
+
+  // 1周ごとに並びを変え、カテゴリ → ストア → テーマ の順に交互に差し込む
+  const plan: ShelfPlan[] = [];
+  for (let round = 0; round < ROUNDS; round++) {
+    const random = seeded(seed + round * 7919);
+    const c = shuffle((cats.results as { category: string }[]).map((r) => ({ kind: 'category' as const, category: r.category })), random);
+    const st = shuffle((stores.results as StoreRow[])
+      .map((r) => ({ kind: 'store' as const, store: { id: r.id, store_name: r.store_name, logo_url: r.logo_url, brand_color: r.brand_color } })), random);
+    const th = shuffle((Object.keys(themes) as (keyof typeof themes)[]).map((t) => ({ kind: 'theme' as const, theme: t })), random);
+    const lists: ShelfPlan[][] = [c, st, th];
+    while (lists.some((l) => l.length)) for (const l of lists) { const next = l.shift(); if (next) plan.push(next); }
+  }
+
+  const slice = plan.slice(page * SHELVES_PER_PAGE, (page + 1) * SHELVES_PER_PAGE);
+  if (!slice.length) return { shelves: [], next: null };
+
+  const queries = slice.map((shelf) => {
+    const where = shelf.kind === 'category' ? 'p.category = ?' : shelf.kind === 'store' ? 'p.store_id = ?' : themes[shelf.theme].where;
+    const stmt = env.DB.prepare(
+      `SELECT ${CARD_COLUMNS} FROM products p LEFT JOIN stores s ON p.store_id = s.id
+       WHERE ${where} ORDER BY RANDOM() LIMIT ${SHELF_SIZE}`
+    );
+    return shelf.kind === 'category' ? stmt.bind(shelf.category) : shelf.kind === 'store' ? stmt.bind(shelf.store.id) : stmt;
+  });
+  const results = await env.DB.batch(queries);
+
+  type Shelf = { key: string; kind: ShelfPlan['kind']; title: string; category?: string; store?: StoreRow; theme?: string; products: unknown[] };
+  const shelves = slice.flatMap((shelf, i): Shelf[] => {
+    const products = results[i].results;
+    if (products.length < MIN_ITEMS) return [];
+    const key = `${page}-${i}`;
+    if (shelf.kind === 'category') return [{ key, kind: shelf.kind, title: `${shelf.category}のおすすめ`, category: shelf.category, products }];
+    if (shelf.kind === 'store') return [{ key, kind: shelf.kind, title: `${shelf.store.store_name}のおすすめ`, store: shelf.store, products }];
+    return [{ key, kind: shelf.kind, theme: shelf.theme, title: themes[shelf.theme].title, products }];
+  });
+  const hasMore = (page + 1) * SHELVES_PER_PAGE < plan.length;
+  return { shelves, next: hasMore ? page + 1 : null };
 }

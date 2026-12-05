@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { productsApi } from '../api/products';
 import { catalogPath, categories } from '../catalog';
 import { ProductCard } from '../components/product/ProductCard';
+import { DiscoverFeed } from '../components/product/DiscoverFeed';
 import type { Product } from '../types';
 import hero from './ShopHero.module.css';
 import styles from './Home.module.css';
@@ -88,11 +89,13 @@ export function Home() {
         </div>
       </section>
 
-      <section className={styles.seller} aria-labelledby="seller-title">
-        <Store size={29} strokeWidth={1.6} aria-hidden="true" />
-        <div><h2 id="seller-title">自分のストアを開く</h2><p>思いついた商品を、Mamazon に並べてみませんか。</p></div>
-        <Link to="/seller/register" className={styles.allLink}>出品を始める <ArrowRight size={17} aria-hidden="true" /></Link>
-      </section>
+      <DiscoverFeed after={
+        <section className={styles.seller} aria-labelledby="seller-title">
+          <Store size={29} strokeWidth={1.6} aria-hidden="true" />
+          <div><h2 id="seller-title">自分のストアを開く</h2><p>思いついた商品を、Mamazon に並べてみませんか。</p></div>
+          <Link to="/seller/register" className={styles.allLink}>出品を始める <ArrowRight size={17} aria-hidden="true" /></Link>
+        </section>
+      } />
     </div>
   );
 }

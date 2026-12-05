@@ -28,3 +28,19 @@ export const productsApi = {
     data: { rating: number; title?: string; body?: string; order_id: string }
   ) => api.post<Review>(`/products/${id}/reviews`, data),
 };
+
+export type DiscoverShelf = {
+  key: string;
+  kind: 'category' | 'store' | 'theme';
+  title: string;
+  category?: string;
+  store?: { id: string; store_name: string; logo_url: string | null; brand_color: string | null };
+  theme?: 'under1000' | 'topRated' | 'fresh' | 'featured';
+  products: Product[];
+};
+
+/** ホームのおすすめ棚。seed が同じなら棚の並びは同じで、棚の中の商品は毎回ランダム */
+export const discoverApi = {
+  page: (page: number, seed: number) =>
+    api.get<{ shelves: DiscoverShelf[]; next: number | null }>(`/products/discover?page=${page}&seed=${seed}`),
+};
