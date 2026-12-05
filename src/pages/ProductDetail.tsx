@@ -15,6 +15,9 @@ import { useFavoriteStore } from '../stores/favoriteStore';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import type { Product, Review } from '../types';
+import { RelatedShelves } from '../components/product/RelatedShelves';
+import { RecentlyViewed } from '../components/product/RecentlyViewed';
+import { useRecentStore } from '../stores/recentStore';
 import { formatPrice } from '../utils/price';
 import styles from './ProductDetail.module.css';
 
@@ -130,6 +133,7 @@ export const ProductDetail: React.FC = () => {
         if (!current) return;
         setProduct(p);
         setReviews(r.reviews);
+        useRecentStore.getState().record(p.id);
         setImgIndex(0);
         setQty(1);
       })
@@ -612,6 +616,9 @@ export const ProductDetail: React.FC = () => {
             </div>
           </div>
         </section>
+
+        <RelatedShelves product={product} storeName={product.store_name || product.store?.store_name} brandColor={product.store_brand_color} />
+        <RecentlyViewed exclude={product.id} />
       </div>
 
       {/* Mobile Sticky Footer */}

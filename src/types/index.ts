@@ -41,6 +41,7 @@ export interface Product {
   tags_json?: string;
   created_at: string;
   store_name?: string;
+  store_brand_color?: string | null;
   store?: Store;
 }
 

@@ -95,12 +95,50 @@ export async function handleProducts(
     return json(await discover(env, url));
   }
 
+  // GET /products/by-ids?ids=a,b,c — 指定した順に商品カードの情報を返す（最近チェックした商品・リスト用）
+  if (path === '/products/by-ids' && request.method === 'GET') {
+    const ids = [...new Set((url.searchParams.get('ids') ?? '').split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 60);
+    if (!ids.length) return json({ products: [] });
+    const rows = await env.DB.prepare(
+      `SELECT ${CARD_COLUMNS} FROM products p LEFT JOIN stores s ON p.store_id = s.id
+       WHERE p.id IN (${ids.map(() => '?').join(',')})`
+    ).bind(...ids).all<{ id: string }>();
+    const byId = new Map(rows.results.map((r) => [r.id, r]));
+    return json({ products: ids.map((id) => byId.get(id)).filter(Boolean) });
+  }
+
+  // GET /products/:id/related — 同じカテゴリ・同じストア・一緒に購入された商品
+  const relatedMatch = path.match(/^\/products\/([^/]+)\/related$/);
+  if (relatedMatch && request.method === 'GET') {
+    const id = relatedMatch[1];
+    const base = await env.DB.prepare('SELECT category, store_id FROM products WHERE id = ?').bind(id).first<{ category: string; store_id: string }>();
+    if (!base) return json({ error: '商品が見つかりません' }, 404);
+    const [category, store, together] = await env.DB.batch([
+      env.DB.prepare(
+        `SELECT ${CARD_COLUMNS} FROM products p LEFT JOIN stores s ON p.store_id = s.id
+         WHERE p.category = ? AND p.id != ? ORDER BY p.rating DESC, p.review_count DESC, p.id LIMIT 16`
+      ).bind(base.category, id),
+      env.DB.prepare(
+        `SELECT ${CARD_COLUMNS} FROM products p LEFT JOIN stores s ON p.store_id = s.id
+         WHERE p.store_id = ? AND p.id != ? ORDER BY RANDOM() LIMIT 16`
+      ).bind(base.store_id, id),
+      // 同じ注文に入っていた商品を、一緒に買われた回数の多い順に
+      env.DB.prepare(
+        `SELECT ${CARD_COLUMNS}, COUNT(*) AS together FROM order_items a
+         JOIN order_items b ON b.order_id = a.order_id AND b.product_id != a.product_id
+         JOIN products p ON p.id = b.product_id LEFT JOIN stores s ON p.store_id = s.id
+         WHERE a.product_id = ? GROUP BY p.id ORDER BY together DESC, p.rating DESC LIMIT 16`
+      ).bind(id),
+    ]);
+    return json({ category: category.results, store: store.results, together: together.results });
+  }
+
   // GET /products/:id
   const productMatch = path.match(/^\/products\/([^/]+)$/);
   if (productMatch && request.method === 'GET') {
     const id = productMatch[1];
     const product = await env.DB.prepare(
-      `SELECT p.*, s.store_name, s.rating as store_rating, s.sales_count as store_sales_count
+      `SELECT p.*, s.store_name, s.rating as store_rating, s.sales_count as store_sales_count, s.brand_color as store_brand_color
        FROM products p LEFT JOIN stores s ON p.store_id = s.id
        WHERE p.id = ?`
     ).bind(id).first();

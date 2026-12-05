@@ -6,6 +6,7 @@ import { catalogPath, categories } from '../catalog';
 import { toneOf, toneVars } from '../catalogTheme';
 import { ProductCard } from '../components/product/ProductCard';
 import { DiscoverFeed } from '../components/product/DiscoverFeed';
+import { RecentlyViewed } from '../components/product/RecentlyViewed';
 import type { Product } from '../types';
 import hero from './ShopHero.module.css';
 import styles from './Home.module.css';
@@ -89,6 +90,8 @@ export function Home() {
           )}
         </div>
       </section>
+
+      <RecentlyViewed title="最近チェックした商品の続き" />
 
       <DiscoverFeed after={
         <section className={styles.seller} aria-labelledby="seller-title">

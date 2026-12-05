@@ -18,6 +18,12 @@ export const productsApi = {
   search: (q: string, query: ProductsQuery = {}) =>
     productsApi.list({ ...query, q }),
 
+  related: (id: string) =>
+    api.get<{ category: Product[]; store: Product[]; together: Product[] }>(`/products/${id}/related`),
+
+  byIds: (ids: string[]) =>
+    api.get<{ products: Product[] }>(`/products/by-ids?ids=${ids.map(encodeURIComponent).join(',')}`),
+
   getReviews: (id: string) => api.get<{ reviews: Review[] }>(`/products/${id}/reviews`),
 
   getReviewEligibility: (id: string) =>
