@@ -47,7 +47,7 @@ npx tsc -b              # フロントの型
 (cd workers && npx tsc --noEmit)
 npm run lint
 npm run build
-node --test tests/
+node --test tests/*.test.mjs
 ```
 
 ## デプロイ
