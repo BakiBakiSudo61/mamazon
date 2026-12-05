@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Box, Coffee, Dumbbell, Gamepad2, Shirt, Sofa, Smartphone, Store } from 'lucide-react';
+import { ArrowRight, Store } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { productsApi } from '../api/products';
 import { catalogPath, categories } from '../catalog';
+import { toneOf, toneVars } from '../catalogTheme';
 import { ProductCard } from '../components/product/ProductCard';
+import { DiscoverFeed } from '../components/product/DiscoverFeed';
 import type { Product } from '../types';
 import hero from './ShopHero.module.css';
 import styles from './Home.module.css';
 
-const categoryIcons = [Smartphone, Shirt, BookOpen, Dumbbell, Gamepad2, Sofa, Coffee, Box];
 const shelves = [
   { sort: 'newest', label: '新着' },
   { sort: 'rating', label: '高評価' },
@@ -52,10 +53,11 @@ export function Home() {
       <section className={styles.categorySection} aria-labelledby="category-title">
         <h2 id="category-title">カテゴリから探す</h2>
         <div className={styles.categories}>
-          {categories.map((name, index) => {
-            const Icon = categoryIcons[index];
+          {categories.map((name) => {
+            const tone = toneOf(name);
+            const Icon = tone.icon;
             return (
-              <Link to={catalogPath({ c: name })} className={styles.category} key={name}>
+              <Link to={catalogPath({ c: name })} className={styles.category} style={toneVars(tone)} key={name}>
                 <span className={styles.categoryIcon}><Icon size={24} strokeWidth={1.65} aria-hidden="true" /></span>
                 <span>{name}</span>
               </Link>
@@ -88,11 +90,13 @@ export function Home() {
         </div>
       </section>
 
-      <section className={styles.seller} aria-labelledby="seller-title">
-        <Store size={29} strokeWidth={1.6} aria-hidden="true" />
-        <div><h2 id="seller-title">自分のストアを開く</h2><p>思いついた商品を、Mamazon に並べてみませんか。</p></div>
-        <Link to="/seller/register" className={styles.allLink}>出品を始める <ArrowRight size={17} aria-hidden="true" /></Link>
-      </section>
+      <DiscoverFeed after={
+        <section className={styles.seller} aria-labelledby="seller-title">
+          <Store size={29} strokeWidth={1.6} aria-hidden="true" />
+          <div><h2 id="seller-title">自分のストアを開く</h2><p>思いついた商品を、Mamazon に並べてみませんか。</p></div>
+          <Link to="/seller/register" className={styles.allLink}>出品を始める <ArrowRight size={17} aria-hidden="true" /></Link>
+        </section>
+      } />
     </div>
   );
 }
