@@ -17,6 +17,7 @@ import {
 } from '../../../shared/pvpTables';
 import type { TableSnapshot } from '../../../shared/pvpRoom';
 import styles from './PvpTables.module.css';
+import { seatAnimals } from './pvpCast';
 
 const Stage = lazy(() => import('./PvpStage'));
 const info = {
@@ -445,7 +446,7 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
       </header>
       <div className={styles.stage}>
         <Suspense fallback={<div className={styles.poster} />}>
-          <Stage game={game} view={g} seats={r.settings.capacity} mySeat={r.me} target={chosen} />
+          <Stage game={game} view={g} seats={r.settings.capacity} roster={r.seats} mySeat={r.me} target={chosen} />
         </Suspense>
         <div className={styles.stageCaption}>
           <strong>
@@ -484,7 +485,7 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
           return (
             <div key={p.seat} data-current={g?.stage === 'turn' && g.turn === p.seat}>
               <small>
-                席 {p.seat + 1} {p.seat === r.host ? '· ホスト' : ''}
+                席 {p.seat + 1} · {seatAnimals[p.seat]} {p.seat === r.host ? '· ホスト' : ''}
               </small>
               <strong>
                 {p.name}
