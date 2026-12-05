@@ -2,7 +2,7 @@ import { machineLane } from '../../shared/scratch/catalog';
 import { MachineExchange } from '../components/product/MachineExchange';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Star, ShoppingCart, Shield, ChevronLeft, ChevronRight, Truck, Clock, Lock, User, Edit3, CheckCircle, Heart, ListPlus } from 'lucide-react';
+import { Star, ShoppingCart, Shield, ChevronLeft, ChevronRight, Truck, Clock, Lock, User, Edit3, CheckCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { productsApi } from '../api/products';
@@ -10,8 +10,7 @@ import { ordersApi } from '../api/orders';
 import { useCartStore } from '../stores/cartStore';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
-import { useWishlistStore } from '../stores/wishlistStore';
-import { useFavoriteStore } from '../stores/favoriteStore';
+import { AddToList } from '../components/lists/AddToList';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import type { Product, Review } from '../types';
@@ -119,8 +118,6 @@ export const ProductDetail: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const addToast = useUIStore((s) => s.addToast);
   
-  const { addItem: addWishlist, removeItem: removeWishlist, isInWishlist } = useWishlistStore();
-  const { addItem: addFavorite, removeItem: removeFavorite, isFavorite } = useFavoriteStore();
 
   useEffect(() => {
     if (!id) return;
@@ -437,36 +434,7 @@ export const ProductDetail: React.FC = () => {
 
               </>}
               <div className={styles.buyBoxLinks}>
-                <button
-                  className={styles.buyBoxLink}
-                  onClick={() => {
-                    if (isInWishlist(product.id)) {
-                      removeWishlist(product.id);
-                      addToast({ type: 'info', message: '欲しいものリストから削除しました' });
-                    } else {
-                      addWishlist(product);
-                      addToast({ type: 'success', message: '欲しいものリストに追加しました' });
-                    }
-                  }}
-                >
-                  <ListPlus size={14} />
-                  {isInWishlist(product.id) ? '欲しいものリストから削除' : '欲しいものリストに追加'}
-                </button>
-                <button
-                  className={styles.buyBoxLink}
-                  onClick={() => {
-                    if (isFavorite(product.id)) {
-                      removeFavorite(product.id);
-                      addToast({ type: 'info', message: 'お気に入りから削除しました' });
-                    } else {
-                      addFavorite(product);
-                      addToast({ type: 'success', message: 'お気に入りに追加しました' });
-                    }
-                  }}
-                >
-                  <Heart size={14} fill={isFavorite(product.id) ? 'currentColor' : 'none'} />
-                  {isFavorite(product.id) ? 'お気に入りから削除' : 'お気に入りに追加'}
-                </button>
+                <AddToList productId={product.id} />
               </div>
 
               <div className={styles.securityNote}>

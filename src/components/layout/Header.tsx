@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Coins, Crown, Heart, ListPlus, LogOut, Package, Search, ShoppingCart, Store, User } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Coins, Crown, Heart, LogOut, Package, Search, ShoppingCart, Store, User } from 'lucide-react';
 import { catalogPath, categories } from '../../catalog';
 import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
@@ -10,8 +10,7 @@ import styles from './Header.module.css';
 const accountLinks = [
   { to: '/orders', label: '注文履歴', icon: Package },
   { to: '/account', label: 'アカウント', icon: User },
-  { to: '/favorites', label: 'お気に入り', icon: Heart },
-  { to: '/wishlist', label: '欲しいものリスト', icon: ListPlus },
+  { to: '/lists', label: 'リスト（欲しいもの・お気に入り）', icon: Heart },
   { to: '/collection', label: 'コレクション', icon: Crown },
   { to: '/finance', label: 'ファイナンス・カジノ', icon: Coins },
 ];

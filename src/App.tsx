@@ -37,8 +37,7 @@ import { CasinoCrash } from './pages/casino/CasinoCrash';
 import { CasinoSicBo } from './pages/casino/CasinoSicBo';
 import { CasinoLottery } from './pages/casino/CasinoLottery';
 import { MarketPage } from './pages/MarketPage';
-import { Wishlist } from './pages/Wishlist';
-import { Favorites } from './pages/Favorites';
+import { Lists } from './pages/Lists';
 import { Collection } from './pages/Collection';
 import { AdminPage } from './pages/admin/AdminPage';
 import { takeCasinoRoomInvite } from './utils/casinoRoomInvite';
@@ -107,8 +106,9 @@ const AppRoutes: React.FC = () => {
       <Route path="/search" element={<Layout><Search /></Layout>} />
       <Route path="/product/:id" element={<Layout><ProductDetail /></Layout>} />
       <Route path="/store/:id" element={<Layout><Store /></Layout>} />
-      <Route path="/wishlist" element={<Layout><Wishlist /></Layout>} />
-      <Route path="/favorites" element={<Layout><Favorites /></Layout>} />
+      <Route path="/lists" element={<Layout><RequireAuth><Lists /></RequireAuth></Layout>} />
+      <Route path="/wishlist" element={<Navigate to="/lists" replace />} />
+      <Route path="/favorites" element={<Navigate to="/lists" replace />} />
       <Route path="/collection" element={<Layout><RequireAuth><Collection /></RequireAuth></Layout>} />
       <Route path="/cart" element={<Layout><RequireAuth><Cart /></RequireAuth></Layout>} />
       <Route path="/checkout/*" element={<Layout><RequireAuth><Checkout /></RequireAuth></Layout>} />

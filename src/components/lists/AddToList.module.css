@@ -1,0 +1,20 @@
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.root { position: relative; }
+.trigger { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--shop-line); border-radius: 10px; background: var(--shop-paper); color: var(--shop-pine); font: inherit; font-size: .84rem; font-weight: 750; cursor: pointer; }
+.trigger span { flex: 1; min-width: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trigger[data-saved='true'] { color: var(--shop-rust); border-color: #e4b9a8; background: #fdf1ec; }
+.panel { position: absolute; z-index: 30; inset-inline: 0; top: calc(100% + 6px); display: grid; gap: 2px; padding: 6px; border: 1px solid var(--shop-line); border-radius: 12px; background: var(--shop-paper); box-shadow: 0 12px 28px #192c2422; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+.option { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--shop-ink); font: inherit; font-size: .85rem; text-align: start; cursor: pointer; }
+.option:disabled { opacity: .55; }
+.box { display: grid; place-items: center; width: 18px; height: 18px; flex: none; border: 1.5px solid #8a978e; border-radius: 5px; color: #fff; }
+.option[aria-pressed='true'] .box { background: var(--shop-pine); border-color: var(--shop-pine); }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { color: var(--shop-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.note { margin: 6px 8px; color: var(--shop-muted); font-size: .8rem; }
+.newForm { display: flex; gap: 6px; padding: 4px; }
+.newForm input { flex: 1; min-width: 0; min-height: 40px; padding: 0 8px; border: 1px solid var(--shop-line); border-radius: 8px; font-size: 16px; }
+.newForm button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--shop-pine); color: #fff; font: inherit; font-weight: 750; }
+.manage { display: flex; align-items: center; min-height: 40px; padding: 0 8px; border-top: 1px solid var(--shop-line); margin-top: 4px; color: var(--shop-pine); font-size: .82rem; font-weight: 750; }
+@media (hover: hover) {
+  .option:hover:not(:disabled), .manage:hover { background: var(--shop-sage); }
+}
