@@ -1,5 +1,5 @@
 .feed { display: block; }
-.logo { display: inline-grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; object-fit: cover; background: var(--shop-sage); color: var(--shop-pine); outline: 1px solid oklch(0 0 0 / 0.1); outline-offset: -1px; }
+.logo { flex: none; width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: var(--shop-paper); outline: 1px solid oklch(0 0 0 / 0.1); outline-offset: -1px; }
 .sentinel { height: 1px; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .end { display: grid; justify-items: center; gap: 12px; margin-top: 40px; padding: 26px 20px; border: 1px solid var(--shop-line); border-radius: 16px; background: var(--shop-paper); color: var(--shop-muted); text-align: center; font-size: .9rem; }

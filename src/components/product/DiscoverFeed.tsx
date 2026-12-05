@@ -3,7 +3,8 @@ import { Shuffle, Store as StoreIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { discoverApi, type DiscoverShelf } from '../../api/products';
 import { catalogPath } from '../../catalog';
-import { ProductShelf, ShelfSkeleton } from './ProductShelf';
+import { ProductShelf, ShelfMark, ShelfSkeleton } from './ProductShelf';
+import { storeTone, themeTones, toneOf, toneVars } from '../../catalogTheme';
 import styles from './DiscoverFeed.module.css';
 
 const themeLinks: Record<NonNullable<DiscoverShelf['theme']>, { to: string; label: string } | undefined> = {
@@ -20,12 +21,15 @@ function shelfLink(shelf: DiscoverShelf) {
 }
 
 function StoreBadge({ store }: { store: NonNullable<DiscoverShelf['store']> }) {
-  if (store.logo_url) return <img className={styles.logo} src={store.logo_url} alt="" width="32" height="32" loading="lazy" />;
-  return (
-    <span className={styles.logo} style={store.brand_color ? { background: store.brand_color, color: '#fff' } : undefined} aria-hidden="true">
-      <StoreIcon size={17} />
-    </span>
-  );
+  if (store.logo_url) return <img className={styles.logo} src={store.logo_url} alt="" width="34" height="34" loading="lazy" />;
+  return <ShelfMark icon={StoreIcon} />;
+}
+
+/** 棚の色と見出しの印 */
+function shelfLook(shelf: DiscoverShelf) {
+  if (shelf.kind === 'store' && shelf.store) return { tone: toneVars(storeTone(shelf.store.brand_color)), badge: <StoreBadge store={shelf.store} /> };
+  const tone = shelf.kind === 'theme' && shelf.theme ? themeTones[shelf.theme] : toneOf(shelf.category);
+  return { tone: toneVars(tone), badge: <ShelfMark icon={tone.icon} /> };
 }
 
 type Feed = { seed: number; shelves: DiscoverShelf[]; next: number | null; loading: boolean; failed: boolean };
@@ -78,7 +82,7 @@ export function DiscoverFeed({ after, afterIndex = 4 }: { after?: ReactNode; aft
           <ProductShelf
             id={`${feed.seed}-${shelf.key}`}
             title={shelf.title}
-            badge={shelf.store ? <StoreBadge store={shelf.store} /> : undefined}
+            {...shelfLook(shelf)}
             link={shelfLink(shelf)}
             products={shelf.products}
           />
