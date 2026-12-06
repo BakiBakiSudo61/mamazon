@@ -1,4 +1,5 @@
 import {
+  ammoPreviewDuration,
   caseItemNames,
   boxPrices,
   itemNames,
@@ -18,7 +19,7 @@ const turnDuration = 20_000;
 const revealDuration = 3_500;
 const caseInterval = 3_000;
 const startingLife = 3;
-const ammoPreviewDuration = 3000;
+
 const shotRecoveryDuration = 2400;
 const buckshotTurnDuration = 35000;
 const reloadPause = 5000;

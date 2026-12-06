@@ -107,20 +107,20 @@ test('abandoned and bot-only rounds reach a terminal state at every table size',
   }
 });
 
-test('buckshot reveals ammunition for three seconds and waits between shots', () => {
+test('buckshot reveals ammunition for five seconds and waits between shots', () => {
   const m = start('buckshot');
   const action = {action: 'pulse', target: 2};
-  assert.equal(m.ammoVisibleUntil, 3100);
-  assert.ok(viewMatch(m, 1, 3099).charges.live > 0);
-  assert.equal(viewMatch(m, 1, 3100).charges, null);
-  assert.doesNotMatch(viewMatch(m, 1, 3100).message, /[実空]弾\d/);
-  assert.throws(() => stepMatch(m, 1, action, 3099));
+  assert.equal(m.ammoVisibleUntil, 5100);
+  assert.ok(viewMatch(m, 1, 5099).charges.live > 0);
+  assert.equal(viewMatch(m, 1, 5100).charges, null);
+  assert.doesNotMatch(viewMatch(m, 1, 5100).message, /[実空]弾\d/);
+  assert.throws(() => stepMatch(m, 1, action, 5099));
   const event = m.event.id;
-  autoStep(m, 3099);
+  autoStep(m, 5099);
   assert.equal(m.event.id, event);
-  stepMatch(m, 1, action, 3100);
-  assert.equal(m.actionAvailableAt, 5500);
-  assert.throws(() => stepMatch(m, 2, action, 5499));
-  autoStep(m, 5499);
+  stepMatch(m, 1, action, 5100);
+  assert.equal(m.actionAvailableAt, 7500);
+  assert.throws(() => stepMatch(m, 2, action, 7499));
+  autoStep(m, 7499);
   assert.equal(m.event.id, event + 1);
 });

@@ -1,3 +1,4 @@
+export const ammoPreviewDuration = 5000;
 export const gameKeys = ['case-battle', 'liars-dice', 'buckshot'] as const;
 export type GameKey = (typeof gameKeys)[number];
 export const boxPrices = { street: 100, vault: 500, crown: 2000 } as const;

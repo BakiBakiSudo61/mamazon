@@ -1,7 +1,8 @@
+import { ammoPreviewDuration } from '../../../shared/pvpTables';
 import * as T from 'three';
 import type { TableSeat } from '../../../shared/pvpRoom';
 import type { GameView } from '../../../shared/pvpTables';
-import { mesh, metal, ring, seatAngle, buckshotAngle } from './pvpTabletop';
+import { mesh, metal, ring, seatAngle } from './pvpTabletop';
 const rarityColors = { common: '#d3e1ed', rare: '#57cefc', epic: '#d193ff', legendary: '#ffc35b' };
 
 export function crate(group: T.Group, trim: T.Material, dark: T.Material) {
@@ -268,7 +269,8 @@ export function cups(group: T.Group, seats: number, trim: T.Material) {
     update: (view: GameView | null, t: number, reduced: boolean, mySeat: number, roster: TableSeat[]) => {
       locations.forEach(({ seat, cup, dice }, i) => {
         const a = seatAngle(i, seats, mySeat);
-        seat.position.set(Math.sin(a) * 1.65, 0.023, -Math.cos(a) * 1.65);
+        const radius = i === mySeat ? 1.12 : 1.65;
+        seat.position.set(Math.sin(a) * radius, 0.023, -Math.cos(a) * radius);
         seat.visible = roster.some((s) => s.seat === i);
         const player = view?.players.find((p) => p.seat === i);
         const visibleDice = player?.dice;
@@ -345,6 +347,12 @@ export function tableShotgun(parent: T.Group) {
   const source = new T.Vector3(),
     dest = new T.Vector3(),
     rest = new T.Vector3(0, 0.18, 0.35);
+  // Neutral-colored shells represent the public total without depicting the hidden firing order.
+  const shells = new T.Group();
+  parent.add(shells);
+  const shellShape = new T.CylinderGeometry(0.043, 0.043, 0.16, 12);
+  const finish = metal('#d4a457', 0.55, 0.32);
+  const rounds = Array.from({ length: 8 }, () => mesh(shells, shellShape, finish));
   const facing = new T.Vector3();
   return (
     view: GameView | null,
@@ -362,9 +370,26 @@ export function tableShotgun(parent: T.Group) {
     gun.position.copy(rest);
     gun.rotation.set(0, Math.PI * 0.5, -0.06);
     flash.visible = false;
+    shells.visible = showingAmmo && !!view?.charges;
+    if (shells.visible && view?.charges) {
+      const total = view.charges.live + view.charges.blank;
+      const progress = Math.min(1, (t * 1000) / ammoPreviewDuration);
+      rounds.forEach((round, i) => {
+        const slide = reduced ? 0 : T.MathUtils.smoothstep(progress * total - i, 0, 1);
+        round.visible = i < total && slide < 1;
+        round.position.set(
+          (-0.72 + i * 0.19) * (1 - slide),
+          0.12 + Math.sin(slide * Math.PI) * 0.38 + slide * 0.09,
+          0.89 - slide * 0.54,
+        );
+        round.rotation.z = 1.15 - slide * 0.8;
+        round.scale.setScalar(1 - slide * 0.7);
+      });
+      if (!reduced) gun.rotation.z += 0.055 * Math.sin(progress * total * Math.PI * 2);
+    }
     if (!aimed || actor == null || victim == null || victim < 0) return;
-    const a = buckshotAngle(actor, count, viewer),
-      b = buckshotAngle(victim, count, viewer);
+    const a = seatAngle(actor, count, viewer),
+      b = seatAngle(victim, count, viewer);
     source.set(Math.sin(a) * 1.59, 0.42, -Math.cos(a) * 1.59);
     if (actor === viewer) source.set(0.37, 0.83, 2.14);
     dest.set(Math.sin(b) * 2.66, 0.93, -Math.cos(b) * 2.66);

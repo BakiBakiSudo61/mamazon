@@ -25,15 +25,9 @@ export function ring(parent: T.Object3D, radius: number, thickness: number, heig
   return object;
 }
 
-// Each viewer sees their own avatar in profile at the near edge, with the others beyond the table.
-const layouts: Record<number, number[]> = { 2: [-70, 39], 3: [-85, -4, 67], 4: [-98, -37, 21, 83] };
-export function seatAngle(seat: number, count: number, viewer: number) {
-  return T.MathUtils.degToRad(layouts[count][(seat - Math.max(0, viewer) + count) % count]);
-}
-
 // The nearest seat is the viewer. Opponents occupy a shallow arc across the felt.
 const acrossTable: Record<number, number[]> = { 2: [180, 0], 3: [180, -45, 45], 4: [180, -60, 0, 60] };
-export function buckshotAngle(seat: number, count: number, viewer: number) {
+export function seatAngle(seat: number, count: number, viewer: number) {
   return T.MathUtils.degToRad(acrossTable[count][(seat - Math.max(0, viewer) + count) % count]);
 }
 

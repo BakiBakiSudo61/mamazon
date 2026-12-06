@@ -1,3 +1,4 @@
+import { ammoPreviewDuration } from '../../../shared/pvpTables';
 import { useEffect, useRef } from 'react';
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -8,7 +9,7 @@ import diceArt from '../../assets/casino-cards/liars-dice.webp';
 import pulseArt from '../../assets/casino-cards/buckshot.webp';
 import { createAnimal } from './pvpAnimals';
 import { buildInterior } from './pvpInteriors';
-import { buildChair, buildGrave, buckshotAngle, buildTable, metal, seatAngle } from './pvpTabletop';
+import { buildChair, buildGrave, buildTable, metal, seatAngle } from './pvpTabletop';
 import { crate, cups, tableShotgun } from './pvpTableProps';
 import { seatAnimals } from './pvpCast';
 import styles from './PvpStage.module.css';
@@ -21,6 +22,7 @@ interface Props {
   mySeat: number;
   target: number;
   showingAmmo?: boolean;
+  serverClockOffset?: number;
 }
 const covers = { 'case-battle': caseArt, 'liars-dice': diceArt, buckshot: pulseArt };
 const titles = {
@@ -56,8 +58,8 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     buildChair(root);
     return root;
   });
-  const firstPerson = game === 'buckshot';
-  const graves = firstPerson ? chairs.map(buildGrave) : [];
+  const buckshot = game === 'buckshot';
+  const graves = buckshot ? chairs.map(buildGrave) : [];
   const cast = new Map<number, ReturnType<typeof createAnimal>>();
   const props = new T.Group();
   furniture.add(props);
@@ -93,9 +95,17 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     const e = view?.event;
     chest?.(view, t, reduced.matches, mySeat);
     dice?.update(view, t, reduced.matches, mySeat, roster);
-    machine?.(view, t, reduced.matches, target, seats, mySeat, !!state.showingAmmo);
-    const ownDead = firstPerson && view?.players.find((p) => p.seat === mySeat)?.life === 0;
-    const liveHit = firstPerson && e?.kind === 'pulse' && e.live;
+    const loadingTime =
+      state.showingAmmo && view?.ammoVisibleUntil
+        ? Math.max(
+            0,
+            (Date.now() + (state.serverClockOffset ?? 0) - view.ammoVisibleUntil + ammoPreviewDuration) /
+              1000,
+          )
+        : t;
+    machine?.(view, loadingTime, reduced.matches, target, seats, mySeat, !!state.showingAmmo);
+    const ownDead = buckshot && view?.players.find((p) => p.seat === mySeat)?.life === 0;
+    const liveHit = buckshot && e?.kind === 'pulse' && e.live;
     const impactAge = t - 0.12;
     const fly =
       liveHit && !reduced.matches && impactAge > 0 && impactAge < 1.2
@@ -108,7 +118,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
       : 0;
     for (const [seat, animal] of cast) {
       const player = view?.players.find((p) => p.seat === seat);
-      if (firstPerson) {
+      if (buckshot) {
         const hit = liveHit && e.target === seat;
         const arc = hit ? fly : 0;
         const dead = player?.life === 0;
@@ -142,7 +152,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
         reduced: reduced.matches,
       });
     }
-    if (firstPerson) {
+    if (buckshot) {
       const shake = liveHit && !reduced.matches && impactAge > 0 ? Math.exp(-impactAge * 5.0) : 0;
       const dx = shake * 0.19 * Math.sin(impactAge * 70),
         dy = shake * 0.12 * Math.sin(impactAge * 89);
@@ -150,15 +160,15 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
       camera.lookAt(dx, 0.64 + dy, -0.75);
       camera.rotateZ(shake * 0.052 * Math.sin(impactAge * 49));
     } else {
-      camera.position.set(0, game === 'case-battle' ? 2.96 : 2.04, 6.4);
-      camera.lookAt(0, game === 'case-battle' ? 0.55 : 0.66, -0.3);
+      camera.position.set(0, 1.85, 3.5);
+      camera.lookAt(0, 0.39, -0.48);
     }
     camera.updateMatrixWorld();
     renderer.render(scene, camera);
     for (const p of roster) {
       const label = host.querySelector<HTMLElement>('[data-label-seat="' + p.seat + '"]');
       if (!label || !chairs[p.seat]) continue;
-      const hidden = firstPerson && p.seat === mySeat && pullback < 0.96;
+      const hidden = p.seat === mySeat && pullback < 0.96;
       label.style.visibility = hidden ? 'hidden' : '';
       if (hidden) continue;
       anchor.copy(chairs[p.seat].position);
@@ -183,10 +193,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     camera.aspect = width / height;
     // Fit the near shoulder seats horizontally on phones while retaining a seated eye line.
     camera.fov = T.MathUtils.radToDeg(
-      2 *
-        Math.atan(
-          firstPerson ? Math.max(0.39, 0.76 / camera.aspect) : Math.max(0.303, 3.84 / (6.4 * camera.aspect)),
-        ),
+      2 * Math.atan(buckshot ? Math.max(0.39, 0.76 / camera.aspect) : Math.max(0.46, 0.77 / camera.aspect)),
     );
     camera.updateProjectionMatrix();
     wake();
@@ -212,17 +219,15 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
       if (next.view?.event.id !== state.view?.event.id || next.view?.round !== state.view?.round)
         start = performance.now();
       until = Math.max(
-        start + 2200,
+        start + (next.showingAmmo ? ammoPreviewDuration : 2200),
         next.target !== state.target || next.roster !== state.roster ? performance.now() + 650 : 0,
       );
       state = next;
       chairs.forEach((chair, i) => {
-        const a = (firstPerson ? buckshotAngle : seatAngle)(i, seats, next.mySeat);
+        const a = seatAngle(i, seats, next.mySeat);
         chair.position.set(Math.sin(a) * 2.66, -0.03, -Math.cos(a) * 2.66);
         chair.visible = !(
-          firstPerson &&
-          i === next.mySeat &&
-          !next.view?.players.some((p) => p.seat === i && p.life === 0)
+          i === next.mySeat && !(buckshot && next.view?.players.some((p) => p.seat === i && p.life === 0))
         );
         chair.rotation.y = Math.atan2(-chair.position.x, 0.85 - chair.position.z);
         if (next.roster.some((p) => p.seat === i) && !cast.has(i)) {
@@ -273,7 +278,16 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   };
 }
 
-export default function PvpStage({ game, seats, roster, mySeat, target, view, showingAmmo }: Props) {
+export default function PvpStage({
+  game,
+  seats,
+  roster,
+  mySeat,
+  target,
+  view,
+  showingAmmo,
+  serverClockOffset,
+}: Props) {
   const host = useRef<HTMLDivElement>(null),
     stage = useRef<ReturnType<typeof createStage> | null>(null);
   useEffect(() => {
@@ -294,8 +308,8 @@ export default function PvpStage({ game, seats, roster, mySeat, target, view, sh
     };
   }, [game, seats]);
   useEffect(() => {
-    stage.current?.sync({ game, seats, roster, mySeat, target, view, showingAmmo });
-  }, [game, seats, roster, mySeat, target, view, showingAmmo]);
+    stage.current?.sync({ game, seats, roster, mySeat, target, view, showingAmmo, serverClockOffset });
+  }, [game, seats, roster, mySeat, target, view, showingAmmo, serverClockOffset]);
   return (
     <div
       ref={host}

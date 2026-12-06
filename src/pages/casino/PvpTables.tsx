@@ -34,7 +34,7 @@ const info = {
   buckshot: {
     title: 'バックショット',
     english: 'Buckshot',
-    rule: 'ラウンド開始時の3秒間で実弾と空弾の数を覚え、自分か相手を選択。自分に空弾なら続けて行動できます。ライフが残った最後の1人が勝者です。',
+    rule: 'ラウンド開始時の5秒間で実弾と空弾の数を覚え、自分か相手を選択。自分に空弾なら続けて行動できます。ライフが残った最後の1人が勝者です。',
   },
 };
 const money = (n: number) => n.toLocaleString('ja-JP') + ' pt';
@@ -445,6 +445,7 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
         <Suspense fallback={<div className={styles.poster} />}>
           <Stage
             showingAmmo={showingAmmo}
+            serverClockOffset={offset}
             game={game}
             view={g}
             seats={r.settings.capacity}
