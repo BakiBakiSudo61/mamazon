@@ -8,6 +8,7 @@ export const diceDuelPath = '/finance/casino/dice-duel';
 export const antiFairplayPokerPath = '/finance/casino/anti-fairplay-poker';
 export const blindBidPath = '/finance/casino/blind-bid';
 export const casinoInvitePaths = [
+  '/finance/casino/party',
   ...gameKeys.map(game => '/finance/casino/' + game),
   onlineBlackjackPath, diceDuelPath, antiFairplayPokerPath, blindBidPath,
 ];

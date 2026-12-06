@@ -1,4 +1,5 @@
 import { CircleDot, History, RotateCw } from 'lucide-react';
+import { sfx } from '../../components/finance/fx/casinoFx';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
@@ -106,7 +107,13 @@ export function CasinoRoulette() {
       const next = current + 360 * 5 + delta;
       rotRef.current = next;
       setRotation(next);
+      sfx('swish');
+      sfx('roll', 0.8);
+      // 球が減速して溝に落ちる音
+      setTimeout(() => sfx('roll', 0.5), 2200);
       revealTimer.current = setTimeout(() => {
+        sfx('stop');
+        setTimeout(() => sfx(res.win ? (res.payout >= bet * 30 ? 'fanfare' : 'good') : 'bad'), 180);
         setResult({ num: res.result, win: res.win, payout: res.payout, bet });
         setHistory((h) => [res.result, ...h].slice(0, 16));
         setSpinning(false);
@@ -127,7 +134,7 @@ export function CasinoRoulette() {
 
   return (
     <div className={`${kit.game} ${kit.gameWide}`}>
-      <GameHeader icon={CircleDot} title="ルーレット" desc="ヨーロピアン（0が1つ）。0が出ると番号賭け以外は負けになります。" />
+      <GameHeader sound icon={CircleDot} title="ルーレット" desc="ヨーロピアン（0が1つ）。0が出ると番号賭け以外は負けになります。" />
 
       <section ref={stageRef} className={`${kit.panel} ${styles.stage}`} aria-label="ルーレット盤">
         <div className={styles.wheelWrap}>

@@ -1,14 +1,24 @@
 import { DurableObject } from 'cloudflare:workers';
-import { boxPrices, type BoxType, type GameKey } from '../../../shared/pvpTables';
-import type { TableSeat, TableSettings, TableSnapshot } from '../../../shared/pvpRoom';
-import { autoStep, casePrize, createMatch, stepMatch, viewMatch, type Match } from '../games/pvpTables';
+import { boxPrices, type BoxType } from '../../../shared/pvpTables';
+import {
+  isTableGame,
+  maxFee,
+  partyGames,
+  partySize,
+  type ExternalGame,
+  type PartyGame,
+  type TableSeat,
+  type TableSettings,
+  type TableSnapshot,
+} from '../../../shared/pvpRoom';
+import { autoStep, casePrize, createMatch, flipCard, stepMatch, viewMatch, type Match } from '../games/pvpTables';
 import type { Env } from '../types';
 import { CasinoRoomStorage } from './casinoRoomStorage';
 
 type Seat = TableSeat & { user: string };
 type Room = Pick<
   TableSnapshot,
-  'settings' | 'game' | 'code' | 'status' | 'revision' | 'sequence' | 'chat' | 'notice'
+  'settings' | 'game' | 'code' | 'status' | 'revision' | 'sequence' | 'chat' | 'notice' | 'launch'
 > & {
   expiresAt: number;
   wake: number;
@@ -37,6 +47,7 @@ export class PvpTable extends DurableObject<Env> {
     const me = room.seats.find((p) => p.user === user)?.seat ?? -1;
     const { game, code, settings, status, sequence, revision, notice } = room;
     return {
+      launch: room.launch ?? null,
       game,
       code,
       settings,
@@ -45,7 +56,7 @@ export class PvpTable extends DurableObject<Env> {
       revision,
       notice,
       practice: practice(room),
-      host: room.seats[0]?.seat ?? -1,
+      host: room.seats.find((p) => !p.bot)?.seat ?? -1,
       me,
       serverTime: Date.now(),
       chat: me >= 0 ? room.chat : [],
@@ -114,6 +125,7 @@ export class PvpTable extends DurableObject<Env> {
         }
       }
       // Start the round clock when the reserved table can actually see its first snapshot.
+      if (!isTableGame(room.game)) throw new Error('table game expected');
       room.match ??= createMatch(room.game, room.seats.map((p) => p.seat), room.settings, Date.now());
       room.status = 'playing';
       this.next(room);
@@ -171,8 +183,58 @@ export class PvpTable extends DurableObject<Env> {
       award: 0,
     };
   }
+  /** ホストが選んだゲームと設定を検証する。ケースバトルの参加費はケース代で決まる */
+  private settings(body: Record<string, unknown>, current?: TableSettings): { game: PartyGame; settings: TableSettings } {
+    const game = body.game;
+    if (
+      typeof game !== 'string' ||
+      !(partyGames as readonly string[]).includes(game) ||
+      !num(body.fee, 0, maxFee) ||
+      !num(body.boxCount, 1, 5) ||
+      typeof body.boxType !== 'string' ||
+      !Object.hasOwn(boxPrices, body.boxType) ||
+      (body.items !== undefined && typeof body.items !== 'boolean')
+    )
+      throw new TableError('卓の設定を確認してください。', 400);
+    const boxType = body.boxType as BoxType;
+    return {
+      game: game as PartyGame,
+      settings: {
+        boxType,
+        boxCount: body.boxCount,
+        items: (body.items as boolean | undefined) ?? current?.items ?? true,
+        fee: game === 'case-battle' ? boxPrices[boxType] * body.boxCount : isTableGame(game as PartyGame) ? body.fee : 0,
+      },
+    };
+  }
+  /** ブラックジャックなど専用ルームのゲームを、パーティ全員を入れた状態で作る */
+  private async launch(room: Room) {
+    const game = room.game as ExternalGame;
+    const humans = room.seats.filter((p) => !p.bot);
+    const bots = humans.length === 1 ? room.seats.length - 1 : 0;
+    const binding = {
+      blackjack: this.env.BLACKJACK_ROOMS,
+      'dice-duel': this.env.DICE_DUEL_ROOMS,
+      'anti-fairplay-poker': this.env.POKER_ROOMS,
+      'blind-bid': this.env.BLIND_BID_ROOMS,
+    }[game];
+    const identity = (p: Seat) => ({ userId: p.user, name: p.name });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
+      const stub = binding.getByName(code);
+      // RPC の戻り値の型はルームごとに違うので、成否だけを見る
+      const created: unknown = await stub.create(code, identity(humans[0]), bots);
+      if (!created) continue;
+      for (const p of humans.slice(1)) await stub.join(identity(p));
+      room.launch = { game, code, at: Date.now() };
+      return;
+    }
+    throw new TableError('ルームを作成できませんでした。もう一度お試しください。', 503);
+  }
   private async handle(request: Request) {
-    const [, game, code, op] = new URL(request.url).pathname.split('/');
+    const [, , code, op] = new URL(request.url).pathname.split('/');
     const user = request.headers.get('X-Player')!;
     const body =
       request.method === 'POST' ? await request.json<Record<string, unknown>>().catch(() => null) : {};
@@ -180,23 +242,10 @@ export class PvpTable extends DurableObject<Env> {
     let room = this.store.read();
     if (op === 'create') {
       if (room) throw new TableError('もう一度作成してください。');
-      if (
-        !num(body.capacity, 2, 4) ||
-        !num(body.fee, 0, 100000) ||
-        !num(body.boxCount, 1, 5) ||
-        typeof body.boxType !== 'string' ||
-        !Object.hasOwn(boxPrices, body.boxType)
-      )
-        throw new TableError('卓の設定を確認してください。', 400);
-      const boxType = body.boxType as BoxType;
-      const settings: TableSettings = {
-        capacity: body.capacity,
-        boxType,
-        boxCount: body.boxCount,
-        fee: game === 'case-battle' ? boxPrices[boxType] * body.boxCount : body.fee,
-      };
+      const { game, settings } = this.settings(body);
       room = {
-        game: game as GameKey,
+        launch: null,
+        game,
         code,
         settings,
         status: 'waiting',
@@ -237,50 +286,81 @@ export class PvpTable extends DurableObject<Env> {
       await this.save(room, false);
       return reply(this.snapshot(room, user));
     }
-    if (body.action !== 'join' && body.sequence !== room.sequence)
+    if (body.action !== 'join' && body.action !== 'flip' && body.sequence !== room.sequence)
       throw new TableError('卓が更新されました。現在の状態を確認してください。');
-    if (room.status === 'waiting') {
-      const free = [0, 1, 2, 3].find((s) => !room.seats.some((p) => p.seat === s))!;
-      if (body.action === 'join' || body.action === 'bots') {
-        if (room.seats.length >= room.settings.capacity) throw new TableError('満席です。');
-        if (body.action === 'join') room.seats.push(await this.player(user, free));
-        else {
-          if (room.seats[0].user !== user) throw new TableError('ホストのみ操作できます。', 403);
-          for (let seat = 0; room.seats.length < room.settings.capacity; seat++) {
-            if (!room.seats.some((p) => p.seat === seat))
-              room.seats.push({
-                seat,
-                user: 'bot:' + seat,
-                name: 'Bot ' + (seat + 1),
-                bot: true,
-                ready: true,
-                award: 0,
-              });
-          }
-        }
-        room.seats.forEach((p) => {
-          p.ready = p.bot;
-        });
+    const host = room.seats.find((p) => !p.bot)?.user === user;
+    // 待機中は席番号を詰め直し、卓の椅子が人数ぶんだけ並ぶようにする
+    const unready = () =>
+      room.seats.forEach((p, i) => {
+        p.ready = p.bot;
+        if (room.status === 'waiting') p.seat = i;
+      });
+    if (room.status === 'finished' && me && body.action === 'lobby') {
+      // 対戦が終わったら、同じメンバーのままパーティの待機室に戻る
+      room.status = 'waiting';
+      room.match = null;
+      room.matchId = '';
+      room.notice = '';
+      room.seats.forEach((p) => {
+        p.award = 0;
+      });
+      unready();
+    } else if (room.status === 'waiting') {
+      const free = [0, 1, 2, 3].find((s) => !room.seats.some((p) => p.seat === s));
+      if (body.action === 'join') {
+        if (free === undefined || room.seats.length >= partySize) throw new TableError('満員です（最大4人）。');
+        room.seats.push(await this.player(user, free));
+        unready();
         room.notice = '';
+      } else if (body.action === 'bot-add' || body.action === 'bots') {
+        if (!host) throw new TableError('ホストのみ操作できます。', 403);
+        if (free === undefined) throw new TableError('満員です（最大4人）。');
+        room.seats.push({ seat: free, user: 'bot:' + free, name: 'Bot ' + (free + 1), bot: true, ready: true, award: 0 });
+        unready();
+      } else if (body.action === 'bot-remove') {
+        if (!host) throw new TableError('ホストのみ操作できます。', 403);
+        const bot = [...room.seats].reverse().find((p) => p.bot);
+        if (!bot) throw new TableError('外せるBotがいません。');
+        room.seats = room.seats.filter((p) => p !== bot);
+        unready();
+      } else if (body.action === 'settings') {
+        if (!host) throw new TableError('ホストのみ操作できます。', 403);
+        const next = this.settings(body, room.settings);
+        room.game = next.game;
+        room.settings = next.settings;
+        room.notice = '';
+        unready();
       } else if (body.action === 'leave' && me) {
-        room.seats = room.seats.filter((p) => p.user !== user && !p.bot);
-        room.seats.forEach((p) => {
-          p.ready = false;
-        });
-        if (!room.seats.length) {
+        room.seats = room.seats.filter((p) => p.user !== user);
+        if (!room.seats.some((p) => !p.bot)) {
           this.store.clear();
           for (const ws of this.ctx.getWebSockets()) ws.close(1000, '終了');
           return reply({ left: true });
         }
+        unready();
       } else if (body.action === 'ready' && me) {
         me.ready = !me.ready;
-        if (room.seats.length === room.settings.capacity && room.seats.every((p) => p.ready)) {
-          room.matchId = crypto.randomUUID();
+        if (room.seats.length >= 2 && room.seats.every((p) => p.ready)) {
           room.notice = '';
-          room.status = 'reserving';
-          room.wake = Date.now() + 1000;
+          if (isTableGame(room.game)) {
+            room.matchId = crypto.randomUUID();
+            room.status = 'reserving';
+            room.wake = Date.now() + 1000;
+          } else {
+            await this.launch(room);
+            unready();
+          }
         }
       } else throw new TableError('待機中の操作を確認してください。');
+    } else if (room.status === 'playing' && me && body.action === 'flip') {
+      // カードをめくるのは手番と関係ない操作なので、卓の進行は変えない
+      try {
+        flipCard(room.match!, me.seat, body.index);
+      } catch (e) {
+        throw new TableError((e as Error).message);
+      }
+      await this.save(room, false);
+      return reply(this.snapshot(room, user));
     } else if (room.status === 'playing' && me && body.action === 'move') {
       try {
         stepMatch(room.match!, me.seat, body.move, Date.now());

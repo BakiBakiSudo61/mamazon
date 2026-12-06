@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Copy, UsersRound, Bot, Check, ArrowRight } from 'lucide-react';
 import { api, BASE_URL } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
@@ -15,10 +15,93 @@ import {
   type GameKey,
   type GameMove,
 } from '../../../shared/pvpTables';
-import type { TableSnapshot } from '../../../shared/pvpRoom';
+import {
+  externalGamePaths,
+  isTableGame,
+  partyApi,
+  partyGames,
+  partyPath,
+  type PartyGame,
+  type TableSnapshot,
+} from '../../../shared/pvpRoom';
 import styles from './PvpTables.module.css';
 import { seatAnimals } from './pvpCast';
 import { ItemPortrait, PvpEventNotice } from './PvpEventNotice';
+import { sfx } from '../../components/finance/fx/casinoFx';
+import { SoundToggle } from '../../components/finance/ui/SoundToggle';
+
+/** 自分の手番の残り5秒を、1秒ごとの音で知らせる */
+function TurnTicker({ seconds, active }: { seconds: number; active: boolean }) {
+  useEffect(() => {
+    if (active && seconds > 0 && seconds <= 5) sfx('tick', seconds <= 2 ? 1.4 : 0.9);
+  }, [seconds, active]);
+  return null;
+}
+
+/** 卓の出来事ごとの効果音。発砲と壁への激突は 3D の動きに合わせてステージ側で鳴らす */
+function useTableSounds(room: TableSnapshot | null) {
+  const last = useRef<{ event: number; status: string; turn: number | null; seats: number; ready: number } | null>(null);
+  useEffect(() => {
+    if (!room) return;
+    const g = room.view;
+    const now = {
+      event: g?.event.id ?? -1,
+      status: room.status,
+      turn: g?.stage === 'turn' ? g.turn : null,
+      seats: room.seats.length,
+      ready: room.seats.filter((p) => p.ready).length,
+    };
+    const prev = last.current;
+    last.current = now;
+    // 接続した直後の状態では鳴らさない
+    if (!prev) return;
+    if (now.status === 'waiting') {
+      if (now.seats > prev.seats) sfx('coin');
+      else if (now.seats < prev.seats) sfx('swish');
+      else if (now.ready !== prev.ready) sfx('tap');
+      return;
+    }
+    if (now.status === 'finished' && prev.status !== 'finished' && g) {
+      const won = g.winners.includes(room.me);
+      // 脱落の演出（自分を撃つ・壁まで吹き飛ぶ）が終わってから鳴らす
+      const wait = g.event.out ? (g.event.kind === 'doubt' ? 3200 : 1500) : room.game === 'case-battle' ? 900 : 300;
+      setTimeout(() => sfx(won ? 'fanfare' : 'bad'), wait);
+      return;
+    }
+    if (g && now.event !== prev.event) {
+      const e = g.event;
+      switch (e.kind) {
+        case 'start':
+          sfx(room.game === 'case-battle' ? 'creak' : 'deal');
+          break;
+        case 'roll':
+          sfx('cup');
+          setTimeout(() => sfx('dice'), 160);
+          break;
+        case 'bid':
+          sfx('cup', 0.6);
+          break;
+        case 'doubt':
+          sfx('punch');
+          setTimeout(() => sfx('dice', 0.8), 450);
+          break;
+        case 'load':
+          sfx('rack');
+          break;
+        case 'item':
+          sfx('zap');
+          break;
+        case 'open': {
+          const mine = g.players.find((p) => p.seat === room.me)?.drop;
+          sfx('open');
+          if (mine && mine.rarity !== 'common') setTimeout(() => sfx(mine.rarity === 'legendary' ? 'fanfare' : 'good'), 420);
+          break;
+        }
+      }
+    }
+    if (now.turn === room.me && prev.turn !== room.me && g?.event.kind !== 'pulse') setTimeout(() => sfx('chime'), 250);
+  }, [room]);
+}
 
 const Stage = lazy(() => import('./PvpStage'));
 const info = {
@@ -40,13 +123,22 @@ const info = {
 };
 const money = (n: number) => n.toLocaleString('ja-JP') + ' pt';
 const errorText = (e: unknown) => (e instanceof Error ? e.message : '通信に失敗しました。');
-const endpoint = (game: GameKey) => '/finance/pvp/' + game;
 
-function Entrance({ game, open }: { game: GameKey; open: (code: string) => void }) {
-  const [capacity, setCapacity] = useState(2);
-  const [fee, setFee] = useState(100);
-  const [box, setBox] = useState<BoxType>('street');
-  const [count, setCount] = useState(3);
+const covers = import.meta.glob<string>('../../assets/casino-cards/*.webp', { eager: true, import: 'default' });
+const cover = (name: string) => covers['../../assets/casino-cards/' + name + '.webp'];
+/** パーティで選べる全ゲーム。上の3種はこの卓で、残りは専用ルームへ全員で移動して遊ぶ */
+const catalog: Record<PartyGame, { title: string; line: string; image: string }> = {
+  'case-battle': { title: 'ケースバトル', line: '同時に開封、合計価値トップが総取り', image: cover('case-battle') },
+  'liars-dice': { title: 'ライアーズダイス', line: '宣言をレイズするかダウト', image: cover('liars-dice') },
+  buckshot: { title: 'バックショット', line: '実弾と空弾を読み、道具で生き残る', image: cover('buckshot') },
+  blackjack: { title: 'ブラックジャック', line: '21を超えずに手の強さを競う', image: cover('online-blackjack') },
+  'dice-duel': { title: 'ダイス・デュエル', line: '3つの出目で勝負', image: cover('dice-duel') },
+  'anti-fairplay-poker': { title: 'アンチ・フェアプレイ・ポーカー', line: '役を宣言してハッタリを見破る', image: cover('anti-fairplay-poker') },
+  'blind-bid': { title: 'ブラインド・ビッド', line: '伏せた入札で5ラウンドを競う', image: cover('blind-bid') },
+};
+const partyKey = 'mamazon.casino.party';
+
+function Entrance({ preset, open }: { preset: PartyGame; open: (code: string) => void }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,11 +146,12 @@ function Entrance({ game, open }: { game: GameKey; open: (code: string) => void 
     setBusy(true);
     setError('');
     try {
-      const r = await api.post<TableSnapshot>(endpoint(game), {
-        capacity,
-        fee,
-        boxType: box,
-        boxCount: count,
+      const r = await api.post<TableSnapshot>(partyApi, {
+        game: preset,
+        fee: 100,
+        boxType: 'street',
+        boxCount: 3,
+        items: true,
       });
       open(r.code);
     } catch (e) {
@@ -69,70 +162,20 @@ function Entrance({ game, open }: { game: GameKey; open: (code: string) => void 
   };
   return (
     <div className={styles.entry}>
-      <header className={styles.hero}>
+      <header className={styles.hero} style={{ '--cover': `url(${catalog[preset].image})` } as React.CSSProperties}>
         <div>
-          <small>{info[game].english}</small>
-          <h2>{info[game].title}</h2>
-          <p>{info[game].rule}</p>
+          <small>Party</small>
+          <h2>パーティを組んで遊ぶ</h2>
+          <p>先にメンバーを集めてから、みんなで遊ぶゲームを選びます。最大4人。空いた席はBotで埋められます。</p>
         </div>
       </header>
       <div className={styles.panes}>
         <section>
-          <h3>卓を作る</h3>
-          <label>
-            参加人数
-            <select value={capacity} onChange={(e) => setCapacity(+e.target.value)}>
-              {[2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {n}人
-                </option>
-              ))}
-            </select>
-          </label>
-          {game === 'case-battle' ? (
-            <>
-              <label>
-                ケース
-                <select value={box} onChange={(e) => setBox(e.target.value as BoxType)}>
-                  {(Object.keys(boxPrices) as BoxType[]).map((k) => (
-                    <option key={k} value={k}>
-                      {boxNames[k]} · {money(boxPrices[k])}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                開封数
-                <select value={count} onChange={(e) => setCount(+e.target.value)}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n}箱
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          ) : (
-            <label>
-              参加費（pt）
-              <input
-                type="number"
-                min="0"
-                max="100000"
-                step="1"
-                value={fee}
-                onChange={(e) => setFee(+e.target.value)}
-              />
-            </label>
-          )}
-          <button
-            className={styles.primary}
-            disabled={busy || !Number.isInteger(fee) || fee < 0 || fee > 100000}
-            onClick={create}
-          >
-            <UsersRound size={17} /> 卓を作る · {money(game === 'case-battle' ? boxPrices[box] * count : fee)}
+          <h3>パーティを作る</h3>
+          <p>作ったあとに招待リンクを友達へ送ってください。ゲームと賭け金は、あとからホストが選べます。</p>
+          <button className={styles.primary} disabled={busy} onClick={create}>
+            <UsersRound size={17} /> {busy ? '作成中…' : 'パーティを作る'}
           </button>
-          <p>全員の準備完了で開始。Botを補充した卓は残高を使わず練習できます。</p>
         </section>
         <section>
           <h3>招待された方</h3>
@@ -149,16 +192,256 @@ function Entrance({ game, open }: { game: GameKey; open: (code: string) => void 
                 placeholder="16桁のコード"
                 value={code}
                 maxLength={16}
+                autoCapitalize="characters"
+                spellCheck={false}
                 onChange={(e) => setCode(e.target.value.trim().toUpperCase())}
               />
             </label>
             <button>
-              卓を開く <ArrowRight size={16} />
+              パーティに入る <ArrowRight size={16} />
             </button>
           </form>
         </section>
       </div>
       {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** 参加費の入力。上限はなく、残高の範囲で好きな額を賭けられる */
+function FeeField({ fee, balance, disabled, apply }: { fee: number; balance: number; disabled: boolean; apply: (fee: number) => void }) {
+  const [draft, setDraft] = useState(String(fee));
+  const value = Number(draft);
+  const valid = /^\d+$/.test(draft) && Number.isSafeInteger(value);
+  return (
+    <form
+      className={styles.feeField}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid && value !== fee) apply(value);
+      }}
+    >
+      <label>
+        参加費（1人あたり）
+        <input
+          inputMode="numeric"
+          value={draft}
+          disabled={disabled}
+          aria-invalid={!valid}
+          onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
+        />
+      </label>
+      <span className={styles.quick}>
+        {[100, 1000, 10000, 100000].map((n) => (
+          <button key={n} type="button" disabled={disabled} onClick={() => apply(n)}>
+            {n.toLocaleString('ja-JP')}
+          </button>
+        ))}
+        <button type="button" disabled={disabled || balance <= 0} onClick={() => apply(Math.floor(balance))}>
+          全額
+        </button>
+        <button className={styles.primary} disabled={disabled || !valid || value === fee}>
+          決定
+        </button>
+      </span>
+      <small>上限なし · 全員の準備完了と同時に、参加費を残高から確保します</small>
+    </form>
+  );
+}
+
+function PartyLobby({
+  r,
+  busy,
+  balance,
+  action,
+}: {
+  r: TableSnapshot;
+  busy: boolean;
+  balance: number;
+  action: (type: string, extra?: Record<string, unknown>) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const self = r.seats.find((p) => p.seat === r.me);
+  const host = r.me === r.host;
+  const s = r.settings;
+  const change = (patch: Partial<TableSnapshot['settings']> & { game?: PartyGame }) =>
+    action('settings', { game: r.game, fee: s.fee, boxType: s.boxType, boxCount: s.boxCount, items: s.items, ...patch });
+  const humans = r.seats.filter((p) => !p.bot).length;
+  const external = !isTableGame(r.game);
+  const notReady = r.seats.filter((p) => !p.ready).map((p) => (p.seat === r.me ? 'あなた' : p.name));
+  return (
+    <div className={styles.party}>
+      <section className={styles.partyBlock} aria-labelledby="party-members">
+        <header className={styles.partyHead}>
+          <h3 id="party-members">メンバー {r.seats.length} / 4</h3>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(location.origin + partyPath + '?room=' + r.code);
+                setCopied(true);
+              } catch {
+                setCopied(false);
+              }
+            }}
+          >
+            <Copy size={15} />
+            {copied ? 'コピーしました' : '招待リンクをコピー'}
+          </button>
+        </header>
+        <ol className={styles.members}>
+          {[0, 1, 2, 3].map((slot) => {
+            const p = r.seats[slot];
+            if (!p)
+              return (
+                <li key={'empty' + slot} data-empty="true">
+                  <span>空き</span>
+                  {host && slot === r.seats.length && (
+                    <button type="button" disabled={busy} onClick={() => action('bot-add')}>
+                      <Bot size={15} /> Botを入れる
+                    </button>
+                  )}
+                </li>
+              );
+            return (
+              <li key={p.seat} data-ready={p.ready} data-me={p.seat === r.me}>
+                <span className={styles.memberAnimal} aria-hidden="true">
+                  {seatAnimals[p.seat]}
+                </span>
+                <span className={styles.memberName}>
+                  <b>
+                    {p.name}
+                    {p.seat === r.me && '（あなた）'}
+                  </b>
+                  <small>
+                    {p.seat === r.host ? 'ホスト · ' : ''}
+                    {p.bot ? 'Bot' : p.ready ? '準備完了' : '準備中'}
+                  </small>
+                </span>
+                {p.bot && host && (
+                  <button type="button" disabled={busy} onClick={() => action('bot-remove')} aria-label={p.name + 'を外す'}>
+                    外す
+                  </button>
+                )}
+                {!p.bot && <Check className={styles.readyMark} size={18} aria-hidden="true" data-on={p.ready} />}
+              </li>
+            );
+          })}
+        </ol>
+        <p className={styles.partyCode}>
+          招待コード <b>{r.code}</b>
+        </p>
+      </section>
+
+      <section className={styles.partyBlock} aria-labelledby="party-game">
+        <header className={styles.partyHead}>
+          <h3 id="party-game">遊ぶゲーム</h3>
+          <small>{host ? 'ホストのあなたが選べます' : 'ホストが選びます'}</small>
+        </header>
+        <div className={styles.gameGrid} role="radiogroup" aria-label="遊ぶゲーム">
+          {partyGames.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={r.game === key}
+              disabled={!host || busy}
+              className={styles.gameCard}
+              style={{ '--cover': `url(${catalog[key].image})` } as React.CSSProperties}
+              onClick={() => r.game !== key && change({ game: key })}
+            >
+              <b>{catalog[key].title}</b>
+              <small>{catalog[key].line}</small>
+            </button>
+          ))}
+        </div>
+        <div className={styles.partySettings}>
+          {r.game === 'case-battle' && (
+            <>
+              <label>
+                ケース
+                <select value={s.boxType} disabled={!host || busy} onChange={(e) => change({ boxType: e.target.value as BoxType })}>
+                  {(Object.keys(boxPrices) as BoxType[]).map((k) => (
+                    <option key={k} value={k}>
+                      {boxNames[k]} · {money(boxPrices[k])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                開封数
+                <select value={s.boxCount} disabled={!host || busy} onChange={(e) => change({ boxCount: +e.target.value })}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}箱
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>参加費はケース代 {money(s.fee)}（1人あたり）</p>
+            </>
+          )}
+          {(r.game === 'liars-dice' || r.game === 'buckshot') &&
+            (host ? (
+              <FeeField key={s.fee} fee={s.fee} balance={balance} disabled={busy} apply={(fee) => change({ fee })} />
+            ) : (
+              <p>
+                参加費 <b>{money(s.fee)}</b>（1人あたり）
+              </p>
+            ))}
+          {r.game === 'buckshot' && (
+            <fieldset className={styles.itemSwitch} disabled={!host || busy}>
+              <legend>道具カード</legend>
+              {[true, false].map((on) => (
+                <label key={String(on)}>
+                  <input type="radio" name="party-items" checked={s.items === on} onChange={() => change({ items: on })} />
+                  {on ? 'あり（伏せて配り、めくると中身が分かる）' : 'なし（弾だけで勝負）'}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {external && (
+            <p>
+              全員の準備ができると、専用ルームに全員で移動して始まります。
+              {humans > 1 && r.seats.some((p) => p.bot) && ' 友達と遊ぶときはBotは参加しません。'}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className={styles.partyBlock} aria-label="準備">
+        {r.notice && <p role="status">{r.notice}</p>}
+        <p className={styles.partyStatus}>
+          {r.seats.length < 2
+            ? '2人以上で始められます。友達を招待するか、Botを入れてください。'
+            : notReady.length
+              ? '準備を待っています：' + notReady.join('・')
+              : '開始します…'}
+          {!external && !r.practice && r.seats.length >= 2 && ' · 残高 ' + money(balance)}
+          {!external && r.practice && ' · Botがいるので練習ポイントで遊びます'}
+        </p>
+        <div className={styles.actions}>
+          {!self ? (
+            <button className={styles.primary} disabled={busy || r.seats.length >= 4} onClick={() => action('join')}>
+              パーティに入る
+            </button>
+          ) : (
+            <>
+              <button className={styles.primary} disabled={busy || r.seats.length < 2} onClick={() => action('ready')}>
+                <Check size={16} />
+                {self.ready
+                  ? '準備を解除'
+                  : external || r.practice
+                    ? '準備完了'
+                    : money(s.fee) + 'で準備完了'}
+              </button>
+              <button disabled={busy} onClick={() => action('leave')}>
+                パーティを抜ける
+              </button>
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -341,12 +624,16 @@ function LiarsDock({ r, send, blocked }: { r: TableSnapshot; send: (m: GameMove)
 function BuckshotDock({
   r,
   send,
+  flip,
+  flipping,
   target,
   setTarget,
   blocked,
 }: {
   r: TableSnapshot;
   send: (m: GameMove) => void;
+  flip: (index: number) => void;
+  flipping: boolean;
   target: number;
   setTarget: (n: number) => void;
   blocked: boolean;
@@ -414,29 +701,53 @@ function BuckshotDock({
         </p>
       )}
       {!!own?.items?.length && (
-        <div className={styles.items} role="group" aria-label="自分の道具">
-          {own.items.map((item, i) => (
-            <button
-              key={i}
-              data-item={item}
-              title={itemEffects[item]}
-              disabled={
-                blocked ||
-                !mine ||
-                (item === 'jammer' &&
-                  (target === r.me || g.players.some((p) => p.seat === target && p.skipped))) ||
-                (item === 'heal' && own.life >= 3) ||
-                (item === 'boost' && g.boosted)
-              }
-              onClick={() => send({ action: 'item', item, target })}
-            >
-              <ItemPortrait item={item} />
-              <span className={styles.itemCopy}>
-                <b>{itemNames[item]}</b>
-                <small>{item === 'jammer' && mine && target !== r.me ? name(target) + 'の次の手番を飛ばす' : itemEffects[item]}</small>
-              </span>
-            </button>
-          ))}
+        <div className={styles.items} role="group" aria-label="自分の道具カード">
+          {own.items.map((card, i) => {
+            const item = card.item;
+            if (!card.open || !item)
+              return (
+                <button
+                  key={card.id + '-back'}
+                  type="button"
+                  className={styles.cardBack}
+                  disabled={flipping}
+                  onClick={() => flip(i)}
+                >
+                  <span className={styles.cardMark} aria-hidden="true">
+                    ?
+                  </span>
+                  <span className={styles.itemCopy}>
+                    <b>伏せたカード</b>
+                    <small>タップしてめくる</small>
+                  </span>
+                </button>
+              );
+            return (
+              <button
+                key={card.id + '-front'}
+                type="button"
+                className={styles.cardFront}
+                data-item={item}
+                title={itemEffects[item]}
+                disabled={
+                  blocked ||
+                  !mine ||
+                  (item === 'jammer' && (target === r.me || g.players.some((p) => p.seat === target && p.skipped))) ||
+                  (item === 'heal' && own.life >= 3) ||
+                  (item === 'boost' && g.boosted)
+                }
+                onClick={() => send({ action: 'item', index: i, target })}
+              >
+                <ItemPortrait item={item} />
+                <span className={styles.itemCopy}>
+                  <b>{itemNames[item]}</b>
+                  <small>
+                    {item === 'jammer' && mine && target !== r.me ? name(target) + 'の次の手番を飛ばす' : itemEffects[item]}
+                  </small>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </section>
@@ -467,7 +778,7 @@ function OutcomeFlash({ room }: { room: TableSnapshot }) {
     const matches = g.players.reduce((n, p) => n + (p.dice?.filter((d) => d === face).length ?? 0), 0);
     const caught = matches < g.bid.count;
     title = caught ? 'ダウト成功！' : 'ダウト失敗';
-    detail = face + 'の目は' + matches + '個 · ' + name(e.target) + 'のダイス −1';
+    detail = face + 'の目は' + matches + '個 · ' + name(e.target) + (e.out ? 'のダイスが尽きて脱落' : 'のダイス −1');
     tone = e.target === room.me ? 'bad' : e.actor === room.me || g.bid.seat === room.me ? 'good' : 'neutral';
   } else return null;
   return (
@@ -503,7 +814,7 @@ function ResultCard({ room, exit }: { room: TableSnapshot; exit: () => void }) {
       role="status"
     >
       <div>
-        <small>{info[room.game].title} · 対戦終了</small>
+        <small>{catalog[room.game].title} · 対戦終了</small>
         <strong className={styles.resultTitle}>{!self ? '対戦終了' : split ? '山分け' : won ? '勝利！' : '敗北'}</strong>
         {self && <b className={styles.resultNet}>{signed(net)}</b>}
         {self && (
@@ -517,7 +828,7 @@ function ResultCard({ room, exit }: { room: TableSnapshot; exit: () => void }) {
         </span>
         <span className={styles.resultActions}>
           <button className={styles.primary} onClick={exit}>
-            新しい卓へ
+            パーティに戻る
           </button>
           <button type="button" onClick={() => setHidden(true)}>
             卓を見る
@@ -528,12 +839,12 @@ function ResultCard({ room, exit }: { room: TableSnapshot; exit: () => void }) {
   );
 }
 
-function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => void }) {
-  const path = endpoint(game) + '/' + code;
+function Table({ code, exit }: { code: string; exit: () => void }) {
+  const path = partyApi + '/' + code;
+  const navigate = useNavigate();
   const [room, setRoom] = useState<TableSnapshot | null>(null);
   const [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
-    [copied, setCopied] = useState(false);
+    [busy, setBusy] = useState(false);
   const [target, setTarget] = useState(-1),
     [text, setText] = useState('');
   const [now, setNow] = useState(Date.now);
@@ -547,6 +858,27 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
     setRoom((prev) => (prev && prev.revision > r.revision ? prev : r));
   }, []);
   const me = room?.me;
+  useTableSounds(room);
+  // 専用ルームのゲームが始まったら、全員そのルームへ移動する。パーティの場所は覚えておく
+  const launch = room?.launch;
+  const launchAge = room && launch ? room.serverTime - launch.at : Infinity;
+  useEffect(() => {
+    if (me === undefined || me < 0) return;
+    try {
+      sessionStorage.setItem(partyKey, code);
+    } catch {
+      /* 戻るリンクが出ないだけ */
+    }
+    if (!launch || launchAge > 30000) return;
+    const seen = 'mamazon.casino.launch';
+    try {
+      if (sessionStorage.getItem(seen) === launch.code) return;
+      sessionStorage.setItem(seen, launch.code);
+    } catch {
+      /* 同じルームへ何度か移動するだけ */
+    }
+    navigate(externalGamePaths[launch.game] + '?room=' + launch.code);
+  }, [me, code, launch, launchAge, navigate]);
   useEffect(() => {
     let closed = false,
       socket: WebSocket | undefined;
@@ -614,7 +946,14 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
     setError('');
     try {
       const r = await api.post<TableSnapshot>(path, { action: type, sequence: room.sequence, ...extra });
-      if (type === 'leave') exit();
+      if (type === 'leave') {
+        try {
+          sessionStorage.removeItem(partyKey);
+        } catch {
+          /* optional */
+        }
+        exit();
+      }
       else accept(r);
       if (type === 'chat') setText('');
     } catch (e) {
@@ -632,13 +971,15 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
   if (!room)
     return (
       <div>
-        <p role="status">{error || '卓に接続中…'}</p>
-        <button onClick={exit}>卓の一覧へ</button>
+        <p role="status">{error || 'パーティに接続中…'}</p>
+        <button onClick={exit}>パーティを作り直す</button>
       </div>
     );
   const r = room,
     g = r.view,
     self = r.seats.find((p) => p.seat === r.me);
+  const tableGame = isTableGame(r.game) ? r.game : null;
+  const game: GameKey = tableGame ?? 'case-battle';
   const chosen = g?.players.some((p) => p.life > 0 && p.seat === target)
     ? target
     : (g?.players.find((p) => p.life > 0 && p.seat !== r.me)?.seat ?? r.me);
@@ -665,18 +1006,25 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
   const prize =
     g &&
     (game === 'case-battle' ? g.players.reduce((sum, p) => sum + p.score, 0) : r.settings.fee * r.seats.length);
+  const backToParty = () => void action('lobby');
   return (
-    <>
+    <article className={styles.table} data-game={r.game}>
       <header className={styles.title}>
         <div>
-          <small>{info[game].english}</small>
-          <h2>{info[game].title}</h2>
+          <small>{r.status === 'waiting' ? 'Party · ' + r.seats.length + '/4' : info[game].english}</small>
+          <h2>{r.status === 'waiting' ? 'パーティ' : catalog[r.game].title}</h2>
         </div>
+        <SoundToggle className={styles.soundToggle} />
         <span>
-          {g ? (r.practice ? '練習賞金 ' : '賞金 ') + money(prize ?? 0) : r.practice ? 'Bot練習' : money(r.settings.fee) + ' / 人'}
-          {!r.practice && balance != null && <small>残高 {money(Number(balance))}</small>}
+          {r.status === 'waiting'
+            ? catalog[r.game].title + (tableGame && !r.practice ? ' · ' + money(r.settings.fee) + ' / 人' : '')
+            : g
+              ? (r.practice ? '練習賞金 ' : '賞金 ') + money(prize ?? 0)
+              : ''}
+          {tableGame && !r.practice && balance != null && <small>残高 {money(Number(balance))}</small>}
         </span>
       </header>
+      {tableGame && (
       <div className={styles.arena} data-my-turn={myTurn}>
         <div className={styles.stage}>
           <Suspense fallback={<div className={styles.poster} />}>
@@ -685,7 +1033,7 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
               serverClockOffset={offset}
               game={game}
               view={g}
-              seats={r.settings.capacity}
+              seats={Math.max(2, r.seats.length)}
               roster={r.seats}
               mySeat={r.me}
               target={chosen}
@@ -709,8 +1057,9 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
               </small>
             </div>
           )}
+          <TurnTicker seconds={left} active={myTurn && !waitingToAct} />
           <OutcomeFlash room={r} />
-          {g && r.status === 'finished' && <ResultCard room={r} exit={exit} />}
+          {g && r.status === 'finished' && <ResultCard room={r} exit={backToParty} />}
           <div className={styles.overlay}>
             <PvpEventNotice room={r} fallback={info[game].rule} />
             <div className={styles.stageCaption}>
@@ -749,6 +1098,11 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
           <BuckshotDock
             r={r}
             send={(move) => void action('move', { move })}
+            flip={(index) => {
+              sfx('flip');
+              void action('flip', { index });
+            }}
+            flipping={busy}
             blocked={busy || waitingToAct}
             target={chosen}
             setTarget={setTarget}
@@ -767,90 +1121,19 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
                   {p.name} · {r.practice ? '練習ポイント' : '払い戻し'} {money(p.award)}
                 </p>
               ))}
-            <button className={styles.primary} onClick={exit}>
-              新しい卓へ
+            <button className={styles.primary} disabled={busy} onClick={backToParty}>
+              パーティに戻る
             </button>
           </section>
         )}
       </div>
+      )}
       {r.status === 'waiting' && (
-        <>
-          <div className={styles.seats}>
-            {r.seats.map((p) => (
-              <div key={p.seat} data-ready={p.ready}>
-                <small>
-                  席 {p.seat + 1} · {seatAnimals[p.seat]} {p.seat === r.host ? '· ホスト' : ''}
-                </small>
-                <strong>
-                  {p.name}
-                  {p.seat === r.me ? '（あなた）' : ''}
-                </strong>
-                <span>{p.ready ? '準備完了' : '待機中'}</span>
-              </div>
-            ))}
-          </div>
-          <section className={styles.console}>
-            <div className={styles.hud}>
-              <span>
-                招待コード <b>{code}</b>
-              </span>
-              <button
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(location.href);
-                    setCopied(true);
-                  } catch {
-                    setError('上の招待コードを友達に共有してください。');
-                  }
-                }}
-              >
-                <Copy size={15} />
-                {copied ? 'コピー済み' : '招待リンク'}
-              </button>
-            </div>
-            <p>
-              {r.practice
-                ? '練習卓です。参加費と賞金は練習ポイントです。'
-                : '全員の準備完了と同時に参加費を確保します。'}{' '}
-              {game === 'case-battle' && boxNames[r.settings.boxType] + ' × ' + r.settings.boxCount + '箱'} ·
-              残高 {money(Number(balance ?? 0))}
-            </p>
-            <div className={styles.actions}>
-              {!self ? (
-                <button
-                  className={styles.primary}
-                  disabled={busy || r.seats.length >= r.settings.capacity}
-                  onClick={() => action('join')}
-                >
-                  この卓に参加
-                </button>
-              ) : (
-                <>
-                  <button className={styles.primary} disabled={busy} onClick={() => action('ready')}>
-                    <Check size={16} />
-                    {self.ready
-                      ? '準備を解除'
-                      : r.practice
-                        ? '練習の準備完了'
-                        : money(r.settings.fee) + 'で準備完了'}
-                  </button>
-                  {r.me === r.host && r.seats.length < r.settings.capacity && (
-                    <button disabled={busy} onClick={() => action('bots')}>
-                      <Bot size={16} /> 空席をBotで補充
-                    </button>
-                  )}
-                  <button disabled={busy} onClick={() => action('leave')}>
-                    退室
-                  </button>
-                </>
-              )}
-            </div>
-          </section>
-        </>
+        <PartyLobby r={r} busy={busy} balance={Number(balance ?? 0)} action={(type, extra) => void action(type, extra)} />
       )}
       {!self && r.status !== 'waiting' && (
         <p>
-          この卓はすでに開始しています。<button onClick={exit}>新しい卓へ</button>
+          このパーティはゲーム中です。終わるまでお待ちください。<button onClick={exit}>別のパーティを作る</button>
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -880,22 +1163,26 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
           </form>
         </details>
       )}
-    </>
+    </article>
   );
 }
-export default function PvpTables({ game }: { game: GameKey }) {
+export default function PvpTables({ game }: { game?: GameKey }) {
   const [params, setParams] = useSearchParams();
   const code = (params.get('room') ?? '').toUpperCase();
+  const asked = params.get('game');
+  const preset = partyGames.find((key) => key === asked) ?? game ?? 'buckshot';
   return (
-    <article className={styles.table} data-game={game}>
+    <>
       {roomCodePattern.test(code) ? (
-        <Table key={game + code} game={game} code={code} exit={() => setParams({})} />
+        <Table key={code} code={code} exit={() => setParams({})} />
       ) : (
-        <Entrance key={game} game={game} open={(room) => setParams({ room })} />
+        <article className={styles.table} data-game={preset}>
+          <Entrance preset={preset} open={(room) => setParams({ room })} />
+        </article>
       )}
       <Link className={styles.back} to="/finance/casino#casino-online">
-        オンライン対戦一覧へ
+        カジノのロビーへ
       </Link>
-    </article>
+    </>
   );
 }

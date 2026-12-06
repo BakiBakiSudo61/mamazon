@@ -11,6 +11,7 @@ import {
   type GameKey,
   type GameMove,
   type GameView,
+  type ItemCard,
   type ItemKey,
 } from '../../../shared/pvpTables';
 import { randomIndex } from '../durable-objects/casinoRoomStorage';
@@ -30,13 +31,16 @@ interface Player {
   score: number;
   life: number;
   dice: number[];
-  items: ItemKey[];
+  /** 伏せて配った道具。open になるまで本人にも中身を見せない */
+  items: { id: number; item: ItemKey; open: boolean }[];
   peek: boolean | null;
   skipped: boolean;
   drops: CaseDrop[];
 }
 
 export interface Match {
+  /** false なら道具を配らない */
+  items?: boolean;
   ammoVisibleUntil?: number;
   actionAvailableAt?: number;
   game: GameKey;
@@ -78,7 +82,12 @@ function drawDrop(type: BoxType): CaseDrop {
   };
 }
 
-export function createMatch(game: GameKey, seats: number[], options: CaseOptions, now: number): Match {
+export function createMatch(
+  game: GameKey,
+  seats: number[],
+  options: CaseOptions & { items?: boolean },
+  now: number,
+): Match {
   if (seats.length < 2 || seats.length > 4 || seats.length !== new Set(seats).size)
     throw new Error('2〜4席の参加者が必要です。');
   if (
@@ -92,7 +101,8 @@ export function createMatch(game: GameKey, seats: number[], options: CaseOptions
     throw new Error('ケースの種類と個数を確認してください。');
   const m: Match = {
     game,
-    options,
+    options: { boxType: options.boxType, boxCount: options.boxCount },
+    items: options.items !== false,
     players: seats.map((seat) => ({
       seat,
       score: 0,
@@ -171,9 +181,14 @@ function reload(m: Match, now: number) {
   }
   for (const p of m.players) {
     p.peek = null;
-    p.items = p.life
-      ? Array.from({ length: 2 + randomIndex(3) }, () => items[randomIndex(items.length)])
-      : [];
+    p.items =
+      p.life && m.items !== false
+        ? Array.from({ length: 2 + randomIndex(3) }, (_, k) => ({
+            id: m.round * 10 + k,
+            item: items[randomIndex(items.length)],
+            open: false,
+          }))
+        : [];
   }
   m.stage = 'turn';
   m.ammoVisibleUntil = now + ammoPreviewDuration;
@@ -225,14 +240,15 @@ function doubt(m: Match, actor: Player, now: number) {
   loser.life--;
   emit(
     m,
-    { kind: 'doubt', actor: actor.seat, target: loser.seat },
+    { kind: 'doubt', actor: actor.seat, target: loser.seat, out: loser.life === 0 },
     `全員公開。${face}の目は${actual}個。席${loser.seat + 1}がダイスを1個失いました。`,
   );
   const survivors = m.players.filter((p) => p.life > 0);
   if (survivors.length === 1) return finish(m, [survivors[0].seat]);
   m.turn = loser.life ? loser.seat : nextSeat(m, loser.seat);
   m.stage = 'reveal';
-  m.dueAt = now + revealDuration;
+  // 脱落した席は自分を撃つ演出があるので、公開時間を少し長くとる
+  m.dueAt = now + revealDuration + (loser.life ? 0 : 2500);
 }
 
 function target(m: Match, seat: unknown) {
@@ -261,7 +277,7 @@ function pulse(m: Match, actor: Player, seat: unknown, now: number) {
   const keep = victim === actor && !live;
   emit(
     m,
-    { kind: 'pulse', actor: actor.seat, target: victim.seat, live, damage },
+    { kind: 'pulse', actor: actor.seat, target: victim.seat, live, damage, out: live && victim.life === 0 },
     `席${actor.seat + 1} → 席${victim.seat + 1}。${live ? `実弾で${damage}ダメージ。` : '空弾。'}${keep ? '手番を継続します。' : ''}`,
   );
   const survivors = m.players.filter((p) => p.life > 0);
@@ -275,10 +291,20 @@ function pulse(m: Match, actor: Player, seat: unknown, now: number) {
   scheduleReload(m, now);
 }
 
-function activateItem(m: Match, actor: Player, key: unknown, seat: unknown, now: number) {
-  const index = actor.items.findIndex((i) => i === key);
-  if (index < 0) throw new Error('このアイテムは所持していません。');
-  const item = actor.items[index];
+/** 伏せたカードをめくる。手番に関係なく、自分のカードならいつでもめくれる */
+export function flipCard(m: Match, seat: number, index: unknown) {
+  if (m.game !== 'buckshot' || m.stage === 'finished') throw new Error('いまはカードをめくれません。');
+  const actor = m.players.find((p) => p.seat === seat && p.life > 0);
+  const card = actor && typeof index === 'number' ? actor.items[index] : undefined;
+  if (!card) throw new Error('めくるカードを選んでください。');
+  card.open = true;
+}
+
+function activateItem(m: Match, actor: Player, index: unknown, seat: unknown, now: number) {
+  const card = typeof index === 'number' ? actor.items[index] : undefined;
+  if (!card) throw new Error('このアイテムは所持していません。');
+  if (!card.open) throw new Error('先にカードをめくってください。');
+  const item = card.item;
   const event: Omit<GameEvent, 'id'> = { kind: 'item', actor: actor.seat, item };
   let message = `席${actor.seat + 1}が${itemNames[item]}を使用。`;
   switch (item) {
@@ -313,7 +339,7 @@ function activateItem(m: Match, actor: Player, key: unknown, seat: unknown, now:
   // Give every seat time to see the item resolve before another action replaces its event.
   m.actionAvailableAt = now + 1800;
   m.dueAt = Math.max(m.dueAt, m.actionAvailableAt + 1000);
-  actor.items.splice(index, 1);
+  actor.items.splice(index as number, 1);
   emit(m, event, message);
 }
 
@@ -325,7 +351,7 @@ function apply(m: Match, actor: Player, raw: unknown, now: number) {
     if (move.action === 'doubt') return doubt(m, actor, now);
   } else if (m.game === 'buckshot') {
     if (move.action === 'pulse') return pulse(m, actor, move.target, now);
-    if (move.action === 'item') return activateItem(m, actor, move.item, move.target, now);
+    if (move.action === 'item') return activateItem(m, actor, move.index, move.target, now);
   }
   throw new Error('この卓では使えない操作です。');
 }
@@ -373,10 +399,13 @@ export function autoStep(m: Match, now: number): void {
   } else {
     const opponents = m.players.filter((p) => p !== actor && p.life > 0);
     const opponent = opponents[randomIndex(opponents.length)];
-    if (now < m.dueAt && actor.items.includes('heal') && actor.life < startingLife)
-      return activateItem(m, actor, 'heal', undefined, now);
-    if (now < m.dueAt && actor.items.includes('lens') && actor.peek === null)
-      return activateItem(m, actor, 'lens', undefined, now);
+    // Bot は手番が来たら手札を全部めくってから考える
+    actor.items.forEach((card) => (card.open = true));
+    const has = (key: ItemKey) => actor.items.findIndex((card) => card.item === key);
+    if (now < m.dueAt && has('heal') >= 0 && actor.life < startingLife)
+      return activateItem(m, actor, has('heal'), undefined, now);
+    if (now < m.dueAt && has('lens') >= 0 && actor.peek === null)
+      return activateItem(m, actor, has('lens'), undefined, now);
     pulse(m, actor, actor.peek === false ? actor.seat : opponent.seat, now);
   }
 }
@@ -407,8 +436,12 @@ export function viewMatch(m: Match, viewerSeat: number, now = Date.now()): GameV
       skipped: p.skipped,
       diceCount: m.game === 'liars-dice' ? p.life : 0,
       dice: m.game === 'liars-dice' && (p.seat === viewerSeat || revealed) ? [...p.dice] : null,
-      items: m.game === 'buckshot' && p.seat === viewerSeat ? [...p.items] : null,
+      items:
+        m.game === 'buckshot' && p.seat === viewerSeat
+          ? p.items.map((card): ItemCard => ({ id: card.id, item: card.open ? card.item : null, open: card.open }))
+          : null,
       itemCount: p.items.length,
+      openCount: p.items.filter((card) => card.open).length,
       drop: m.game === 'case-battle' && m.round > 0 ? { ...p.drops[m.round - 1] } : null,
     })),
   };

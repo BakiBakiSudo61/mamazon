@@ -14,16 +14,18 @@ interface Game {
   note?: string;
   /** 一時的に遊べないときの案内 */
   closed?: string;
+  /** カードの背景画像の名前。リンク先と違うときだけ指定する */
+  art?: string;
 }
 
 const online: Game[] = [
-  { to: 'case-battle', icon: PackageOpen, name: 'ケースバトル', description: '全員同時にケースを開封。合計価値トップが総取り。' },
-  { to: 'liars-dice', icon: Dices, name: 'ライアーズダイス', description: 'カップの下を読み、宣言をレイズするかダウト。' },
-  { to: 'buckshot', icon: Radio, name: 'バックショット', description: '最初の5秒で弾の内訳を覚え、6つの道具で生き残る。' },
-  { to: 'blind-bid', icon: Coins, name: 'ブラインド・ビッド', description: '15枚のチップをどう使う？ 伏せた入札で全5ラウンドの得点を競う。' },
-  { to: 'anti-fairplay-poker', icon: Layers, name: 'アンチ・フェアプレイ・ポーカー', description: '役を宣言し、ダウトと台パンでハッタリを見破る。' },
-  { to: 'blackjack/online', icon: Spade, name: 'オンライン・ブラックジャック', description: '21を超えずに、同じ卓の参加者と手の強さを競う。' },
-  { to: 'dice-duel', icon: Dices, name: 'ダイス・デュエル', description: '3つの出目で勝負。振り直しは1つだけ。' },
+  { to: 'party?game=case-battle', art: 'case-battle', icon: PackageOpen, name: 'ケースバトル', description: '全員同時にケースを開封。合計価値トップが総取り。' },
+  { to: 'party?game=liars-dice', art: 'liars-dice', icon: Dices, name: 'ライアーズダイス', description: 'カップの下を読み、宣言をレイズするかダウト。' },
+  { to: 'party?game=buckshot', art: 'buckshot', icon: Radio, name: 'バックショット', description: '最初の5秒で弾の内訳を覚え、6つの道具で生き残る。' },
+  { to: 'party?game=blind-bid', art: 'blind-bid', icon: Coins, name: 'ブラインド・ビッド', description: '15枚のチップをどう使う？ 伏せた入札で全5ラウンドの得点を競う。' },
+  { to: 'party?game=anti-fairplay-poker', art: 'anti-fairplay-poker', icon: Layers, name: 'アンチ・フェアプレイ・ポーカー', description: '役を宣言し、ダウトと台パンでハッタリを見破る。' },
+  { to: 'party?game=blackjack', art: 'blackjack/online', icon: Spade, name: 'オンライン・ブラックジャック', description: '21を超えずに、同じ卓の参加者と手の強さを競う。' },
+  { to: 'party?game=dice-duel', art: 'dice-duel', icon: Dices, name: 'ダイス・デュエル', description: '3つの出目で勝負。振り直しは1つだけ。' },
 ];
 
 const solo: Game[] = [
@@ -43,7 +45,7 @@ function GameLink({ game, singlePlayer, boosted }: { game: Game; singlePlayer?: 
   const Icon = game.icon;
   if (game.closed) {
     return (
-      <div data-game={game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''} ${styles.closed}`} aria-disabled="true">
+      <div data-game={game.art ?? game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''} ${styles.closed}`} aria-disabled="true">
         <span className={styles.icon}><Icon size={23} strokeWidth={1.65} aria-hidden="true" /></span>
         <div className={styles.body}>
           <h3>{game.name}</h3>
@@ -54,7 +56,7 @@ function GameLink({ game, singlePlayer, boosted }: { game: Game; singlePlayer?: 
     );
   }
   return (
-    <Link to={`/finance/casino/${game.to}`} data-game={game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''} ${boosted ? styles.boosted : ''}`}>
+    <Link to={`/finance/casino/${game.to}`} data-game={game.art ?? game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''} ${boosted ? styles.boosted : ''}`}>
       {boosted && <span className={styles.boostBadge}>本日 {boostLabel}</span>}
       <span className={styles.icon}><Icon size={23} strokeWidth={1.65} aria-hidden="true" /></span>
       <div className={styles.body}>
@@ -77,9 +79,9 @@ export function CasinoLobby() {
         <div className={styles.art} aria-hidden="true" />
         <div className={styles.heroContent}>
           <h2 id="casino-hero">友達と、<wbr /><span>同じ卓へ。</span></h2>
-          <p>友達を招待して最大4人で対戦。Botとの対戦や、ひとり用のゲームも遊べます。</p>
+          <p>先にパーティを組んで友達を集め、遊ぶゲームをみんなで選びます。空いた席はBotで埋められます。</p>
           <div className={styles.heroActions}>
-            <a href="#casino-online" className={styles.heroPrimary}><UsersRound size={17} aria-hidden="true" />オンライン対戦</a>
+            <Link to="/finance/casino/party" className={styles.heroPrimary}><UsersRound size={17} aria-hidden="true" />パーティを組む</Link>
             <a href="#casino-solo" className={styles.heroSecondary}>ひとりで遊ぶ <ArrowDown size={15} aria-hidden="true" /></a>
           </div>
         </div>
@@ -88,7 +90,7 @@ export function CasinoLobby() {
       <section id="casino-online" className={styles.group} aria-labelledby="casino-online-title">
         <div className={styles.groupHeading}>
           <h2 id="casino-online-title">オンライン対戦</h2>
-          <p>最大4人 · 招待・Bot対戦</p>
+          <p>パーティを組んでからゲームを選ぶ · 最大4人</p>
         </div>
         <div className={`${styles.grid} ${styles.onlineGrid}`}>{online.map((game) => <GameLink key={game.to} game={game} />)}</div>
       </section>

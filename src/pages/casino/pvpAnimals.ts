@@ -648,7 +648,9 @@ export type AnimalCue =
   | 'item'
   | 'open'
   | 'win'
-  | 'lose';
+  | 'lose'
+  /** ライアーズダイスで脱落し、銃口を自分に向けている */
+  | 'selfaim';
 
 export interface AnimalPose {
   time: number;
@@ -768,6 +770,16 @@ export function createAnimal(seat: number) {
         lean = 0.08 * hold - 0.2 * kick;
         headX = -0.06 * hold;
         headY = 0;
+      } else if (cue === 'selfaim') {
+        // 両手で銃を持ち上げ、うつむいて銃口をのぞき込む。手が震える
+        const grip = smooth(ev, 1, 1.5);
+        const tremble = live ? Math.sin(time * 34) * 0.03 * grip : 0;
+        armX[0] = armX[1] = -1.15 * grip + tremble;
+        armZ[0] = 0.28 * grip;
+        armZ[1] = -0.28 * grip;
+        lean = 0.06 * grip;
+        headX = 0.22 * grip + tremble;
+        headY = tremble;
       } else if (cue === 'shot') {
         armX[0] = armX[1] = -1.4 * bump(ev, 0.15, 0.6, 1.1);
         headX = -0.3 * bump(ev, 0.1, 0.5, 1);

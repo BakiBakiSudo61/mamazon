@@ -21,8 +21,9 @@ const tones: Record<Cue, Note[]> = {
 };
 
 function loadPreference() {
-  try { return localStorage.getItem(preferenceKey) === 'on'; }
-  catch { return false; }
+  // 初期値は ON。端末で OFF にした人だけ鳴らさない
+  try { return localStorage.getItem(preferenceKey) !== 'off'; }
+  catch { return true; }
 }
 
 export function useSlotSound(cyber = false) {

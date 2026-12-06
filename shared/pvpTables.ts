@@ -31,11 +31,19 @@ export const itemEffects = {
   reverse: '手番の進行方向を反転',
 } as const;
 export type ItemKey = keyof typeof itemNames;
+/** 配られた道具のカード。めくるまで中身（item）は自分にも分からない */
+export interface ItemCard {
+  /** 配ったときの番号。使って並びが詰まっても同じカードを指す */
+  id: number;
+  item: ItemKey | null;
+  open: boolean;
+}
 export type GameMove =
   | { action: 'bid'; face: number; count: number }
   | { action: 'doubt' }
   | { action: 'pulse'; target: number }
-  | { action: 'item'; item: ItemKey; target?: number };
+  | { action: 'flip'; index: number }
+  | { action: 'item'; index: number; target?: number };
 
 export interface Bid {
   seat: number;
@@ -55,6 +63,8 @@ export interface GameEvent {
   live?: boolean;
   item?: ItemKey;
   damage?: number;
+  /** この出来事で target の席が脱落した */
+  out?: boolean;
 }
 export interface GameSeatView {
   seat: number;
@@ -62,8 +72,10 @@ export interface GameSeatView {
   score: number;
   diceCount: number;
   dice: number[] | null;
-  items: ItemKey[] | null;
+  items: ItemCard[] | null;
   itemCount: number;
+  /** めくって中身が分かっている枚数（相手の分も見える） */
+  openCount: number;
   skipped: boolean;
   drop: CaseDrop | null;
 }

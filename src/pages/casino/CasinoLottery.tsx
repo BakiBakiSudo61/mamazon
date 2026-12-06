@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { sfx } from '../../components/finance/fx/casinoFx';
 import { Dices, Eraser, Gift, Loader, Sparkles, Ticket } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
@@ -102,6 +103,7 @@ export function CasinoLottery() {
       for (let i = 0; i < ticketCount; i++) {
         const ticketPicks = i === 0 ? picks : generateRandomPicks();
         await api.post('/finance/gamble/lottery', { amount, picks: ticketPicks });
+        sfx('coin', 0.7);
         setBuyProgress(i + 1);
       }
       addToast({ type: 'success', message: `${ticketCount}枚のチケットを購入しました` });
@@ -123,6 +125,7 @@ export function CasinoLottery() {
     setRevealedCount(0);
     for (let i = 1; i <= 6; i++) {
       await new Promise((r) => setTimeout(r, 650));
+      sfx(i === 6 ? 'reach' : 'tick', i === 6 ? 0.8 : 1.2);
       setRevealedCount(i);
     }
     setIsRevealing(false);
@@ -132,7 +135,10 @@ export function CasinoLottery() {
     setClaimLoading(true);
     try {
       const res = await api.post<{ totalPayout: number; claimed: number }>('/finance/gamble/lottery/claim', {});
-      if (res.totalPayout > 0) setWinModal(res);
+      if (res.totalPayout > 0) {
+        sfx('fanfare');
+        setWinModal(res);
+      }
       await loadStatus();
       fetchMe();
     } catch (err) {
@@ -147,7 +153,7 @@ export function CasinoLottery() {
 
   return (
     <div className={kit.game}>
-      <GameHeader icon={Ticket} title="ロト6" desc="1〜45から6つの数字を選択。毎日12:00（JST）に抽選、2つ以上一致で当選。" />
+      <GameHeader sound icon={Ticket} title="ロト6" desc="1〜45から6つの数字を選択。毎日12:00（JST）に抽選、2つ以上一致で当選。" />
 
       {winModal && (
         <div className={styles.modalBg} onClick={() => setWinModal(null)}>
