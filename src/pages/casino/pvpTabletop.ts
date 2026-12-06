@@ -31,6 +31,40 @@ export function seatAngle(seat: number, count: number, viewer: number) {
   return T.MathUtils.degToRad(layouts[count][(seat - Math.max(0, viewer) + count) % count]);
 }
 
+// The nearest seat is the viewer. Opponents occupy a shallow arc across the felt.
+const acrossTable: Record<number, number[]> = { 2: [180, 0], 3: [180, -45, 45], 4: [180, -60, 0, 60] };
+export function buckshotAngle(seat: number, count: number, viewer: number) {
+  return T.MathUtils.degToRad(acrossTable[count][(seat - Math.max(0, viewer) + count) % count]);
+}
+
+export function buildGrave(parent: T.Group) {
+  const root = new T.Group();
+  parent.add(root);
+  const stone = metal('#817e72', 0.04, 0.93),
+    inset = metal('#363831', 0.12, 0.77);
+  const arch = new T.Shape();
+  arch.moveTo(-0.38, 0);
+  arch.lineTo(-0.38, 0.64);
+  arch.bezierCurveTo(-0.38, 1.13, 0.38, 1.13, 0.38, 0.64);
+  arch.lineTo(0.38, 0);
+  arch.closePath();
+  mesh(
+    root,
+    new T.ExtrudeGeometry(arch, { depth: 0.12, bevelSize: 0.038, bevelThickness: 0.032, bevelSegments: 2 }),
+    stone,
+  );
+  mesh(root, new T.BoxGeometry(0.98, 0.13, 0.45), stone, 0, -0.04, 0.08);
+  mesh(root, new T.BoxGeometry(0.09, 0.34, 0.035), inset, 0, 0.65, 0.145);
+  mesh(root, new T.BoxGeometry(0.27, 0.085, 0.035), inset, 0, 0.69, 0.145);
+  for (const [y, w] of [
+    [0.32, 0.41],
+    [0.23, 0.29],
+  ])
+    mesh(root, new T.BoxGeometry(w, 0.025, 0.02), inset, 0, y, 0.15);
+  root.visible = false;
+  return root;
+}
+
 function feltSurface(game: GameKey) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;

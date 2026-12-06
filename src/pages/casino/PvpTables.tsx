@@ -34,7 +34,7 @@ const info = {
   buckshot: {
     title: 'バックショット',
     english: 'Buckshot',
-    rule: '実弾・空弾の残数を読み、自分か相手を選択。自分に空弾なら続けて行動できます。ライフが残った最後の1人が勝者です。',
+    rule: 'ラウンド開始時の3秒間で実弾と空弾の数を覚え、自分か相手を選択。自分に空弾なら続けて行動できます。ライフが残った最後の1人が勝者です。',
   },
 };
 const money = (n: number) => n.toLocaleString('ja-JP') + ' pt';
@@ -260,12 +260,6 @@ function MovePanel({
     <section className={styles.console}>
       <div className={styles.hud}>
         <span>
-          残り{' '}
-          <b>
-            実弾 {g.charges?.live ?? 0} / 空弾 {g.charges?.blank ?? 0}
-          </b>
-        </span>
-        <span>
           進行方向 <b>{g.direction > 0 ? '時計回り' : '反時計回り'}</b>
         </span>
         {g.peek !== null && (
@@ -434,6 +428,9 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
   const chosen = g?.players.some((p) => p.life > 0 && p.seat === target)
     ? target
     : (g?.players.find((p) => p.life > 0 && p.seat !== r.me)?.seat ?? r.me);
+  const serverNow = now + offset;
+  const showingAmmo = game === 'buckshot' && !!g?.charges && serverNow < (g.ammoVisibleUntil ?? 0);
+  const waitingToAct = game === 'buckshot' && serverNow < (g?.actionAvailableAt ?? 0);
   const sec = Math.max(0, Math.ceil(((g?.dueAt ?? 0) - now - offset) / 1000));
   return (
     <>
@@ -447,6 +444,7 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
       <div className={styles.stage}>
         <Suspense fallback={<div className={styles.poster} />}>
           <Stage
+            showingAmmo={showingAmmo}
             game={game}
             view={g}
             seats={r.settings.capacity}
@@ -455,17 +453,9 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
             target={chosen}
           />
         </Suspense>
-        {game === 'buckshot' && g?.charges && (
+        {showingAmmo && g?.charges && (
           <div className={styles.shellHud} role="status">
-            <strong>
-              {g.event.kind === 'load'
-                ? 'ラウンド ' + g.round + ' · 装填内容'
-                : g.event.kind === 'pulse'
-                  ? (r.seats.find((p) => p.seat === g.event.target)?.name ?? '') +
-                    ' · ' +
-                    (g.event.live ? '実弾 −' + g.event.damage + 'ライフ' : '空弾 · ダメージなし')
-                  : '残弾'}
-            </strong>
+            <strong>ラウンド {g.round} · 装填内容</strong>
             <span aria-hidden="true">
               {Array.from({ length: g.charges.live }, (_, i) => (
                 <i key={'l' + i} data-live="true" />
@@ -477,6 +467,14 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
             <small>
               実弾 {g.charges.live}発 ／ 空弾 {g.charges.blank}発
             </small>
+          </div>
+        )}
+        {game === 'buckshot' && g?.event.kind === 'pulse' && (
+          <div className={styles.shellHud} role="status">
+            <strong>
+              {r.seats.find((p) => p.seat === g.event.target)?.name} ·{' '}
+              {g.event.live ? '実弾 −' + g.event.damage + 'ライフ' : '空弾 · ダメージなし'}
+            </strong>
           </div>
         )}
         <div className={styles.stageCaption}>
@@ -495,14 +493,18 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
           </strong>
           {r.status === 'playing' && (
             <span>
-              {g?.stage === 'turn' && g.turn != null
-                ? g.turn === r.me
-                  ? 'あなたの手番'
-                  : r.seats.find((s) => s.seat === g.turn)?.name + 'の手番'
-                : g?.stage === 'reveal'
-                  ? '次のラウンドまで'
-                  : '次の公開まで'}{' '}
-              · {sec}秒
+              {showingAmmo
+                ? '装填中'
+                : waitingToAct
+                  ? '次の操作まで'
+                  : g?.stage === 'turn' && g.turn != null
+                    ? g.turn === r.me
+                      ? 'あなたの手番'
+                      : r.seats.find((s) => s.seat === g.turn)?.name + 'の手番'
+                    : g?.stage === 'reveal'
+                      ? '次のラウンドまで'
+                      : '次の公開まで'}{' '}
+              · {waitingToAct ? Math.ceil(((g?.actionAvailableAt ?? 0) - serverNow) / 1000) : sec}秒
             </span>
           )}
         </div>
@@ -531,7 +533,9 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
                     ? money(player?.score ?? 0)
                     : game === 'liars-dice'
                       ? 'ダイス ' + (player?.diceCount ?? 0) + '個'
-                      : 'ライフ ' + (player?.life ?? 0)}
+                      : player?.life === 0
+                        ? '墓標 · 脱落'
+                        : 'ライフ ' + (player?.life ?? 0)}
               </span>
               {game === 'liars-dice' && (g?.stage === 'reveal' || g?.stage === 'finished') && (
                 <b>{player?.dice?.join(' · ')}</b>
@@ -616,7 +620,7 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
           key={g.round + '-' + g.event.id}
           r={r}
           send={(move) => void action('move', { move })}
-          blocked={busy}
+          blocked={busy || waitingToAct}
           target={chosen}
           setTarget={setTarget}
         />

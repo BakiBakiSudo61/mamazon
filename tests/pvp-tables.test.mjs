@@ -61,7 +61,7 @@ test('pulse effects never leak the scan, preserve the deadline and consume one i
   m.players[0].items = ['lens', 'vent', 'boost', 'reverse', 'jammer', 'heal'];
   m.players[0].life = 2;
   m.charges = [true, false, true, false];
-  const item = (key, target) => stepMatch(m, 1, { action: 'item', item: key, target }, 200);
+  const item = (key, target) => stepMatch(m, 1, { action: 'item', item: key, target }, m.actionAvailableAt);
   assert.equal(viewMatch(m, 2).players[0].items, null);
   const until = m.dueAt;
   item('lens');
@@ -79,14 +79,14 @@ test('pulse effects never leak the scan, preserve the deadline and consume one i
   assert.equal(m.dueAt, until);
   assert.throws(() => item('boost'));
   assert.deepEqual(m.players[0].items, []);
-  stepMatch(m, 1, { action: 'pulse', target: 1 }, 300);
+  stepMatch(m, 1, { action: 'pulse', target: 1 }, m.actionAvailableAt);
   assert.equal(m.turn, 1);
-  stepMatch(m, 1, { action: 'pulse', target: 2 }, 400);
+  stepMatch(m, 1, { action: 'pulse', target: 2 }, m.actionAvailableAt);
   assert.equal(m.players[1].life, 1);
   assert.equal(m.turn, 3);
   assert.equal(m.boosted, false);
   assert.equal(m.players[3].skipped, false);
-  stepMatch(m, 3, { action: 'pulse', target: 2 }, 500);
+  stepMatch(m, 3, { action: 'pulse', target: 2 }, m.actionAvailableAt);
   assert.equal(m.stage, 'reveal');
   autoStep(m, m.dueAt);
   assert.equal(m.stage, 'turn');
@@ -105,4 +105,22 @@ test('abandoned and bot-only rounds reach a terminal state at every table size',
       assert.ok(m.winners.length >= 1);
     }
   }
+});
+
+test('buckshot reveals ammunition for three seconds and waits between shots', () => {
+  const m = start('buckshot');
+  const action = {action: 'pulse', target: 2};
+  assert.equal(m.ammoVisibleUntil, 3100);
+  assert.ok(viewMatch(m, 1, 3099).charges.live > 0);
+  assert.equal(viewMatch(m, 1, 3100).charges, null);
+  assert.doesNotMatch(viewMatch(m, 1, 3100).message, /[実空]弾\d/);
+  assert.throws(() => stepMatch(m, 1, action, 3099));
+  const event = m.event.id;
+  autoStep(m, 3099);
+  assert.equal(m.event.id, event);
+  stepMatch(m, 1, action, 3100);
+  assert.equal(m.actionAvailableAt, 5500);
+  assert.throws(() => stepMatch(m, 2, action, 5499));
+  autoStep(m, 5499);
+  assert.equal(m.event.id, event + 1);
 });

@@ -8,7 +8,7 @@ import diceArt from '../../assets/casino-cards/liars-dice.webp';
 import pulseArt from '../../assets/casino-cards/buckshot.webp';
 import { createAnimal } from './pvpAnimals';
 import { buildInterior } from './pvpInteriors';
-import { buildChair, buildTable, metal, seatAngle } from './pvpTabletop';
+import { buildChair, buildGrave, buckshotAngle, buildTable, metal, seatAngle } from './pvpTabletop';
 import { crate, cups, tableShotgun } from './pvpTableProps';
 import { seatAnimals } from './pvpCast';
 import styles from './PvpStage.module.css';
@@ -20,6 +20,7 @@ interface Props {
   roster: TableSeat[];
   mySeat: number;
   target: number;
+  showingAmmo?: boolean;
 }
 const covers = { 'case-battle': caseArt, 'liars-dice': diceArt, buckshot: pulseArt };
 const titles = {
@@ -55,6 +56,8 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     buildChair(root);
     return root;
   });
+  const firstPerson = game === 'buckshot';
+  const graves = firstPerson ? chairs.map(buildGrave) : [];
   const cast = new Map<number, ReturnType<typeof createAnimal>>();
   const props = new T.Group();
   furniture.add(props);
@@ -90,9 +93,36 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     const e = view?.event;
     chest?.(view, t, reduced.matches, mySeat);
     dice?.update(view, t, reduced.matches, mySeat, roster);
-    machine?.(view, t, reduced.matches, target, seats, mySeat);
+    machine?.(view, t, reduced.matches, target, seats, mySeat, !!state.showingAmmo);
+    const ownDead = firstPerson && view?.players.find((p) => p.seat === mySeat)?.life === 0;
+    const liveHit = firstPerson && e?.kind === 'pulse' && e.live;
+    const impactAge = t - 0.12;
+    const fly =
+      liveHit && !reduced.matches && impactAge > 0 && impactAge < 1.2
+        ? Math.sin((Math.PI * impactAge) / 1.2)
+        : 0;
+    const pullback = ownDead
+      ? reduced.matches || !liveHit || e.target !== mySeat
+        ? 1
+        : T.MathUtils.smoothstep(t, 0.22, 1.42)
+      : 0;
     for (const [seat, animal] of cast) {
       const player = view?.players.find((p) => p.seat === seat);
+      if (firstPerson) {
+        const hit = liveHit && e.target === seat;
+        const arc = hit ? fly : 0;
+        const dead = player?.life === 0;
+        const grave = graves[seat];
+        grave.visible = dead && (reduced.matches || !hit || t >= 1.32);
+        // Position the near marker at the rail, so a knocked-out viewer can see their own seat.
+        grave.position.z = seat === mySeat ? 0.54 : 0;
+        grave.rotation.y = seat === mySeat ? Math.PI : 0;
+        animal.root.visible =
+          roster.some((p) => p.seat === seat) && !grave.visible && (seat !== mySeat || pullback > 0.06);
+        animal.root.position.set(arc * 0.22, arc * 1.14, -arc * 1.28);
+        animal.root.rotation.x = -arc * 0.93;
+        animal.root.rotation.z = arc * (seat % 2 === 0 ? 0.52 : -0.52);
+      }
       const acting = view?.turn;
       if (acting != null && acting !== seat) {
         const from = chairs[seat],
@@ -112,19 +142,28 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
         reduced: reduced.matches,
       });
     }
-    const kick =
-      e?.kind === 'pulse' && e.live && !reduced.matches && t > 0.12 && t < 0.42
-        ? Math.sin((t - 0.12) * 80) * (0.42 - t) * 0.1
-        : 0;
-    camera.position.set(kick, game === 'case-battle' ? 2.96 : 2.04, 6.4);
-    camera.lookAt(0, game === 'case-battle' ? 0.55 : 0.66, -0.3);
+    if (firstPerson) {
+      const shake = liveHit && !reduced.matches && impactAge > 0 ? Math.exp(-impactAge * 5.0) : 0;
+      const dx = shake * 0.19 * Math.sin(impactAge * 70),
+        dy = shake * 0.12 * Math.sin(impactAge * 89);
+      camera.position.set(dx, 1.46 + dy + pullback * 0.92, 2.92 + pullback * 2.55);
+      camera.lookAt(dx, 0.64 + dy, -0.75);
+      camera.rotateZ(shake * 0.052 * Math.sin(impactAge * 49));
+    } else {
+      camera.position.set(0, game === 'case-battle' ? 2.96 : 2.04, 6.4);
+      camera.lookAt(0, game === 'case-battle' ? 0.55 : 0.66, -0.3);
+    }
     camera.updateMatrixWorld();
     renderer.render(scene, camera);
     for (const p of roster) {
       const label = host.querySelector<HTMLElement>('[data-label-seat="' + p.seat + '"]');
       if (!label || !chairs[p.seat]) continue;
+      const hidden = firstPerson && p.seat === mySeat && pullback < 0.96;
+      label.style.visibility = hidden ? 'hidden' : '';
+      if (hidden) continue;
       anchor.copy(chairs[p.seat].position);
       anchor.y = p.seat === 2 ? 1.96 : 1.85;
+      if (graves[p.seat]?.visible) anchor.y = 1.12;
       anchor.project(camera);
       label.style.left = Math.min(width - 42, Math.max(42, (anchor.x + 1) * width * 0.5)) + 'px';
       label.style.top = Math.max(5, (1 - anchor.y) * height * 0.5 - 17) + 'px';
@@ -143,7 +182,12 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // Fit the near shoulder seats horizontally on phones while retaining a seated eye line.
-    camera.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.303, 3.84 / (6.4 * camera.aspect))));
+    camera.fov = T.MathUtils.radToDeg(
+      2 *
+        Math.atan(
+          firstPerson ? Math.max(0.39, 0.76 / camera.aspect) : Math.max(0.303, 3.84 / (6.4 * camera.aspect)),
+        ),
+    );
     camera.updateProjectionMatrix();
     wake();
   }
@@ -173,8 +217,13 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
       );
       state = next;
       chairs.forEach((chair, i) => {
-        const a = seatAngle(i, seats, next.mySeat);
+        const a = (firstPerson ? buckshotAngle : seatAngle)(i, seats, next.mySeat);
         chair.position.set(Math.sin(a) * 2.66, -0.03, -Math.cos(a) * 2.66);
+        chair.visible = !(
+          firstPerson &&
+          i === next.mySeat &&
+          !next.view?.players.some((p) => p.seat === i && p.life === 0)
+        );
         chair.rotation.y = Math.atan2(-chair.position.x, 0.85 - chair.position.z);
         if (next.roster.some((p) => p.seat === i) && !cast.has(i)) {
           const animal = createAnimal(i);
@@ -224,7 +273,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   };
 }
 
-export default function PvpStage({ game, seats, roster, mySeat, target, view }: Props) {
+export default function PvpStage({ game, seats, roster, mySeat, target, view, showingAmmo }: Props) {
   const host = useRef<HTMLDivElement>(null),
     stage = useRef<ReturnType<typeof createStage> | null>(null);
   useEffect(() => {
@@ -245,8 +294,8 @@ export default function PvpStage({ game, seats, roster, mySeat, target, view }: 
     };
   }, [game, seats]);
   useEffect(() => {
-    stage.current?.sync({ game, seats, roster, mySeat, target, view });
-  }, [game, seats, roster, mySeat, target, view]);
+    stage.current?.sync({ game, seats, roster, mySeat, target, view, showingAmmo });
+  }, [game, seats, roster, mySeat, target, view, showingAmmo]);
   return (
     <div
       ref={host}

@@ -67,6 +67,8 @@ export interface GameSeatView {
   drop: CaseDrop | null;
 }
 export interface GameView {
+  ammoVisibleUntil?: number;
+  actionAvailableAt?: number;
   game: GameKey;
   stage: 'turn' | 'opening' | 'reveal' | 'finished';
   round: number;

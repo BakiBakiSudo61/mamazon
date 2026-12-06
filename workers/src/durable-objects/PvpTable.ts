@@ -80,7 +80,9 @@ export class PvpTable extends DurableObject<Env> {
       room.wake = Date.now() + 1000;
     } else {
       const bot = match.stage === 'turn' && room.seats.find((p) => p.seat === match.turn)?.bot;
-      room.wake = bot ? Math.min(match.dueAt, Date.now() + 1500) : match.dueAt;
+      const thinkFrom = Math.max(Date.now(), match.actionAvailableAt ?? 0);
+      const thinkTime = match.game === 'buckshot' ? 3200 : 1500;
+      room.wake = bot ? Math.min(match.dueAt, thinkFrom + thinkTime) : match.dueAt;
     }
   }
   private async progress(room: Room) {
@@ -111,6 +113,8 @@ export class PvpTable extends DurableObject<Env> {
           return;
         }
       }
+      // Start the round clock when the reserved table can actually see its first snapshot.
+      room.match ??= createMatch(room.game, room.seats.map((p) => p.seat), room.settings, Date.now());
       room.status = 'playing';
       this.next(room);
       await this.save(room);
@@ -273,12 +277,6 @@ export class PvpTable extends DurableObject<Env> {
         if (room.seats.length === room.settings.capacity && room.seats.every((p) => p.ready)) {
           room.matchId = crypto.randomUUID();
           room.notice = '';
-          room.match = createMatch(
-            room.game,
-            room.seats.map((p) => p.seat),
-            room.settings,
-            Date.now(),
-          );
           room.status = 'reserving';
           room.wake = Date.now() + 1000;
         }

@@ -18,6 +18,10 @@ const turnDuration = 20_000;
 const revealDuration = 3_500;
 const caseInterval = 3_000;
 const startingLife = 3;
+const ammoPreviewDuration = 3000;
+const shotRecoveryDuration = 2400;
+const buckshotTurnDuration = 35000;
+const reloadPause = 5000;
 const items = Object.keys(itemNames) as ItemKey[];
 
 interface Player {
@@ -32,6 +36,8 @@ interface Player {
 }
 
 export interface Match {
+  ammoVisibleUntil?: number;
+  actionAvailableAt?: number;
   game: GameKey;
   options: CaseOptions;
   players: Player[];
@@ -169,12 +175,10 @@ function reload(m: Match, now: number) {
       : [];
   }
   m.stage = 'turn';
-  m.dueAt = now + turnDuration;
-  emit(
-    m,
-    { kind: 'load' },
-    `第${m.round}ラウンド。実弾${live}発、空弾${total - live}発が入っています。`,
-  );
+  m.ammoVisibleUntil = now + ammoPreviewDuration;
+  m.actionAvailableAt = m.ammoVisibleUntil;
+  m.dueAt = m.actionAvailableAt + buckshotTurnDuration;
+  emit(m, { kind: 'load' }, `第${m.round}ラウンド。装填が完了しました。`);
 }
 
 function nextSeat(m: Match, from: number) {
@@ -244,7 +248,7 @@ function consumeCharge(m: Match) {
 function scheduleReload(m: Match, now: number) {
   if (!m.charges.length) {
     m.stage = 'reveal';
-    m.dueAt = now + revealDuration;
+    m.dueAt = now + reloadPause;
   }
 }
 
@@ -265,7 +269,8 @@ function pulse(m: Match, actor: Player, seat: unknown, now: number) {
     m.turn = nextSeat(m, actor.seat);
     m.boosted = false;
   }
-  m.dueAt = now + turnDuration;
+  m.actionAvailableAt = now + shotRecoveryDuration;
+  m.dueAt = m.actionAvailableAt + buckshotTurnDuration;
   scheduleReload(m, now);
 }
 
@@ -324,6 +329,7 @@ function apply(m: Match, actor: Player, raw: unknown, now: number) {
 /** A user may act only on the current turn. The room checks the expected revision first. */
 export function stepMatch(m: Match, seat: number, raw: unknown, now: number): void {
   if (m.stage !== 'turn' || seat !== m.turn) throw new Error('手番を待ってください。');
+  if (now < (m.actionAvailableAt ?? 0)) throw new Error('演出が終わるまでお待ちください。');
   if (now >= m.dueAt) throw new Error('手番の制限時間が過ぎました。');
   apply(m, target(m, seat), raw, now);
 }
@@ -350,7 +356,7 @@ function autoBid(m: Match, p: Player): GameMove {
 
 /** The room calls this at the server deadline, or earlier for a Bot's thinking delay. */
 export function autoStep(m: Match, now: number): void {
-  if (m.stage === 'finished') return;
+  if (m.stage === 'finished' || now < (m.actionAvailableAt ?? 0)) return;
   if (m.stage !== 'turn' && now < m.dueAt) return;
   if (m.stage === 'opening') return openCase(m, now);
   if (m.stage === 'reveal') {
@@ -371,7 +377,7 @@ export function autoStep(m: Match, now: number): void {
   }
 }
 
-export function viewMatch(m: Match, viewerSeat: number): GameView {
+export function viewMatch(m: Match, viewerSeat: number, now = Date.now()): GameView {
   const revealed = m.game === 'liars-dice' && (m.stage === 'reveal' || m.stage === 'finished');
   const live = m.charges.filter(Boolean).length;
   return {
@@ -386,7 +392,9 @@ export function viewMatch(m: Match, viewerSeat: number): GameView {
     bid: m.bid ? { ...m.bid } : null,
     direction: m.direction,
     boosted: m.boosted,
-    charges: m.game === 'buckshot' ? { live, blank: m.charges.length - live } : null,
+    ammoVisibleUntil: m.ammoVisibleUntil,
+    actionAvailableAt: m.actionAvailableAt,
+    charges: now < (m.ammoVisibleUntil ?? 0) ? { live, blank: m.charges.length - live } : null,
     peek: m.players.find((p) => p.seat === viewerSeat)?.peek ?? null,
     players: m.players.map((p) => ({
       seat: p.seat,

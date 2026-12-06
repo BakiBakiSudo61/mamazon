@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { TableSeat } from '../../../shared/pvpRoom';
 import type { GameView } from '../../../shared/pvpTables';
-import { mesh, metal, ring, seatAngle } from './pvpTabletop';
+import { mesh, metal, ring, seatAngle, buckshotAngle } from './pvpTabletop';
 const rarityColors = { common: '#d3e1ed', rare: '#57cefc', epic: '#d193ff', legendary: '#ffc35b' };
 
 export function crate(group: T.Group, trim: T.Material, dark: T.Material) {
@@ -353,19 +353,20 @@ export function tableShotgun(parent: T.Group) {
     target: number,
     count: number,
     viewer: number,
+    showingAmmo: boolean,
   ) => {
     const shot = view?.event.kind === 'pulse' && t < 1.35;
     const actor = shot ? view?.event.actor : view?.turn;
-    const aimed =
-      actor != null && (shot || (actor === viewer && view?.stage === 'turn' && view.event.kind !== 'load'));
+    const aimed = actor != null && (shot || (actor === viewer && view?.stage === 'turn' && !showingAmmo));
     const victim = shot ? view?.event.target : target;
     gun.position.copy(rest);
     gun.rotation.set(0, Math.PI * 0.5, -0.06);
     flash.visible = false;
     if (!aimed || actor == null || victim == null || victim < 0) return;
-    const a = seatAngle(actor, count, viewer),
-      b = seatAngle(victim, count, viewer);
+    const a = buckshotAngle(actor, count, viewer),
+      b = buckshotAngle(victim, count, viewer);
     source.set(Math.sin(a) * 1.59, 0.42, -Math.cos(a) * 1.59);
+    if (actor === viewer) source.set(0.37, 0.83, 2.14);
     dest.set(Math.sin(b) * 2.66, 0.93, -Math.cos(b) * 2.66);
     facing.subVectors(dest, source).normalize();
     gun.position.copy(source);
