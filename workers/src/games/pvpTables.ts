@@ -310,6 +310,9 @@ function activateItem(m: Match, actor: Player, key: unknown, seat: unknown, now:
       m.direction *= -1;
       break;
   }
+  // Give every seat time to see the item resolve before another action replaces its event.
+  m.actionAvailableAt = now + 1800;
+  m.dueAt = Math.max(m.dueAt, m.actionAvailableAt + 1000);
   actor.items.splice(index, 1);
   emit(m, event, message);
 }

@@ -7,6 +7,7 @@ import type { TableSeat } from '../../../shared/pvpRoom';
 import caseArt from '../../assets/casino-cards/case-battle.webp';
 import diceArt from '../../assets/casino-cards/liars-dice.webp';
 import pulseArt from '../../assets/casino-cards/buckshot.webp';
+import { createItemStage } from './pvpItemStage';
 import { createAnimal } from './pvpAnimals';
 import { buildInterior } from './pvpInteriors';
 import { buildChair, buildGrave, buildTable, metal, seatAngle } from './pvpTabletop';
@@ -65,6 +66,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   furniture.add(props);
   const chest = game === 'case-battle' ? crate(props, trim, dark) : null;
   const dice = game === 'liars-dice' ? cups(props, seats, trim) : null;
+  const showItem = buckshot ? createItemStage(props) : null;
   const machine = game === 'buckshot' ? tableShotgun(props) : null;
   if (chest) {
     props.position.set(-0.12, 0.16, 0.49);
@@ -87,12 +89,14 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     disposed = false;
   let width = 0,
     height = 0;
+  let itemExpiry: ReturnType<typeof setTimeout> | undefined;
   function draw(now: number) {
     frame = 0;
     if (disposed || !visible || document.hidden || renderer.getContext().isContextLost()) return;
     const t = Math.max(0, (now - start) / 1000);
     const { view, mySeat, target, roster } = state;
     const e = view?.event;
+    showItem?.(view, t, reduced.matches, seats, mySeat);
     chest?.(view, t, reduced.matches, mySeat);
     dice?.update(view, t, reduced.matches, mySeat, roster);
     const loadingTime =
@@ -216,10 +220,13 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   canvas.addEventListener('webglcontextrestored', wake);
   return {
     sync(next: Props) {
-      if (next.view?.event.id !== state.view?.event.id || next.view?.round !== state.view?.round)
+      if (next.view?.event.id !== state.view?.event.id || next.view?.round !== state.view?.round) {
         start = performance.now();
+        clearTimeout(itemExpiry);
+        if (next.view?.event.kind === 'item') itemExpiry = setTimeout(wake, 2000);
+      }
       until = Math.max(
-        start + (next.showingAmmo ? ammoPreviewDuration : 2200),
+        start + (next.showingAmmo ? ammoPreviewDuration : next.view?.event.kind === 'item' ? 3200 : 2200),
         next.target !== state.target || next.roster !== state.roster ? performance.now() + 650 : 0,
       );
       state = next;
@@ -242,6 +249,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     },
     dispose() {
       disposed = true;
+      clearTimeout(itemExpiry);
       cancelAnimationFrame(frame);
       resizer.disconnect();
       observer.disconnect();

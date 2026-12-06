@@ -1,4 +1,4 @@
-import { ammoPreviewDuration } from '../../../shared/pvpTables';
+import { ammoPreviewDuration, caseItemNames } from '../../../shared/pvpTables';
 import * as T from 'three';
 import type { TableSeat } from '../../../shared/pvpRoom';
 import type { GameView } from '../../../shared/pvpTables';
@@ -88,10 +88,90 @@ export function crate(group: T.Group, trim: T.Material, dark: T.Material) {
     mesh(crown, new T.ConeGeometry(0.108, 0.25, 4), trim, 0.21 * Math.sin(a), 0.06, 0.21 * Math.cos(a));
   }
   mesh(crown, new T.OctahedronGeometry(0.11), gemMaterial, 0, -0.04, 0.24);
+  const copper = metal('#c67448', 0.72, 0.31);
+  const pearl = metal('#f5e3ce', 0.27, 0.18);
+  const pearlKey = key.clone();
+  prize.add(pearlKey);
+  mesh(pearlKey, new T.SphereGeometry(0.115, 16, 12), pearl, 0, 0.17, 0.02);
+  key.traverse((o) => {
+    if (o instanceof T.Mesh) o.material = copper;
+  });
+
+  const watch = model();
+  mesh(watch, new T.TorusGeometry(0.234, 0.035, 8, 32), trim);
+  mesh(watch, new T.CircleGeometry(0.226, 32), pearl);
+  mesh(watch, new T.TorusGeometry(0.064, 0.015, 7, 18), trim, 0, 0.305);
+  part(watch, 0.025, 0.16, 0.012, dark, 0.008, 0.063, 0.02).rotation.z = -0.24;
+  part(watch, 0.022, 0.104, 0.012, dark, -0.039, 0.017, 0.027).rotation.z = 1.12;
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    part(watch, 0.012, 0.032, 0.01, trim, 0.193 * Math.sin(a), 0.193 * Math.cos(a), 0.009).rotation.z = -a;
+  }
+  const chip = model();
+  const silver = metal('#aebbc4', 0.72, 0.27);
+  const disk = mesh(chip, new T.CylinderGeometry(0.25, 0.25, 0.065, 32), silver);
+  disk.rotation.x = Math.PI / 2;
+  mesh(chip, new T.TorusGeometry(0.16, 0.017, 6, 28), dark, 0, 0, 0.04);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    part(chip, 0.04, 0.045, 0.015, dark, 0.216 * Math.sin(a), 0.216 * Math.cos(a), 0.035).rotation.z = -a;
+  }
+  const medal = model();
+  for (const sign of [-1, 1])
+    part(medal, 0.105, 0.24, 0.035, velvet, sign * 0.054, 0.19, 0).rotation.z = sign * -0.26;
+  const medallion = mesh(medal, new T.CylinderGeometry(0.188, 0.188, 0.057, 32), copper, 0, -0.082);
+  medallion.rotation.x = Math.PI / 2;
+  mesh(medal, new T.TorusGeometry(0.144, 0.015, 6, 28), trim, 0, -0.082, 0.031);
+  const seal = model();
+  mesh(seal, new T.CylinderGeometry(0.19, 0.23, 0.1, 8), trim, 0, -0.19);
+  mesh(
+    seal,
+    new T.LatheGeometry(
+      [
+        [0.12, -0.14],
+        [0.065, -0.02],
+        [0.1, 0.1],
+        [0.14, 0.15],
+        [0.1, 0.22],
+        [0.01, 0.25],
+      ].map(([x, y]) => new T.Vector2(x, y)),
+      16,
+    ),
+    wood,
+  );
+  ring(seal, 0.1, 0.018, 0.1, trim);
+  const pendant = model();
+  mesh(pendant, new T.TorusGeometry(0.067, 0.018, 7, 20), trim, 0, 0.26);
+  const star = new T.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5,
+      radius = i % 2 ? 0.12 : 0.27;
+    const x = radius * Math.cos(a),
+      y = radius * Math.sin(a);
+    if (i === 0) star.moveTo(x, y);
+    else star.lineTo(x, y);
+  }
+  star.closePath();
+  mesh(
+    pendant,
+    new T.ExtrudeGeometry(star, { depth: 0.035, bevelThickness: 0.015, bevelSize: 0.01, bevelSegments: 1 }),
+    trim,
+  );
+  mesh(pendant, new T.OctahedronGeometry(0.097), gemMaterial, 0, 0, 0.062);
+  const pieces = [...caseItemNames.street, ...caseItemNames.vault, ...caseItemNames.crown];
+  const models = [key, chip, die, watch, coin, pearlKey, chalice, pendant, medal, seal, crown, gem];
+  const riches = new Map(pieces.map((name, i) => [name, models[i]]));
+  const itemColors = new Map([
+    [die, '#45ce98'],
+    [crown, '#e23d57'],
+    [chalice, '#ab73d7'],
+    [gem, '#b8edff'],
+  ]);
+  const sparkMaterial = metal('#f2b65c', 0.25, 0.25);
   const sparks = new T.Group();
   group.add(sparks);
   const sparkGeo = new T.OctahedronGeometry(0.032);
-  for (let i = 0; i < 15; i++) mesh(sparks, sparkGeo, gemMaterial);
+  for (let i = 0; i < 15; i++) mesh(sparks, sparkGeo, sparkMaterial);
   group.rotation.y = -0.32;
   return (view: GameView | null, t: number, reduced: boolean, mySeat: number) => {
     const preview = !view;
@@ -100,22 +180,14 @@ export function crate(group: T.Group, trim: T.Material, dark: T.Material) {
     lid.rotation.x = -2.68 * lift;
     const drop = view?.players.find((player) => player.seat === mySeat)?.drop;
     const name = drop?.name ?? '';
-    const shape = name.includes('鍵')
-      ? key
-      : /チップ|硬貨|メダル|時計|印章/.test(name)
-        ? coin
-        : name.includes('ダイス')
-          ? die
-          : name.includes('杯')
-            ? chalice
-            : name.includes('冠')
-              ? crown
-              : gem;
+    const shape = riches.get(name) ?? gem;
     for (const piece of prize.children) piece.visible = piece === shape;
     prize.visible = opened;
     prize.position.set(0, 0.43 + lift * 0.93, 0.17);
     prize.rotation.set(0.09, 0.32 + (reduced ? 0 : Math.min(t, 1.28) * 0.36), -0.14);
-    gemMaterial.color.set(drop ? rarityColors[drop.rarity] : '#ffbc52');
+    gemMaterial.color.set(itemColors.get(shape) ?? '#ffbc52');
+    sparkMaterial.color.set(drop ? rarityColors[drop.rarity] : '#ffbc52');
+    sparkMaterial.emissive.copy(sparkMaterial.color).multiplyScalar(0.55);
     gemMaterial.emissive.copy(gemMaterial.color).multiplyScalar(0.27);
     sparks.visible = opened && !preview && !reduced && t < 1.4;
     if (sparks.visible)
@@ -365,7 +437,13 @@ export function tableShotgun(parent: T.Group) {
   ) => {
     const shot = view?.event.kind === 'pulse' && t < 1.35;
     const actor = shot ? view?.event.actor : view?.turn;
-    const aimed = actor != null && (shot || (actor === viewer && view?.stage === 'turn' && !showingAmmo));
+    const aimed =
+      actor != null &&
+      (shot ||
+        (actor === viewer &&
+          view?.stage === 'turn' &&
+          !showingAmmo &&
+          !(view.event.kind === 'item' && t < 1.95)));
     const victim = shot ? view?.event.target : target;
     gun.position.copy(rest);
     gun.rotation.set(0, Math.PI * 0.5, -0.06);

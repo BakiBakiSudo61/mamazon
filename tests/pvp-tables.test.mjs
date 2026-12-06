@@ -64,7 +64,10 @@ test('pulse effects never leak the scan, preserve the deadline and consume one i
   const item = (key, target) => stepMatch(m, 1, { action: 'item', item: key, target }, m.actionAvailableAt);
   assert.equal(viewMatch(m, 2).players[0].items, null);
   const until = m.dueAt;
+  const activatedAt = m.actionAvailableAt;
   item('lens');
+  assert.equal(m.actionAvailableAt, activatedAt + 1800);
+  assert.throws(() => stepMatch(m, 1, { action: 'item', item: 'vent' }, m.actionAvailableAt - 1));
   assert.equal(viewMatch(m, 1).peek, true);
   assert.equal(viewMatch(m, 2).peek, null);
   assert.equal(viewMatch(m, 2).event.live, undefined);

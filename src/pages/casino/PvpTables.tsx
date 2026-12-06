@@ -18,6 +18,7 @@ import {
 import type { TableSnapshot } from '../../../shared/pvpRoom';
 import styles from './PvpTables.module.css';
 import { seatAnimals } from './pvpCast';
+import { ItemPortrait, PvpEventNotice } from './PvpEventNotice';
 
 const Stage = lazy(() => import('./PvpStage'));
 const info = {
@@ -291,24 +292,32 @@ function MovePanel({
               選んだ席に発射
             </button>
           </div>
-          <div className={styles.items}>
-            {own?.items?.map((item, i) => (
-              <button
-                key={i}
-                disabled={
-                  blocked ||
-                  (item === 'jammer' && target === r.me) ||
-                  (item === 'heal' && own.life >= 3) ||
-                  (item === 'boost' && g.boosted)
-                }
-                onClick={() => send({ action: 'item', item, target })}
-              >
+        </>
+      )}
+      {!!own?.items?.length && (
+        <div className={styles.items} role="group" aria-label="自分の道具">
+          {own.items.map((item, i) => (
+            <button
+              key={i}
+              data-item={item}
+              disabled={
+                blocked ||
+                !mine ||
+                (item === 'jammer' &&
+                  (target === r.me || g.players.some((p) => p.seat === target && p.skipped))) ||
+                (item === 'heal' && own.life >= 3) ||
+                (item === 'boost' && g.boosted)
+              }
+              onClick={() => send({ action: 'item', item, target })}
+            >
+              <ItemPortrait item={item} />
+              <span className={styles.itemCopy}>
                 <b>{itemNames[item]}</b>
                 <small>{itemEffects[item]}</small>
-              </button>
-            ))}
-          </div>
-        </>
+              </span>
+            </button>
+          ))}
+        </div>
       )}
     </section>
   );
@@ -510,14 +519,16 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
           )}
         </div>
       </div>
-      <p className={styles.message} role="status">
-        {r.notice || g?.message || info[game].rule}
-      </p>
+      <PvpEventNotice room={r} fallback={info[game].rule} />
       <div className={styles.seats}>
         {r.seats.map((p) => {
           const player = g?.players.find((s) => s.seat === p.seat);
           return (
-            <div key={p.seat} data-current={g?.stage === 'turn' && g.turn === p.seat}>
+            <div
+              key={p.seat}
+              data-current={g?.stage === 'turn' && g.turn === p.seat}
+              data-winner={g?.stage === 'finished' && g.winners.includes(p.seat)}
+            >
               <small>
                 席 {p.seat + 1} · {seatAnimals[p.seat]} {p.seat === r.host ? '· ホスト' : ''}
               </small>
@@ -538,6 +549,9 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
                         ? '墓標 · 脱落'
                         : 'ライフ ' + (player?.life ?? 0)}
               </span>
+              {game === 'buckshot' && player?.skipped && player.life > 0 && (
+                <b className={styles.jammed}>次の手番スキップ</b>
+              )}
               {game === 'liars-dice' && (g?.stage === 'reveal' || g?.stage === 'finished') && (
                 <b>{player?.dice?.join(' · ')}</b>
               )}
