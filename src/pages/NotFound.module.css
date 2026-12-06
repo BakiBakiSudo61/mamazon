@@ -1,0 +1,12 @@
+.page { width: var(--shop-width); margin: 0 auto; padding: 28px 0 56px; color: var(--shop-ink); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card { display: grid; justify-items: center; gap: 12px; padding: 40px 20px; margin-bottom: 32px; border: 1px solid var(--shop-line); border-radius: 20px; background: var(--shop-paper); text-align: center; }
+.code { margin: 0; font-size: clamp(3rem, 10vw, 5.5rem); font-weight: 900; line-height: 1; letter-spacing: -0.04em; color: var(--shop-pine); font-variant-numeric: tabular-nums; }
+.card h1 { margin: 0; font-size: clamp(1.25rem, 3.4vw, 1.8rem); text-wrap: balance; }
+.lead { max-width: 36em; margin: 0; color: var(--shop-muted); font-size: .92rem; line-height: 1.6; text-wrap: pretty; }
+.search { display: flex; gap: 8px; width: min(100%, 480px); margin-top: 8px; }
+.search input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 1px solid var(--shop-line); border-radius: 999px; background: var(--shop-bg); font-size: 16px; }
+.search button { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--shop-pine); color: #fff; font: inherit; font-weight: 800; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--shop-line); border-radius: 999px; color: var(--shop-pine); font-size: .86rem; font-weight: 750; }
+@media (hover: hover) { .links a:hover { background: var(--shop-sage); } }

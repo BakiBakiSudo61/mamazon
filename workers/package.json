@@ -5,10 +5,10 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:migrate": "wrangler d1 execute mamazon --file=src/db/schema.sql",
-    "db:migrate:local": "wrangler d1 execute mamazon --local --file=src/db/schema.sql",
-    "db:seed": "wrangler d1 execute mamazon --local --file=src/db/seed.sql",
-    "db:seed:prod": "wrangler d1 execute mamazon --file=src/db/seed.sql",
+    "db:migrate": "wrangler d1 execute arcademart --file=src/db/schema.sql",
+    "db:migrate:local": "wrangler d1 execute arcademart --local --file=src/db/schema.sql",
+    "db:seed": "wrangler d1 execute arcademart --local --file=src/db/seed.sql",
+    "db:seed:prod": "wrangler d1 execute arcademart --file=src/db/seed.sql",
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {

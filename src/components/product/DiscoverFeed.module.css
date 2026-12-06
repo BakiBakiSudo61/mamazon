@@ -1,0 +1,12 @@
+.feed { display: block; }
+.logo { flex: none; width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: var(--shop-paper); outline: 1px solid oklch(0 0 0 / 0.1); outline-offset: -1px; }
+.sentinel { height: 1px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.end { display: grid; justify-items: center; gap: 12px; margin-top: 40px; padding: 26px 20px; border: 1px solid var(--shop-line); border-radius: 16px; background: var(--shop-paper); color: var(--shop-muted); text-align: center; font-size: .9rem; }
+.end p { margin: 0; }
+.endActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.end button, .end a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding-inline: 18px; border: 1px solid var(--shop-line); border-radius: 999px; background: var(--shop-paper); color: var(--shop-pine); font: inherit; font-weight: 750; font-size: .85rem; }
+.end button:first-child { background: var(--shop-pine); color: #fff; border-color: var(--shop-pine); }
+@media (hover: hover) {
+  .end a:hover { background: var(--shop-sage); }
+}

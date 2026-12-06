@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
 import { useCartStore } from './stores/cartStore';
@@ -16,35 +16,37 @@ import { Orders } from './pages/Orders';
 import { OrderDetail } from './pages/OrderDetail';
 import { Account } from './pages/Account';
 import { Store } from './pages/Store';
-import { SellerRegister } from './pages/seller/SellerRegister';
-import { Dashboard } from './pages/seller/Dashboard';
-import { ProductForm } from './pages/seller/ProductForm';
-import { FinancePage } from './pages/FinancePage';
-import { CasinoLayout } from './pages/casino/CasinoLayout';
-import { Scratch } from './pages/casino/scratch/Scratch';
-import { CasinoLobby } from './pages/casino/CasinoLobby';
-import { CasinoHighLow } from './pages/casino/CasinoHighLow';
-import { CasinoSlots } from './pages/casino/CasinoSlots';
-import { CasinoHorseRacing } from './pages/casino/CasinoHorseRacing';
-import { CasinoRoulette } from './pages/casino/CasinoRoulette';
-import { CasinoBlackjack } from './pages/casino/CasinoBlackjack';
-import { CasinoOnlineBlackjack } from './pages/casino/CasinoOnlineBlackjack';
-import { CasinoDiceDuel } from './pages/casino/CasinoDiceDuel';
-import { CasinoAntiFairplayPoker } from './pages/casino/CasinoAntiFairplayPoker';
-import { CasinoBlindBid } from './pages/casino/CasinoBlindBid';
-import { CasinoMines } from './pages/casino/CasinoMines';
-import { CasinoCrash } from './pages/casino/CasinoCrash';
-import { CasinoSicBo } from './pages/casino/CasinoSicBo';
-import { CasinoLottery } from './pages/casino/CasinoLottery';
-import { MarketPage } from './pages/MarketPage';
-import { Wishlist } from './pages/Wishlist';
-import { Favorites } from './pages/Favorites';
-import { Collection } from './pages/Collection';
-import { AdminPage } from './pages/admin/AdminPage';
 import { gameKeys } from '../shared/pvpTables';
+import { Lists } from './pages/Lists';
+import { NotFound } from './pages/NotFound';
+import { Help } from './pages/Help';
 import { takeCasinoRoomInvite } from './utils/casinoRoomInvite';
 
-const PvpTables = React.lazy(() => import('./pages/casino/PvpTables'));
+// カジノ・ファイナンス・出品者・管理の画面は、開いたときに読み込む（ショップを開くだけで読み込まない）
+const FinancePage = lazy(() => import('./pages/FinancePage').then((m) => ({ default: m.FinancePage })));
+const CasinoLayout = lazy(() => import('./pages/casino/CasinoLayout').then((m) => ({ default: m.CasinoLayout })));
+const Scratch = lazy(() => import('./pages/casino/scratch/Scratch').then((m) => ({ default: m.Scratch })));
+const CasinoLobby = lazy(() => import('./pages/casino/CasinoLobby').then((m) => ({ default: m.CasinoLobby })));
+const CasinoHighLow = lazy(() => import('./pages/casino/CasinoHighLow').then((m) => ({ default: m.CasinoHighLow })));
+const CasinoSlots = lazy(() => import('./pages/casino/CasinoSlots').then((m) => ({ default: m.CasinoSlots })));
+const CasinoHorseRacing = lazy(() => import('./pages/casino/CasinoHorseRacing').then((m) => ({ default: m.CasinoHorseRacing })));
+const CasinoRoulette = lazy(() => import('./pages/casino/CasinoRoulette').then((m) => ({ default: m.CasinoRoulette })));
+const CasinoBlackjack = lazy(() => import('./pages/casino/CasinoBlackjack').then((m) => ({ default: m.CasinoBlackjack })));
+const CasinoOnlineBlackjack = lazy(() => import('./pages/casino/CasinoOnlineBlackjack').then((m) => ({ default: m.CasinoOnlineBlackjack })));
+const CasinoDiceDuel = lazy(() => import('./pages/casino/CasinoDiceDuel').then((m) => ({ default: m.CasinoDiceDuel })));
+const CasinoAntiFairplayPoker = lazy(() => import('./pages/casino/CasinoAntiFairplayPoker').then((m) => ({ default: m.CasinoAntiFairplayPoker })));
+const CasinoBlindBid = lazy(() => import('./pages/casino/CasinoBlindBid').then((m) => ({ default: m.CasinoBlindBid })));
+const CasinoMines = lazy(() => import('./pages/casino/CasinoMines').then((m) => ({ default: m.CasinoMines })));
+const CasinoCrash = lazy(() => import('./pages/casino/CasinoCrash').then((m) => ({ default: m.CasinoCrash })));
+const CasinoSicBo = lazy(() => import('./pages/casino/CasinoSicBo').then((m) => ({ default: m.CasinoSicBo })));
+const CasinoLottery = lazy(() => import('./pages/casino/CasinoLottery').then((m) => ({ default: m.CasinoLottery })));
+const MarketPage = lazy(() => import('./pages/MarketPage').then((m) => ({ default: m.MarketPage })));
+const Collection = lazy(() => import('./pages/Collection').then((m) => ({ default: m.Collection })));
+const AdminPage = lazy(() => import('./pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
+const SellerRegister = lazy(() => import('./pages/seller/SellerRegister').then((m) => ({ default: m.SellerRegister })));
+const Dashboard = lazy(() => import('./pages/seller/Dashboard').then((m) => ({ default: m.Dashboard })));
+const ProductForm = lazy(() => import('./pages/seller/ProductForm').then((m) => ({ default: m.ProductForm })));
+const PvpTables = lazy(() => import('./pages/casino/PvpTables'));
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, initialized } = useAuthStore();
@@ -104,14 +106,16 @@ const AppRoutes: React.FC = () => {
   }, [pathname, hash, navigationType]);
 
   return (
+    <Suspense fallback={<div className="page-loading" role="status">読み込み中...</div>}>
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/home" element={<Layout><Home /></Layout>} />
       <Route path="/search" element={<Layout><Search /></Layout>} />
       <Route path="/product/:id" element={<Layout><ProductDetail /></Layout>} />
       <Route path="/store/:id" element={<Layout><Store /></Layout>} />
-      <Route path="/wishlist" element={<Layout><Wishlist /></Layout>} />
-      <Route path="/favorites" element={<Layout><Favorites /></Layout>} />
+      <Route path="/lists" element={<Layout><RequireAuth><Lists /></RequireAuth></Layout>} />
+      <Route path="/wishlist" element={<Navigate to="/lists" replace />} />
+      <Route path="/favorites" element={<Navigate to="/lists" replace />} />
       <Route path="/collection" element={<Layout><RequireAuth><Collection /></RequireAuth></Layout>} />
       <Route path="/cart" element={<Layout><RequireAuth><Cart /></RequireAuth></Layout>} />
       <Route path="/checkout/*" element={<Layout><RequireAuth><Checkout /></RequireAuth></Layout>} />
@@ -154,8 +158,10 @@ const AppRoutes: React.FC = () => {
       <Route path="/seller/product/new" element={<Layout><RequireSeller><ProductForm mode="new" /></RequireSeller></Layout>} />
       <Route path="/seller/product/:id/edit" element={<Layout><RequireSeller><ProductForm mode="edit" /></RequireSeller></Layout>} />
       <Route path="/admin" element={<Layout><RequireAdmin><AdminPage /></RequireAdmin></Layout>} />
-      <Route path="*" element={<Navigate to="/home" replace />} />
+      <Route path="/help" element={<Layout><Help /></Layout>} />
+      <Route path="*" element={<Layout><NotFound /></Layout>} />
     </Routes>
+    </Suspense>
   );
 };
 

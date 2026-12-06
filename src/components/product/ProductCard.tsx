@@ -8,19 +8,12 @@ import { useAuthStore } from '../../stores/authStore';
 import { useUIStore } from '../../stores/uiStore';
 import { Button } from '../ui/Button';
 import { formatPrice } from '../../utils/price';
+import { firstImage } from '../../utils/productImage';
 import styles from './ProductCard.module.css';
 
 interface Props {
   product: Product;
   variant?: 'grid' | 'list';
-}
-
-function firstImage(value?: string): string | undefined {
-  if (!value) return;
-  try {
-    const images: unknown = JSON.parse(value);
-    if (Array.isArray(images) && typeof images[0] === 'string') return images[0];
-  } catch { /* Invalid image data uses the card fallback. */ }
 }
 
 export function ProductCard({ product, variant = 'grid' }: Props) {

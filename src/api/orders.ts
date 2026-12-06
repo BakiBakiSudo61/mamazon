@@ -6,6 +6,8 @@ export const ordersApi = {
     items: CartItem[];
     payment_method: string;
     shipping_addr: Address;
+    /** 使うポイント（数字の文字列） */
+    use_points?: string;
   }) => api.post<Order>('/orders', data),
 
   get: (id: string) => api.get<Order>(`/orders/${id}`),

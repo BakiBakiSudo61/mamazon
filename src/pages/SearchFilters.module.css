@@ -1,0 +1,66 @@
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.sidebar { align-self: start; position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 16px 0; }
+.sideHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.sideHead h2 { margin: 0; font-size: 1.05rem; }
+
+.panel { display: grid; gap: 4px; }
+.group { margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--shop-line); min-width: 0; }
+.group legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; font-size: .86rem; font-weight: 800; color: var(--shop-ink); }
+/* float にすると legend が枠線の上に乗らず、ふつうの見出しとして並ぶ */
+.group legend + * { clear: both; }
+.options { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.options button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--shop-ink); font: inherit; font-size: .84rem; text-align: start; cursor: pointer; }
+.options button[aria-pressed='true'] { background: var(--shop-sage); color: var(--shop-pine); font-weight: 800; }
+.stars { display: inline-flex; color: #d48a1c; }
+
+.priceForm { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 6px; margin-top: 8px; }
+.priceForm input { min-width: 0; min-height: 40px; padding: 0 8px; border: 1px solid var(--shop-line); border-radius: 8px; background: var(--shop-paper); font-size: 16px; }
+.priceForm button, .clear { min-height: 40px; padding: 0 10px; border: 1px solid var(--shop-line); border-radius: 8px; background: var(--shop-paper); color: var(--shop-pine); font: inherit; font-size: .8rem; font-weight: 750; cursor: pointer; }
+.clear { min-height: 36px; border-radius: 999px; }
+.clear:disabled { opacity: .5; cursor: default; }
+
+.check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: .84rem; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--shop-pine); flex: none; }
+.storeName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { margin-left: auto; color: var(--shop-muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) {
+  .options button:hover, .priceForm button:hover, .clear:hover:not(:disabled) { background: var(--shop-sage); }
+}
+
+/* スマホ：ボタン＋下から出るシート */
+.openBtn { display: none; }
+.sheet { display: none; }
+@media (max-width: 900px) {
+  .sidebar { display: none; }
+  .openBtn { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid var(--shop-line); border-radius: 999px; background: var(--shop-paper); color: var(--shop-pine); font: inherit; font-size: .85rem; font-weight: 800; }
+  .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--shop-pine); color: #fff; font-size: .72rem; }
+  .sheet[open] {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85dvh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    background: var(--shop-bg);
+    color: var(--shop-ink);
+  }
+  .sheet::backdrop { background: #0d1a1466; }
+  .sheetHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 4px; }
+  .sheetHead h2 { margin: 0; font-size: 1.1rem; }
+  .close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--shop-ink); }
+  .sheetBody { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px; }
+  .sheetFoot { display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--shop-line); background: var(--shop-paper); }
+  .sheetFoot .clear { min-height: 48px; }
+  .apply { flex: 1; min-height: 48px; border: 0; border-radius: 999px; background: var(--shop-pine); color: #fff; font: inherit; font-weight: 800; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .sheet[open] { animation: rise 300ms cubic-bezier(0.2, 0, 0, 1); }
+  @keyframes rise { from { translate: 0 40px; opacity: 0; } }
+}
