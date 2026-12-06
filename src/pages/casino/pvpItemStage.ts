@@ -199,6 +199,19 @@ export function createItemStage(parent: T.Group) {
   arrow(path, 1.22, halo('reverse', 0.7));
   arrow(path, 1.22, halo('reverse', 0.7)).rotateZ(Math.PI);
 
+  // 中央に着いた瞬間に広がる光の輪と、道具の後ろの淡い光
+  const flareMaterial = new T.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+    side: T.DoubleSide,
+  });
+  const flare = new T.Mesh(new T.RingGeometry(0.2, 0.26, 40), flareMaterial);
+  stage.add(flare);
+  const auraMaterial = flareMaterial.clone();
+  const aura = new T.Mesh(new T.CircleGeometry(0.2, 32), auraMaterial);
+  stage.add(aura);
   const items = Object.keys(roots) as ItemKey[];
   stage.visible = false;
   return (view: GameView | null, elapsed: number, reduced: boolean, seats: number, viewer: number) => {
@@ -228,6 +241,19 @@ export function createItemStage(parent: T.Group) {
     items.forEach((k) => {
       roots[k].visible = k === key;
     });
+    flareMaterial.color.set(tone[key]);
+    auraMaterial.color.set(tone[key]);
+    const pop = time - 0.7;
+    flare.visible = !reduced && pop > 0 && pop < 0.6;
+    flare.position.copy(handheld.position);
+    flare.lookAt(0, 1.46, 2.92);
+    flare.scale.setScalar(1 + pop * 4.5);
+    flareMaterial.opacity = 0.9 * (1 - pop / 0.6);
+    aura.position.copy(handheld.position);
+    aura.position.z -= 0.12;
+    aura.lookAt(0, 1.46, 2.92);
+    aura.scale.setScalar(rise * (1 + (reduced ? 0 : Math.sin(time * 5) * 0.06)));
+    auraMaterial.opacity = 0.16 * rise * show;
     // The scanner always uses cyan optics. Only its owner receives the peek result in their HUD.
     scannerSweep.position.y = Math.sin(time * 7) * 0.11;
     lever.rotation.x = -0.72 + 1.43 * beat;

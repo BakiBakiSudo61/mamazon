@@ -101,7 +101,8 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     props.scale.setScalar(0.46);
   }
   furniture.traverse((obj) => {
-    if (obj instanceof T.Mesh) {
+    // 光の演出（半透明）は影を落とさない
+    if (obj instanceof T.Mesh && !(obj.material as T.Material).transparent) {
       obj.receiveShadow = true;
       obj.castShadow = true;
     }
