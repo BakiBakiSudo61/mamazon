@@ -443,6 +443,91 @@ function BuckshotDock({
   );
 }
 
+/** 1ラウンドごとの結果を、ステージ中央に大きく一瞬だけ出す */
+function OutcomeFlash({ room }: { room: TableSnapshot }) {
+  const g = room.view;
+  const e = g?.event;
+  if (!g || !e || g.stage === 'finished') return null;
+  const name = (seat: number | undefined) =>
+    seat === room.me ? 'あなた' : (room.seats.find((p) => p.seat === seat)?.name ?? 'プレイヤー');
+  let tone: 'good' | 'bad' | 'neutral', title: string, detail: string;
+  if (e.kind === 'pulse') {
+    const target = g.players.find((p) => p.seat === e.target);
+    if (e.live) {
+      title = '実弾！';
+      detail = name(e.target) + 'のライフ −' + (e.damage ?? 1) + (target?.life === 0 ? ' · 脱落' : '');
+      tone = e.target === room.me ? 'bad' : 'good';
+    } else {
+      title = '空弾';
+      detail = e.actor === e.target ? name(e.actor) + 'はもう一度撃てる' : 'ダメージなし';
+      tone = 'neutral';
+    }
+  } else if (e.kind === 'doubt' && g.bid) {
+    const face = g.bid.face;
+    const matches = g.players.reduce((n, p) => n + (p.dice?.filter((d) => d === face).length ?? 0), 0);
+    const caught = matches < g.bid.count;
+    title = caught ? 'ダウト成功！' : 'ダウト失敗';
+    detail = face + 'の目は' + matches + '個 · ' + name(e.target) + 'のダイス −1';
+    tone = e.target === room.me ? 'bad' : e.actor === room.me || g.bid.seat === room.me ? 'good' : 'neutral';
+  } else return null;
+  return (
+    <div key={e.id} className={styles.flash} data-tone={tone} aria-hidden="true">
+      <strong>{title}</strong>
+      <span>{detail}</span>
+    </div>
+  );
+}
+
+/** 対戦が終わったら、勝敗と自分の収支をステージいっぱいに出す */
+function ResultCard({ room, exit }: { room: TableSnapshot; exit: () => void }) {
+  const g = room.view!;
+  const [hidden, setHidden] = useState(false);
+  const self = room.seats.find((p) => p.seat === room.me);
+  const won = !!self && g.winners.includes(room.me);
+  const split = won && g.winners.length > 1;
+  const net = self ? self.award - room.settings.fee : 0;
+  const unit = room.practice ? '練習pt' : 'pt';
+  const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString('ja-JP') + ' ' + unit;
+  const winners = room.seats.filter((p) => g.winners.includes(p.seat));
+  if (hidden)
+    return (
+      <button type="button" className={styles.resultReopen} onClick={() => setHidden(false)}>
+        結果をもう一度見る
+      </button>
+    );
+  return (
+    <div
+      className={styles.resultCard}
+      data-tone={!self ? 'neutral' : won ? 'win' : 'lose'}
+      data-delay={room.game === 'case-battle'}
+      role="status"
+    >
+      <div>
+        <small>{info[room.game].title} · 対戦終了</small>
+        <strong className={styles.resultTitle}>{!self ? '対戦終了' : split ? '山分け' : won ? '勝利！' : '敗北'}</strong>
+        {self && <b className={styles.resultNet}>{signed(net)}</b>}
+        {self && (
+          <span className={styles.resultMath}>
+            獲得 {self.award.toLocaleString('ja-JP')} − 参加費 {room.settings.fee.toLocaleString('ja-JP')}
+          </span>
+        )}
+        <span className={styles.resultWho}>
+          勝者：
+          {winners.map((p) => (p.seat === room.me ? 'あなた' : p.name) + '（' + p.award.toLocaleString('ja-JP') + ' ' + unit + '）').join('・')}
+        </span>
+        <span className={styles.resultActions}>
+          <button className={styles.primary} onClick={exit}>
+            新しい卓へ
+          </button>
+          <button type="button" onClick={() => setHidden(true)}>
+            卓を見る
+          </button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => void }) {
   const path = endpoint(game) + '/' + code;
   const [room, setRoom] = useState<TableSnapshot | null>(null);
@@ -624,6 +709,8 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
               </small>
             </div>
           )}
+          <OutcomeFlash room={r} />
+          {g && r.status === 'finished' && <ResultCard room={r} exit={exit} />}
           <div className={styles.overlay}>
             <PvpEventNotice room={r} fallback={info[game].rule} />
             <div className={styles.stageCaption}>
