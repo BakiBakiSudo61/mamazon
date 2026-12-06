@@ -163,36 +163,182 @@ function Entrance({ game, open }: { game: GameKey; open: (code: string) => void 
   );
 }
 
-function CaseResults({ room }: { room: TableSnapshot }) {
+const pipLayout: Record<number, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+/** 目の数を点で描くサイコロ */
+function Die({ value, small }: { value: number; small?: boolean }) {
+  return (
+    <span className={styles.die} data-small={small} role="img" aria-label={value + 'の目'}>
+      {Array.from({ length: 9 }, (_, i) => (
+        <i key={i} data-on={pipLayout[value]?.includes(i)} />
+      ))}
+    </span>
+  );
+}
+
+function CaseBoard({ room }: { room: TableSnapshot }) {
   const game = room.view!;
   const catalog = caseItemNames[room.settings.boxType];
+  const ranked = [...game.players].sort((x, y) => y.score - x.score);
+  const top = Math.max(1, ranked[0]?.score ?? 0);
   return (
-    <section className={styles.drops} aria-label="開封結果" aria-live="polite">
-      {game.players.map((player) => (
-        <div key={player.seat} data-rarity={player.drop?.rarity}>
-          <small>{room.seats.find((s) => s.seat === player.seat)?.name}</small>
-          {player.drop ? (
-            <div className={styles.reelWindow}>
-              <div key={game.round} className={styles.reel}>
-                {[0, 1, 2].map((i) => (
-                  <strong aria-hidden="true" key={i}>
-                    {catalog[(i + game.round + player.seat) % catalog.length]}
-                  </strong>
-                ))}
-                <strong>{player.drop.name}</strong>
-              </div>
-            </div>
-          ) : (
-            <strong>開封待ち</strong>
-          )}
-          <span>{player.drop ? money(player.drop.value) : '—'}</span>
-        </div>
-      ))}
+    <section className={styles.board} aria-label="開封結果">
+      <header className={styles.dockHead}>
+        <strong>
+          {boxNames[room.settings.boxType]} · {Math.min(game.round, room.settings.boxCount)} / {room.settings.boxCount}箱
+        </strong>
+        <span>合計がいちばん高い人が全額を獲得</span>
+      </header>
+      <ol>
+        {ranked.map((player, rank) => (
+          <li
+            key={player.seat}
+            data-me={player.seat === room.me}
+            data-lead={rank === 0 && player.score > 0}
+            data-rarity={player.drop?.rarity}
+          >
+            <span className={styles.rank}>{rank + 1}</span>
+            <span className={styles.boardName}>
+              {player.seat === room.me ? 'あなた' : room.seats.find((s) => s.seat === player.seat)?.name}
+            </span>
+            <span className={styles.reelWindow}>
+              {player.drop ? (
+                <span key={game.round} className={styles.reel}>
+                  {[0, 1, 2].map((i) => (
+                    <b aria-hidden="true" key={i}>
+                      {catalog[(i + game.round + player.seat) % catalog.length]}
+                    </b>
+                  ))}
+                  <b>{player.drop.name}</b>
+                </span>
+              ) : (
+                <b>開封待ち</b>
+              )}
+            </span>
+            <strong className={styles.boardScore}>{money(player.score)}</strong>
+            <span className={styles.bar} aria-hidden="true">
+              <i style={{ inlineSize: (player.score / top) * 100 + '%' }} />
+            </span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
 
-function MovePanel({
+function LiarsDock({ r, send, blocked }: { r: TableSnapshot; send: (m: GameMove) => void; blocked: boolean }) {
+  const g = r.view!;
+  const own = g.players.find((p) => p.seat === r.me);
+  const dice = own?.dice ?? [];
+  const mine = g.stage === 'turn' && g.turn === r.me;
+  const total = g.players.reduce((sum, p) => sum + p.diceCount, 0);
+  const bid = g.bid;
+  const minimum = (f: number) => (!bid ? 1 : f > bid.face ? bid.count : bid.count + 1);
+  // 最初は自分がいちばん多く持っている目を選んでおく
+  const best = [1, 2, 3, 4, 5, 6].reduce(
+    (pick, f) => (dice.filter((d) => d === f).length > dice.filter((d) => d === pick).length ? f : pick),
+    bid?.face ?? 1,
+  );
+  const [face, setFace] = useState(best);
+  const [count, setCount] = useState(Math.min(total, minimum(best)));
+  const legal = count >= minimum(face) && count <= total;
+  const have = dice.filter((d) => d === face).length;
+  const others = total - dice.length;
+  const turnName = r.seats.find((s) => s.seat === g.turn)?.name;
+  return (
+    <section className={styles.dock} aria-label="操作">
+      <div className={styles.dockRow}>
+        <div className={styles.hand}>
+          <small>あなたのダイス</small>
+          <span className={styles.dice}>
+            {dice.length ? dice.map((d, i) => <Die key={i} value={d} />) : <b>—</b>}
+          </span>
+        </div>
+        <div className={styles.bidNow}>
+          <small>現在の宣言</small>
+          {bid ? (
+            <span>
+              <Die value={bid.face} small /> が <b>{bid.count}</b> 個以上
+              <em>{bid.seat === r.me ? 'あなた' : r.seats.find((s) => s.seat === bid.seat)?.name}</em>
+            </span>
+          ) : (
+            <span>まだありません</span>
+          )}
+        </div>
+      </div>
+      {mine ? (
+        <div className={styles.bidder}>
+          <div className={styles.faces} role="radiogroup" aria-label="宣言する目">
+            {[1, 2, 3, 4, 5, 6].map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="radio"
+                aria-checked={face === f}
+                disabled={minimum(f) > total}
+                onClick={() => {
+                  setFace(f);
+                  setCount((c) => Math.min(total, Math.max(c, minimum(f))));
+                }}
+              >
+                <Die value={f} />
+              </button>
+            ))}
+          </div>
+          <div className={styles.stepper}>
+            <button
+              type="button"
+              aria-label="個数を減らす"
+              disabled={count <= minimum(face)}
+              onClick={() => setCount((c) => c - 1)}
+            >
+              −
+            </button>
+            <output aria-live="polite">
+              <b>{count}</b>個以上
+            </output>
+            <button
+              type="button"
+              aria-label="個数を増やす"
+              disabled={count >= total}
+              onClick={() => setCount((c) => c + 1)}
+            >
+              ＋
+            </button>
+          </div>
+          <p className={styles.odds}>
+            自分の{face}: {have}個 · ほかの人のダイス {others}個（平均 {(others / 6).toFixed(1)}個が{face}）
+          </p>
+          <div className={styles.verbs}>
+            <button
+              className={styles.primary}
+              disabled={blocked || !legal}
+              onClick={() => send({ action: 'bid', face, count })}
+            >
+              「{face}が{count}個以上」と宣言
+            </button>
+            <button className={styles.danger} disabled={blocked || !bid} onClick={() => send({ action: 'doubt' })}>
+              ダウト
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className={styles.waitNote}>
+          {g.stage === 'turn' && turnName ? turnName + 'が考えています…' : '次のラウンドを準備しています…'}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function BuckshotDock({
   r,
   send,
   target,
@@ -206,93 +352,66 @@ function MovePanel({
   blocked: boolean;
 }) {
   const g = r.view!;
-  const [face, setFace] = useState(g.bid?.face ?? 1);
-  const [count, setCount] = useState(g.bid?.count ?? 1);
   const own = g.players.find((p) => p.seat === r.me);
   const mine = g.stage === 'turn' && g.turn === r.me;
-  if (r.game === 'liars-dice') {
-    const total = g.players.reduce((sum, p) => sum + p.diceCount, 0);
-    const legal = !g.bid || count > g.bid.count || (count === g.bid.count && face > g.bid.face);
-    return (
-      <section className={styles.console}>
-        <div className={styles.hud}>
-          <span>
-            あなたの出目 <b>{own?.dice?.join(' · ') || '—'}</b>
-          </span>
-          <span>
-            現在の宣言 <b>{g.bid ? g.bid.face + 'の目が' + g.bid.count + '個以上' : 'まだありません'}</b>
-          </span>
-        </div>
-        {mine && (
-          <div className={styles.actions}>
-            <label>
-              出目
-              <select value={face} onChange={(e) => setFace(+e.target.value)}>
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              個数
-              <select value={count} onChange={(e) => setCount(+e.target.value)}>
-                {Array.from({ length: total }, (_, i) => (
-                  <option key={i}>{i + 1}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              className={styles.primary}
-              disabled={blocked || !legal}
-              onClick={() => send({ action: 'bid', face, count })}
-            >
-              宣言する
-            </button>
-            <button disabled={blocked || !g.bid} onClick={() => send({ action: 'doubt' })}>
-              ダウト
-            </button>
-          </div>
-        )}
-      </section>
-    );
-  }
   const alive = g.players.filter((p) => p.life > 0);
+  const name = (seat: number) => (seat === r.me ? '自分' : r.seats.find((s) => s.seat === seat)?.name ?? '');
+  const turnName = r.seats.find((s) => s.seat === g.turn)?.name;
   return (
-    <section className={styles.console}>
-      <div className={styles.hud}>
+    <section className={styles.dock} aria-label="操作">
+      <div className={styles.chips}>
         <span>
-          進行方向 <b>{g.direction > 0 ? '時計回り' : '反時計回り'}</b>
+          ライフ
+          <b className={styles.myLives} aria-label={'ライフ ' + (own?.life ?? 0)}>
+            {[0, 1, 2].map((i) => (
+              <i key={i} data-on={i < (own?.life ?? 0)} />
+            ))}
+          </b>
+        </span>
+        <span>
+          進行 <b>{g.direction > 0 ? '↻ 時計回り' : '↺ 反時計回り'}</b>
         </span>
         {g.peek !== null && (
-          <span>
+          <span data-tone={g.peek ? 'live' : 'blank'}>
             次の弾 <b>{g.peek ? '実弾' : '空弾'}</b>
           </span>
         )}
-        {g.boosted && <span>増幅中</span>}
+        {g.boosted && (
+          <span data-tone="live">
+            <b>増幅中 · 実弾2ダメージ</b>
+          </span>
+        )}
       </div>
-      {mine && (
+      {mine ? (
         <>
-          <div className={styles.actions}>
-            <label>
-              対象
-              <select value={target} onChange={(e) => setTarget(+e.target.value)}>
-                {alive.map((p) => (
-                  <option key={p.seat} value={p.seat}>
-                    {r.seats.find((s) => s.seat === p.seat)?.name}
-                    {p.seat === r.me ? '（自分）' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              className={styles.primary}
-              disabled={blocked}
-              onClick={() => send({ action: 'pulse', target })}
-            >
-              選んだ席に発射
-            </button>
+          <div className={styles.targets} role="radiogroup" aria-label="撃つ相手">
+            {alive.map((p) => (
+              <button
+                key={p.seat}
+                type="button"
+                role="radio"
+                aria-checked={target === p.seat}
+                onClick={() => setTarget(p.seat)}
+              >
+                <span>{name(p.seat)}</span>
+                <small>
+                  {seatAnimals[p.seat]} · ライフ{p.life}
+                </small>
+              </button>
+            ))}
           </div>
+          <button
+            className={`${styles.primary} ${styles.fire}`}
+            disabled={blocked}
+            onClick={() => send({ action: 'pulse', target })}
+          >
+            {target === r.me ? '自分を撃つ（空弾ならもう一度）' : name(target) + 'を撃つ'}
+          </button>
         </>
+      ) : (
+        <p className={styles.waitNote}>
+          {g.stage === 'turn' && turnName ? turnName + 'が狙いを定めています…' : '次の装填を待っています…'}
+        </p>
       )}
       {!!own?.items?.length && (
         <div className={styles.items} role="group" aria-label="自分の道具">
@@ -300,6 +419,7 @@ function MovePanel({
             <button
               key={i}
               data-item={item}
+              title={itemEffects[item]}
               disabled={
                 blocked ||
                 !mine ||
@@ -313,7 +433,7 @@ function MovePanel({
               <ItemPortrait item={item} />
               <span className={styles.itemCopy}>
                 <b>{itemNames[item]}</b>
-                <small>{itemEffects[item]}</small>
+                <small>{item === 'jammer' && mine && target !== r.me ? name(target) + 'の次の手番を飛ばす' : itemEffects[item]}</small>
               </span>
             </button>
           ))}
@@ -441,6 +561,25 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
   const showingAmmo = game === 'buckshot' && !!g?.charges && serverNow < (g.ammoVisibleUntil ?? 0);
   const waitingToAct = game === 'buckshot' && serverNow < (g?.actionAvailableAt ?? 0);
   const sec = Math.max(0, Math.ceil(((g?.dueAt ?? 0) - now - offset) / 1000));
+  const myTurn = g?.stage === 'turn' && g.turn === r.me && r.status === 'playing';
+  const turnText =
+    r.status !== 'playing'
+      ? ''
+      : showingAmmo
+        ? '装填を確認'
+        : waitingToAct
+          ? '次の操作まで'
+          : g?.stage === 'turn' && g.turn != null
+            ? myTurn
+              ? 'あなたの番'
+              : r.seats.find((s) => s.seat === g.turn)?.name + 'の番'
+            : g?.stage === 'reveal'
+              ? '次のラウンドまで'
+              : '次の公開まで';
+  const left = waitingToAct ? Math.ceil(((g?.actionAvailableAt ?? 0) - serverNow) / 1000) : sec;
+  const prize =
+    g &&
+    (game === 'case-battle' ? g.players.reduce((sum, p) => sum + p.score, 0) : r.settings.fee * r.seats.length);
   return (
     <>
       <header className={styles.title}>
@@ -448,210 +587,179 @@ function Table({ game, code, exit }: { game: GameKey; code: string; exit: () => 
           <small>{info[game].english}</small>
           <h2>{info[game].title}</h2>
         </div>
-        <span>{r.practice ? 'Bot練習' : money(r.settings.fee) + ' / 人'}</span>
+        <span>
+          {g ? (r.practice ? '練習賞金 ' : '賞金 ') + money(prize ?? 0) : r.practice ? 'Bot練習' : money(r.settings.fee) + ' / 人'}
+          {!r.practice && balance != null && <small>残高 {money(Number(balance))}</small>}
+        </span>
       </header>
-      <div className={styles.stage}>
-        <Suspense fallback={<div className={styles.poster} />}>
-          <Stage
-            showingAmmo={showingAmmo}
-            serverClockOffset={offset}
-            game={game}
-            view={g}
-            seats={r.settings.capacity}
-            roster={r.seats}
-            mySeat={r.me}
-            target={chosen}
-          />
-        </Suspense>
-        {showingAmmo && g?.charges && (
-          <div className={styles.shellHud} role="status">
-            <strong>ラウンド {g.round} · 装填内容</strong>
-            <span aria-hidden="true">
-              {Array.from({ length: g.charges.live }, (_, i) => (
-                <i key={'l' + i} data-live="true" />
-              ))}
-              {Array.from({ length: g.charges.blank }, (_, i) => (
-                <i key={'b' + i} />
-              ))}
-            </span>
-            <small>
-              実弾 {g.charges.live}発 ／ 空弾 {g.charges.blank}発
-            </small>
-          </div>
-        )}
-        {game === 'buckshot' && g?.event.kind === 'pulse' && (
-          <div className={styles.shellHud} role="status">
-            <strong>
-              {r.seats.find((p) => p.seat === g.event.target)?.name} ·{' '}
-              {g.event.live ? '実弾 −' + g.event.damage + 'ライフ' : '空弾 · ダメージなし'}
-            </strong>
-          </div>
-        )}
-        <div className={styles.stageCaption}>
-          <strong>
-            {r.status === 'waiting'
-              ? '参加者を待っています'
-              : r.status === 'finished'
-                ? '対戦終了'
-                : g
-                  ? g.round
-                    ? 'ラウンド ' + g.round
-                    : '開封待ち'
-                  : r.status === 'reserving'
-                    ? '参加費を確保中…'
-                    : '精算中…'}
-          </strong>
-          {r.status === 'playing' && (
-            <span>
-              {showingAmmo
-                ? '装填中'
-                : waitingToAct
-                  ? '次の操作まで'
-                  : g?.stage === 'turn' && g.turn != null
-                    ? g.turn === r.me
-                      ? 'あなたの手番'
-                      : r.seats.find((s) => s.seat === g.turn)?.name + 'の手番'
-                    : g?.stage === 'reveal'
-                      ? '次のラウンドまで'
-                      : '次の公開まで'}{' '}
-              · {waitingToAct ? Math.ceil(((g?.actionAvailableAt ?? 0) - serverNow) / 1000) : sec}秒
-            </span>
-          )}
-        </div>
-      </div>
-      <PvpEventNotice room={r} fallback={info[game].rule} />
-      <div className={styles.seats}>
-        {r.seats.map((p) => {
-          const player = g?.players.find((s) => s.seat === p.seat);
-          return (
-            <div
-              key={p.seat}
-              data-current={g?.stage === 'turn' && g.turn === p.seat}
-              data-winner={g?.stage === 'finished' && g.winners.includes(p.seat)}
-            >
-              <small>
-                席 {p.seat + 1} · {seatAnimals[p.seat]} {p.seat === r.host ? '· ホスト' : ''}
-              </small>
-              <strong>
-                {p.name}
-                {p.seat === r.me ? '（あなた）' : ''}
-              </strong>
-              <span>
-                {r.status === 'waiting'
-                  ? p.ready
-                    ? '準備完了'
-                    : '待機中'
-                  : game === 'case-battle'
-                    ? money(player?.score ?? 0)
-                    : game === 'liars-dice'
-                      ? 'ダイス ' + (player?.diceCount ?? 0) + '個'
-                      : player?.life === 0
-                        ? '墓標 · 脱落'
-                        : 'ライフ ' + (player?.life ?? 0)}
+      <div className={styles.arena} data-my-turn={myTurn}>
+        <div className={styles.stage}>
+          <Suspense fallback={<div className={styles.poster} />}>
+            <Stage
+              showingAmmo={showingAmmo}
+              serverClockOffset={offset}
+              game={game}
+              view={g}
+              seats={r.settings.capacity}
+              roster={r.seats}
+              mySeat={r.me}
+              target={chosen}
+              waiting={r.status === 'waiting'}
+              onTarget={game === 'buckshot' && myTurn && !waitingToAct ? setTarget : undefined}
+            />
+          </Suspense>
+          {showingAmmo && g?.charges && (
+            <div className={styles.shellHud} role="status">
+              <strong>ラウンド {g.round} · 装填内容を覚えよう</strong>
+              <span aria-hidden="true">
+                {Array.from({ length: g.charges.live }, (_, i) => (
+                  <i key={'l' + i} data-live="true" />
+                ))}
+                {Array.from({ length: g.charges.blank }, (_, i) => (
+                  <i key={'b' + i} />
+                ))}
               </span>
-              {game === 'buckshot' && player?.skipped && player.life > 0 && (
-                <b className={styles.jammed}>次の手番スキップ</b>
-              )}
-              {game === 'liars-dice' && (g?.stage === 'reveal' || g?.stage === 'finished') && (
-                <b>{player?.dice?.join(' · ')}</b>
+              <small>
+                実弾 {g.charges.live}発 ／ 空弾 {g.charges.blank}発
+              </small>
+            </div>
+          )}
+          <div className={styles.overlay}>
+            <PvpEventNotice room={r} fallback={info[game].rule} />
+            <div className={styles.stageCaption}>
+              <strong>
+                {r.status === 'waiting'
+                  ? '参加者を待っています'
+                  : r.status === 'finished'
+                    ? '対戦終了'
+                    : g
+                      ? g.round
+                        ? 'ラウンド ' + g.round
+                        : '開封待ち'
+                      : r.status === 'reserving'
+                        ? '参加費を確保中…'
+                        : '精算中…'}
+              </strong>
+              {turnText && (
+                <span className={styles.turn} data-mine={myTurn} data-urgent={left <= 5}>
+                  {turnText}
+                  <b>{left}秒</b>
+                </span>
               )}
             </div>
-          );
-        })}
+          </div>
+        </div>
+        {g && game === 'case-battle' && r.status !== 'waiting' && <CaseBoard room={r} />}
+        {g && game === 'liars-dice' && r.status === 'playing' && (
+          <LiarsDock
+            key={g.round + '-' + g.event.id}
+            r={r}
+            send={(move) => void action('move', { move })}
+            blocked={busy || waitingToAct}
+          />
+        )}
+        {g && game === 'buckshot' && r.status === 'playing' && (
+          <BuckshotDock
+            r={r}
+            send={(move) => void action('move', { move })}
+            blocked={busy || waitingToAct}
+            target={chosen}
+            setTarget={setTarget}
+          />
+        )}
+        {g && r.status === 'finished' && (
+          <section className={styles.result}>
+            <h3>
+              {g.winners.includes(r.me) ? 'あなたの勝ち！ · ' : ''}
+              {g.winners.map((n) => r.seats.find((p) => p.seat === n)?.name).join('・')} の勝利
+            </h3>
+            {r.seats
+              .filter((p) => g.winners.includes(p.seat))
+              .map((p) => (
+                <p key={p.seat}>
+                  {p.name} · {r.practice ? '練習ポイント' : '払い戻し'} {money(p.award)}
+                </p>
+              ))}
+            <button className={styles.primary} onClick={exit}>
+              新しい卓へ
+            </button>
+          </section>
+        )}
       </div>
       {r.status === 'waiting' && (
-        <section className={styles.console}>
-          <div className={styles.hud}>
-            <span>
-              招待コード <b>{code}</b>
-            </span>
-            <button
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(location.href);
-                  setCopied(true);
-                } catch {
-                  setError('上の招待コードを友達に共有してください。');
-                }
-              }}
-            >
-              <Copy size={15} />
-              {copied ? 'コピー済み' : '招待リンク'}
-            </button>
-          </div>
-          <p>
-            {r.practice
-              ? '練習卓です。参加費と賞金は練習ポイントです。'
-              : '全員の準備完了と同時に参加費を確保します。'}{' '}
-            {game === 'case-battle' && boxNames[r.settings.boxType] + ' × ' + r.settings.boxCount + '箱'} ·
-            残高 {money(Number(balance ?? 0))}
-          </p>
-          <div className={styles.actions}>
-            {!self ? (
-              <button
-                className={styles.primary}
-                disabled={busy || r.seats.length >= r.settings.capacity}
-                onClick={() => action('join')}
-              >
-                この卓に参加
-              </button>
-            ) : (
-              <>
-                <button className={styles.primary} disabled={busy} onClick={() => action('ready')}>
-                  <Check size={16} />
-                  {self.ready
-                    ? '準備を解除'
-                    : r.practice
-                      ? '練習の準備完了'
-                      : money(r.settings.fee) + 'で準備完了'}
-                </button>
-                {r.me === r.host && r.seats.length < r.settings.capacity && (
-                  <button disabled={busy} onClick={() => action('bots')}>
-                    <Bot size={16} /> 空席をBotで補充
-                  </button>
-                )}
-                <button disabled={busy} onClick={() => action('leave')}>
-                  退室
-                </button>
-              </>
-            )}
-          </div>
-        </section>
-      )}
-      {g && (
-        <p className={styles.prize}>
-          {r.practice ? '練習賞金' : '賞金'} ·{' '}
-          {money(
-            game === 'case-battle'
-              ? g.players.reduce((sum, p) => sum + p.score, 0)
-              : r.settings.fee * r.seats.length,
-          )}
-          {!r.practice && balance != null && <small>残高 {money(Number(balance))}</small>}
-        </p>
-      )}
-      {g && game === 'case-battle' && <CaseResults room={r} />}
-      {g && game !== 'case-battle' && r.status === 'playing' && (
-        <MovePanel
-          key={g.round + '-' + g.event.id}
-          r={r}
-          send={(move) => void action('move', { move })}
-          blocked={busy || waitingToAct}
-          target={chosen}
-          setTarget={setTarget}
-        />
-      )}
-      {g && r.status === 'finished' && (
-        <section className={styles.result}>
-          <h3>{g?.winners.map((n) => r.seats.find((p) => p.seat === n)?.name).join('・')} の勝利</h3>
-          {r.seats
-            .filter((p) => g?.winners.includes(p.seat))
-            .map((p) => (
-              <p key={p.seat}>
-                {p.name} · {r.practice ? '練習ポイント' : '払い戻し'} {money(p.award)}
-              </p>
+        <>
+          <div className={styles.seats}>
+            {r.seats.map((p) => (
+              <div key={p.seat} data-ready={p.ready}>
+                <small>
+                  席 {p.seat + 1} · {seatAnimals[p.seat]} {p.seat === r.host ? '· ホスト' : ''}
+                </small>
+                <strong>
+                  {p.name}
+                  {p.seat === r.me ? '（あなた）' : ''}
+                </strong>
+                <span>{p.ready ? '準備完了' : '待機中'}</span>
+              </div>
             ))}
-          <button onClick={exit}>新しい卓へ</button>
-        </section>
+          </div>
+          <section className={styles.console}>
+            <div className={styles.hud}>
+              <span>
+                招待コード <b>{code}</b>
+              </span>
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(location.href);
+                    setCopied(true);
+                  } catch {
+                    setError('上の招待コードを友達に共有してください。');
+                  }
+                }}
+              >
+                <Copy size={15} />
+                {copied ? 'コピー済み' : '招待リンク'}
+              </button>
+            </div>
+            <p>
+              {r.practice
+                ? '練習卓です。参加費と賞金は練習ポイントです。'
+                : '全員の準備完了と同時に参加費を確保します。'}{' '}
+              {game === 'case-battle' && boxNames[r.settings.boxType] + ' × ' + r.settings.boxCount + '箱'} ·
+              残高 {money(Number(balance ?? 0))}
+            </p>
+            <div className={styles.actions}>
+              {!self ? (
+                <button
+                  className={styles.primary}
+                  disabled={busy || r.seats.length >= r.settings.capacity}
+                  onClick={() => action('join')}
+                >
+                  この卓に参加
+                </button>
+              ) : (
+                <>
+                  <button className={styles.primary} disabled={busy} onClick={() => action('ready')}>
+                    <Check size={16} />
+                    {self.ready
+                      ? '準備を解除'
+                      : r.practice
+                        ? '練習の準備完了'
+                        : money(r.settings.fee) + 'で準備完了'}
+                  </button>
+                  {r.me === r.host && r.seats.length < r.settings.capacity && (
+                    <button disabled={busy} onClick={() => action('bots')}>
+                      <Bot size={16} /> 空席をBotで補充
+                    </button>
+                  )}
+                  <button disabled={busy} onClick={() => action('leave')}>
+                    退室
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        </>
       )}
       {!self && r.status !== 'waiting' && (
         <p>

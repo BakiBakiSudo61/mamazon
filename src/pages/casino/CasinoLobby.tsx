@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { PackageOpen, Radio, Gem, Rocket, ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Coins, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { boostedGame, boostLabel } from '../../../shared/dailyBoost';
+import { DailyBoostBanner } from './DailyBoost';
+import { boostPaths, useBoostClock } from './dailyBoostClient';
 import styles from './CasinoLobby.module.css';
 
 interface Game {
@@ -9,6 +12,8 @@ interface Game {
   name: string;
   description: string;
   note?: string;
+  /** 一時的に遊べないときの案内 */
+  closed?: string;
 }
 
 const online: Game[] = [
@@ -30,14 +35,27 @@ const solo: Game[] = [
   { to: 'slots', icon: Dices, name: 'スロット', description: '5台から選択。電脳ハッキングや、残高を丸ごと賭けるハイリスク台も。' },
   { to: 'roulette', icon: CircleDot, name: 'ルーレット', description: '赤・黒・番号を予想する。', note: '最大 ×36' },
   { to: 'blackjack', icon: Spade, name: 'ブラックジャック', description: 'ディーラーより21に近づける。', note: 'BJ ×2.5' },
-  { to: 'horseracing', icon: Flag, name: '競馬', description: '単勝・馬連・三連単に挑戦。' },
+  { to: 'horseracing', icon: Flag, name: '競馬', description: '単勝・馬連・三連単に挑戦。', closed: 'リニューアル準備中のため、一時休止しています' },
   { to: 'lottery', icon: Ticket, name: 'ロト6', description: '6つの数字を選ぶ。毎日12時抽選。', note: '最大 ×100万' },
 ];
 
-function GameLink({ game, singlePlayer }: { game: Game; singlePlayer?: boolean }) {
+function GameLink({ game, singlePlayer, boosted }: { game: Game; singlePlayer?: boolean; boosted?: boolean }) {
   const Icon = game.icon;
+  if (game.closed) {
+    return (
+      <div data-game={game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''} ${styles.closed}`} aria-disabled="true">
+        <span className={styles.icon}><Icon size={23} strokeWidth={1.65} aria-hidden="true" /></span>
+        <div className={styles.body}>
+          <h3>{game.name}</h3>
+          <p>{game.description}</p>
+          <span className={styles.closedNote}>{game.closed}</span>
+        </div>
+      </div>
+    );
+  }
   return (
-    <Link to={`/finance/casino/${game.to}`} data-game={game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''}`}>
+    <Link to={`/finance/casino/${game.to}`} data-game={game.to} className={`${styles.card} ${singlePlayer ? styles.soloCard : ''} ${boosted ? styles.boosted : ''}`}>
+      {boosted && <span className={styles.boostBadge}>本日 {boostLabel}</span>}
       <span className={styles.icon}><Icon size={23} strokeWidth={1.65} aria-hidden="true" /></span>
       <div className={styles.body}>
         <h3>{game.name}</h3>
@@ -50,8 +68,11 @@ function GameLink({ game, singlePlayer }: { game: Game; singlePlayer?: boolean }
 }
 
 export function CasinoLobby() {
+  const now = useBoostClock();
+  const boostTo = boostPaths[boostedGame(now).key].replace('/finance/casino/', '');
   return (
     <div className={styles.lobby}>
+      <DailyBoostBanner now={now} />
       <section className={styles.hero} aria-labelledby="casino-hero">
         <div className={styles.art} aria-hidden="true" />
         <div className={styles.heroContent}>
@@ -77,7 +98,7 @@ export function CasinoLobby() {
           <h2 id="casino-solo-title">ひとりで遊ぶ</h2>
           <p>ファイナンス残高・ゲーム専用通貨</p>
         </div>
-        <div className={`${styles.grid} ${styles.soloGrid}`}>{solo.map((game) => <GameLink key={game.to} game={game} singlePlayer />)}</div>
+        <div className={`${styles.grid} ${styles.soloGrid}`}>{solo.map((game) => <GameLink key={game.to} game={game} singlePlayer boosted={game.to === boostTo} />)}</div>
         <p className={styles.footnote}>ゲームには架空のポイントを使用します。ファイナンス残高を直接使うゲームでは勝ち分に累進課税がかかる場合があります。</p>
       </section>
     </div>

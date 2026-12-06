@@ -1,4 +1,4 @@
-import { Dices, Gem, PackageOpen, ScanLine } from 'lucide-react';
+import { Crosshair, Dices, Gem, PackageOpen, ScanLine } from 'lucide-react';
 import type { TableSnapshot } from '../../../shared/pvpRoom';
 import { itemNames, type GameView, type ItemKey } from '../../../shared/pvpTables';
 import styles from './PvpTables.module.css';
@@ -41,10 +41,28 @@ export function PvpEventNotice({ room, fallback }: { room: TableSnapshot; fallba
   const name = (seat: number | undefined) => room.seats.find((p) => p.seat === seat)?.name ?? 'プレイヤー';
   const event = g?.event;
   if (g && event && !room.notice) {
+    if (event.kind === 'pulse') {
+      const self = event.actor === event.target;
+      return (
+        <div className={styles.notice} data-tone={event.live ? 'live' : 'blank'} key={event.id} role="status">
+          <Crosshair aria-hidden="true" />
+          <div>
+            <small>
+              {name(event.actor)} → {self ? '自分' : name(event.target)}
+            </small>
+            <strong>
+              {event.live
+                ? '実弾！ ' + name(event.target) + 'のライフ −' + (event.damage ?? 1)
+                : '空弾 · ' + (self ? '続けて行動できます' : 'ダメージなし')}
+            </strong>
+          </div>
+        </div>
+      );
+    }
     if (event.kind === 'item' && event.item) {
       const item = event.item;
       return (
-        <div className={styles.notice} data-item={item} key={event.id} role="status">
+        <div className={`${styles.notice} ${styles.itemNotice}`} data-item={item} key={event.id} role="status">
           <ItemPortrait item={item} />
           <div>
             <small>

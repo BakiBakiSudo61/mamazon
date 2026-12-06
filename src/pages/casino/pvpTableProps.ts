@@ -1,5 +1,6 @@
 import { ammoPreviewDuration, caseItemNames } from '../../../shared/pvpTables';
 import * as T from 'three';
+import { createShotFx } from './pvpShotFx';
 import type { TableSeat } from '../../../shared/pvpRoom';
 import type { GameView } from '../../../shared/pvpTables';
 import { mesh, metal, ring, seatAngle } from './pvpTabletop';
@@ -172,6 +173,28 @@ export function crate(group: T.Group, trim: T.Material, dark: T.Material) {
   group.add(sparks);
   const sparkGeo = new T.OctahedronGeometry(0.032);
   for (let i = 0; i < 15; i++) mesh(sparks, sparkGeo, sparkMaterial);
+  // レア度の光。箱の中が先に光り（溜め）、ふたが開くと光の柱が立ち（見せ場）、細くなって消える（余韻）
+  const glowMaterial = new T.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+  });
+  const innerGlow = new T.Mesh(new T.PlaneGeometry(2, 1.3), glowMaterial);
+  innerGlow.rotation.x = -Math.PI / 2;
+  innerGlow.position.set(0, 0.4, 0);
+  group.add(innerGlow);
+  const pillarMaterial = glowMaterial.clone();
+  pillarMaterial.side = T.DoubleSide;
+  const pillarGeo = new T.CylinderGeometry(0.55, 0.85, 1, 24, 1, true);
+  pillarGeo.translate(0, 0.5, 0);
+  const pillar = new T.Mesh(pillarGeo, pillarMaterial);
+  pillar.position.set(0, 0.4, 0);
+  group.add(pillar);
+  const chestLight = new T.PointLight('#ffc35b', 0, 6, 2);
+  chestLight.position.set(0, 1.4, 0.3);
+  group.add(chestLight);
+  const glowStrength = { common: 0.18, rare: 0.45, epic: 0.7, legendary: 1 };
   group.rotation.y = -0.32;
   return (view: GameView | null, t: number, reduced: boolean, mySeat: number) => {
     const preview = !view;
@@ -189,6 +212,23 @@ export function crate(group: T.Group, trim: T.Material, dark: T.Material) {
     sparkMaterial.color.set(drop ? rarityColors[drop.rarity] : '#ffbc52');
     sparkMaterial.emissive.copy(sparkMaterial.color).multiplyScalar(0.55);
     gemMaterial.emissive.copy(gemMaterial.color).multiplyScalar(0.27);
+    const power = drop && !preview && view?.event.kind === 'open' ? glowStrength[drop.rarity] : 0;
+    const tint = drop ? rarityColors[drop.rarity] : '#ffbc52';
+    glowMaterial.color.set(tint);
+    pillarMaterial.color.set(tint);
+    chestLight.color.set(tint);
+    const time = reduced ? 0.7 : t;
+    const build = T.MathUtils.smoothstep(time, 0, 0.45);
+    const fade = 1 - T.MathUtils.smoothstep(time, 1.6, 2.6);
+    innerGlow.visible = power > 0 && time < 2.6;
+    glowMaterial.opacity = power * build * fade * 0.85;
+    // 光の柱はレア以上だけ。レジェンドほど高く太い
+    const rise = T.MathUtils.smoothstep(time, 0.35, 0.75);
+    pillar.visible = power >= 0.45 && rise > 0 && time < 2.6;
+    pillar.scale.set(0.6 + power * 0.5 - (1 - fade) * 0.4, 0.2 + rise * (1.6 + power * 3), 0.6 + power * 0.5 - (1 - fade) * 0.4);
+    pillar.rotation.y = reduced ? 0 : time * 0.8;
+    pillarMaterial.opacity = power * rise * fade * 0.3;
+    chestLight.intensity = reduced ? 0 : power >= 0.7 ? 14 * power * build * fade * (0.85 + 0.15 * Math.sin(time * 18)) : 0;
     sparks.visible = opened && !preview && !reduced && t < 1.4;
     if (sparks.visible)
       sparks.children.forEach((spark, i) => {
@@ -425,7 +465,9 @@ export function tableShotgun(parent: T.Group) {
   const shellShape = new T.CylinderGeometry(0.043, 0.043, 0.16, 12);
   const finish = metal('#d4a457', 0.55, 0.32);
   const rounds = Array.from({ length: 8 }, () => mesh(shells, shellShape, finish));
-  const facing = new T.Vector3();
+  const facing = new T.Vector3(),
+    muzzle = new T.Vector3();
+  const shotFx = createShotFx(parent);
   return (
     view: GameView | null,
     t: number,
@@ -465,7 +507,10 @@ export function tableShotgun(parent: T.Group) {
       });
       if (!reduced) gun.rotation.z += 0.055 * Math.sin(progress * total * Math.PI * 2);
     }
-    if (!aimed || actor == null || victim == null || victim < 0) return;
+    if (!aimed || actor == null || victim == null || victim < 0) {
+      shotFx(false, false, muzzle, dest, t, reduced);
+      return;
+    }
     const a = seatAngle(actor, count, viewer),
       b = seatAngle(victim, count, viewer);
     source.set(Math.sin(a) * 1.59, 0.42, -Math.cos(a) * 1.59);
@@ -480,5 +525,8 @@ export function tableShotgun(parent: T.Group) {
       flash.visible = !!view?.event.live && t > 0.12 && t < 0.34;
       flash.scale.setScalar(0.6 + recoil);
     }
+    gun.updateMatrix();
+    muzzle.copy(flash.position).applyMatrix4(gun.matrix);
+    shotFx(shot, !!view?.event.live, muzzle, dest, t, reduced);
   };
 }

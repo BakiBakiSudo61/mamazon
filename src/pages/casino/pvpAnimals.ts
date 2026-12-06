@@ -636,16 +636,35 @@ function arm(seat: number, side: number) {
   return a;
 }
 
+/** その席がいま見せる動き。イベントの直後だけ使い、終わると active / idle に戻る */
+export type AnimalCue =
+  | 'idle'
+  | 'bid'
+  | 'doubt'
+  | 'doubted'
+  | 'aim'
+  | 'shot'
+  | 'spared'
+  | 'item'
+  | 'open'
+  | 'win'
+  | 'lose';
+
 export interface AnimalPose {
   time: number;
+  /** イベント発生からの秒数 */
   elapsed: number;
   active: boolean;
-  acted: boolean;
-  hit: boolean;
-  winner: boolean;
+  cue: AnimalCue;
+  /** ケース開封の結果。open のときだけ使う */
+  rarity?: 'common' | 'rare' | 'epic' | 'legendary';
   out: boolean;
   reduced: boolean;
 }
+
+const smooth = (t: number, a: number, b: number) => T.MathUtils.smoothstep(t, a, b);
+/** a で立ち上がり b から c にかけて戻る山形 */
+const bump = (t: number, a: number, b: number, c: number) => smooth(t, 0, a) * (1 - smooth(t, b, c));
 
 export function createAnimal(seat: number) {
   const c = cast[seat],
@@ -670,24 +689,152 @@ export function createAnimal(seat: number) {
     torso.add(limb);
     return limb;
   });
+  const sides = [-1, 1];
+  // 利き手。席ごとに変えて、全員が同じ動きに見えないようにする
+  const main = seat % 2;
+  let last = -1;
   return {
     root,
-    pose({ time, elapsed, active, acted, hit, winner, out, reduced }: AnimalPose) {
+    pose({ time, elapsed: e, active, cue, rarity, out, reduced }: AnimalPose) {
       const phase = seat * 1.91;
-      const idle = reduced || out ? 0 : Math.sin(time * 1.17 + phase);
-      const accent = reduced || elapsed < 0 || elapsed > 1.15 ? 0 : Math.sin((Math.PI * elapsed) / 1.15) ** 2;
-      torso.position.y = out ? -0.12 : idle * 0.009;
-      torso.rotation.x = out ? -0.125 : active ? 0.045 : 0;
-      head.rotation.y = (active ? 0 : Math.sin(phase) * 0.09) + idle * 0.035;
-      head.rotation.x =
-        (out ? 0.25 : active ? -0.045 : 0.012) + (hit ? -accent * 0.25 : acted ? accent * 0.14 : 0);
-      head.rotation.z = Math.sin(phase) * 0.035 + (hit ? accent * 0.13 : 0);
-      arms.forEach((arm, i) => {
-        const gestures = winner ? 0.26 : active ? 0.1 : 0;
-        arm.rotation.x = out
-          ? 0.15
-          : -gestures - idle * 0.008 - (acted && i === seat % 2 ? accent * 0.52 : 0);
-        arm.rotation.z = winner ? (i ? 1 : -1) * 0.18 : 0;
+      const live = !reduced && !out;
+      const idle = live ? Math.sin(time * 1.17 + phase) : 0;
+      const breathe = live ? Math.sin(time * 2.1 + phase) : 0;
+      // 目標の姿勢。最後に前フレームから滑らかに寄せる
+      let lean = 0,
+        lift = idle * 0.01 + breathe * 0.006,
+        headX = 0.012,
+        headY = Math.sin(phase) * 0.09 + idle * 0.04,
+        headZ = Math.sin(phase) * 0.035;
+      const armX = [-idle * 0.008, idle * 0.008],
+        armZ = [0, 0];
+      const ev = reduced ? 0.9 : e;
+      // 見回し。数秒おきに少しだけ横を見る
+      if (live && !active) headY += Math.sin(time * 0.37 + phase * 2) ** 9 * 0.32;
+      if (out) {
+        lean = -0.13;
+        lift = -0.12;
+        headX = 0.3;
+        armX[0] = armX[1] = 0.15;
+      } else if (cue === 'win') {
+        const wave = live ? Math.sin(time * 5.2 + phase) : 0;
+        lift = 0.04 + Math.abs(Math.sin(time * 5.2)) * (live ? 0.05 : 0);
+        headX = -0.2;
+        headY = live ? Math.sin(time * 2.6) * 0.15 : 0;
+        armX[0] = -2.3 - wave * 0.25;
+        armX[1] = -2.3 + wave * 0.25;
+        armZ[0] = -0.32;
+        armZ[1] = 0.32;
+      } else if (cue === 'lose') {
+        lean = 0.16;
+        lift = -0.04;
+        headX = 0.36;
+        headY = 0;
+        armX[0] = armX[1] = 0.08;
+      } else if (cue === 'bid' && ev < 1.4) {
+        // 手を上げてから卓をたたき、うなずく
+        const up = smooth(ev, 0, 0.3) * (1 - smooth(ev, 0.32, 0.42));
+        const slam = smooth(ev, 0.34, 0.42) * (1 - smooth(ev, 0.8, 1.3));
+        armX[main] = -1.05 * up + 0.12 * slam;
+        lean = 0.1 * slam;
+        headX = 0.012 + 0.2 * slam * Math.abs(Math.sin(ev * 9));
+        lift = -0.02 * slam;
+      } else if (cue === 'doubt' && ev < 2.1) {
+        // 宣言した席を指さす
+        const point = bump(ev, 0.22, 1.6, 2.1);
+        armX[main] = -0.72 * point;
+        armZ[main] = -sides[main] * 0.3 * point;
+        lean = 0.14 * point;
+        headX = -0.08 * point;
+        headY = 0;
+      } else if (cue === 'doubted' && ev < 2.2) {
+        // のけぞってから首を振る
+        const jolt = bump(ev, 0.12, 0.5, 1.1);
+        const shake = live ? Math.sin(ev * 15) * Math.exp(-ev * 1.6) : 0;
+        lean = -0.16 * jolt;
+        lift = 0.035 * jolt;
+        armX[0] = armX[1] = -0.5 * jolt;
+        armZ[0] = 0.16 * jolt;
+        armZ[1] = -0.16 * jolt;
+        headY = shake * 0.32;
+        headX = -0.2 * jolt + 0.15 * smooth(ev, 1.1, 2);
+      } else if (cue === 'aim' && ev < 1.6) {
+        // 銃を構え、反動で体が跳ねる
+        const hold = bump(ev, 0.1, 0.8, 1.5);
+        const kick = ev > 0.12 ? Math.exp(-(ev - 0.12) * 6) : 0;
+        armX[0] = armX[1] = -0.62 * hold - 0.3 * kick;
+        armZ[0] = 0.1 * hold;
+        armZ[1] = -0.1 * hold;
+        lean = 0.08 * hold - 0.2 * kick;
+        headX = -0.06 * hold;
+        headY = 0;
+      } else if (cue === 'shot') {
+        armX[0] = armX[1] = -1.4 * bump(ev, 0.15, 0.6, 1.1);
+        headX = -0.3 * bump(ev, 0.1, 0.5, 1);
+      } else if (cue === 'spared' && ev < 2.4) {
+        // 身をすくめ、空弾とわかって胸をなで下ろす
+        const flinch = bump(ev, 0.08, 0.35, 0.6);
+        const relief = bump(ev, 0.7, 1.7, 2.4);
+        lift = 0.05 * flinch - 0.05 * relief;
+        lean = 0.12 * flinch - 0.1 * relief;
+        headX = 0.3 * flinch - 0.3 * relief;
+        armX[0] = armX[1] = -0.35 * flinch + 0.1 * relief;
+        armZ[0] = 0.12 * flinch;
+        armZ[1] = -0.12 * flinch;
+      } else if (cue === 'item' && ev < 2.4) {
+        // 卓の中央へ手を伸ばし、道具を掲げる
+        const reach = bump(ev, 0.3, 0.9, 1.3);
+        const raise = bump(ev - 0.9, 0.25, 0.9, 1.4);
+        armX[main] = -0.42 * reach - 1.25 * raise;
+        armZ[main] = -sides[main] * 0.28 * reach;
+        lean = 0.17 * reach;
+        headX = 0.18 * reach - 0.12 * raise;
+        headY = 0;
+      } else if (cue === 'open' && ev < 3.2) {
+        // 身を乗り出して中身をのぞき、結果に反応する
+        const peek = bump(ev, 0.25, 0.8, 1);
+        lean = 0.15 * peek;
+        headX = 0.24 * peek;
+        headY = 0;
+        const react = bump(ev - 0.9, 0.2, 1.7, 2.3);
+        const bounce = live ? Math.abs(Math.sin(ev * 8)) : 0.5;
+        if (rarity === 'legendary' || rarity === 'epic') {
+          armX[0] = armX[1] = -2.2 * react;
+          armZ[0] = -0.3 * react;
+          armZ[1] = 0.3 * react;
+          lift += 0.06 * react * bounce;
+          headX -= 0.25 * react;
+        } else if (rarity === 'rare') {
+          armX[main] = -1.6 * react;
+          armZ[main] = sides[main] * 0.1 * react;
+          lift += 0.03 * react * bounce;
+          headX -= 0.12 * react;
+        } else {
+          lean += 0.1 * react;
+          headX += 0.2 * react;
+          headY = live ? Math.sin(ev * 6) * 0.14 * react : 0;
+        }
+      } else if (active) {
+        // 考え中。あごに手を当てて小さく揺れる
+        const tap = live ? Math.sin(time * 5.5) * 0.04 : 0;
+        armX[main] = -0.95 + tap;
+        armZ[main] = -sides[main] * 0.42;
+        lean = 0.06;
+        headX = 0.06;
+        headZ = sides[main] * 0.12 + (live ? Math.sin(time * 1.4) * 0.04 : 0);
+        headY = live ? Math.sin(time * 0.9 + phase) * 0.1 : 0;
+      }
+      const k = reduced || last < 0 ? 1 : 1 - Math.exp(-Math.min(0.1, time - last) * 14);
+      last = time;
+      const ease = (from: number, to: number) => from + (to - from) * k;
+      torso.rotation.x = ease(torso.rotation.x, lean);
+      torso.position.y = ease(torso.position.y, lift);
+      head.rotation.x = ease(head.rotation.x, headX);
+      head.rotation.y = ease(head.rotation.y, headY);
+      head.rotation.z = ease(head.rotation.z, headZ);
+      arms.forEach((limb, i) => {
+        limb.rotation.x = ease(limb.rotation.x, armX[i]);
+        limb.rotation.z = ease(limb.rotation.z, armZ[i]);
       });
     },
   };

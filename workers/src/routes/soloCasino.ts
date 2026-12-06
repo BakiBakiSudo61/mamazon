@@ -1,3 +1,4 @@
+import { boostProfit } from '../../../shared/dailyBoost';
 import {
   crashCap, crashDelay, crashMultiple, gross, limits, minesMultiple, sicOdds, sicSpots,
   type Round, type SoloGame, type Wagers,
@@ -43,7 +44,9 @@ function publicRound(row: Row): Round {
   };
 }
 function finish(row: Row, data: PrivateRound, amount: number) {
-  const capped = Math.min(amount, limits.payout);
+  // 日替わり配当アップは、ラウンドを始めた日の対象ゲームで判定する
+  const boosted = amount > row.stake ? row.stake + boostProfit(row.game, amount - row.stake, row.started) : amount;
+  const capped = Math.min(boosted, limits.payout);
   data.tax = applyProgressiveTax(capped - row.stake).taxAmount;
   row.payout = capped - data.tax;
   row.status = amount > 0 ? 'won' : 'lost';

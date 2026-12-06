@@ -199,28 +199,61 @@ export function createItemStage(parent: T.Group) {
   arrow(path, 1.22, halo('reverse', 0.7));
   arrow(path, 1.22, halo('reverse', 0.7)).rotateZ(Math.PI);
 
+  // 中央に着いた瞬間に広がる光の輪と、道具の後ろの淡い光
+  const flareMaterial = new T.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+    side: T.DoubleSide,
+  });
+  const flare = new T.Mesh(new T.RingGeometry(0.2, 0.26, 40), flareMaterial);
+  stage.add(flare);
+  const auraMaterial = flareMaterial.clone();
+  const aura = new T.Mesh(new T.CircleGeometry(0.2, 32), auraMaterial);
+  stage.add(aura);
   const items = Object.keys(roots) as ItemKey[];
   stage.visible = false;
   return (view: GameView | null, elapsed: number, reduced: boolean, seats: number, viewer: number) => {
     const e = view?.event;
     const key = e?.item;
-    stage.visible = !!(view && e?.kind === 'item' && key && e.actor != null && elapsed < 1.95);
+    // 使った席から卓の中央へ浮かび上がり、効果を見せてから消える
+    stage.visible = !!(view && e?.kind === 'item' && key && e.actor != null && elapsed < 2.9);
     if (!stage.visible || !view || !e || !key || e.actor == null) return;
     const a = seatAngle(e.actor, seats, viewer);
-    const time = reduced ? 0.9 : elapsed;
+    const time = reduced ? 1.3 : elapsed;
     const show = reduced
       ? 1
-      : T.MathUtils.smoothstep(time, 0, 0.16) * (1 - T.MathUtils.smoothstep(time, 1.66, 1.95));
-    const progress = T.MathUtils.clamp((time - 0.2) / 1.22, 0, 1);
+      : T.MathUtils.smoothstep(time, 0, 0.2) * (1 - T.MathUtils.smoothstep(time, 2.5, 2.9));
+    const progress = T.MathUtils.clamp((time - 0.55) / 1.5, 0, 1);
     const beat = Math.sin(progress * Math.PI);
     const near = e.actor === viewer;
     const radius = near ? 1.25 : 1.52;
-    handheld.position.set(Math.sin(a) * radius + (near ? 0.42 : 0), 0.17 + show * 0.1, -Math.cos(a) * radius);
-    handheld.rotation.y = -0.12 - Math.sin(a) * 0.38;
-    handheld.scale.setScalar(show * (near ? 1.12 : 1.55));
+    const rise = reduced ? 1 : T.MathUtils.smoothstep(time, 0.1, 0.7);
+    const hover = reduced ? 0 : Math.sin(time * 3.2) * 0.03;
+    handheld.position.set(
+      (Math.sin(a) * radius + (near ? 0.42 : 0)) * (1 - rise * 0.72),
+      0.17 + rise * 0.46 + hover,
+      -Math.cos(a) * radius * (1 - rise * 0.72) - rise * 0.2,
+    );
+    handheld.rotation.y = (-0.12 - Math.sin(a) * 0.38) * (1 - rise) + (reduced ? 0 : Math.sin(time * 1.6) * 0.5 * rise);
+    handheld.scale.setScalar(show * (near ? 1.12 : 1.55) * (1 + rise * 0.45));
     items.forEach((k) => {
       roots[k].visible = k === key;
     });
+    flareMaterial.color.set(tone[key]);
+    auraMaterial.color.set(tone[key]);
+    const pop = time - 0.7;
+    flare.visible = !reduced && pop > 0 && pop < 0.6;
+    flare.position.copy(handheld.position);
+    flare.lookAt(0, 1.46, 2.92);
+    flare.scale.setScalar(1 + pop * 4.5);
+    flareMaterial.opacity = 0.9 * (1 - pop / 0.6);
+    aura.position.copy(handheld.position);
+    aura.position.z -= 0.12;
+    aura.lookAt(0, 1.46, 2.92);
+    aura.scale.setScalar(rise * (1 + (reduced ? 0 : Math.sin(time * 5) * 0.06)));
+    auraMaterial.opacity = 0.16 * rise * show;
     // The scanner always uses cyan optics. Only its owner receives the peek result in their HUD.
     scannerSweep.position.y = Math.sin(time * 7) * 0.11;
     lever.rotation.x = -0.72 + 1.43 * beat;

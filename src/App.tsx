@@ -29,7 +29,8 @@ const Scratch = lazy(() => import('./pages/casino/scratch/Scratch').then((m) => 
 const CasinoLobby = lazy(() => import('./pages/casino/CasinoLobby').then((m) => ({ default: m.CasinoLobby })));
 const CasinoHighLow = lazy(() => import('./pages/casino/CasinoHighLow').then((m) => ({ default: m.CasinoHighLow })));
 const CasinoSlots = lazy(() => import('./pages/casino/CasinoSlots').then((m) => ({ default: m.CasinoSlots })));
-const CasinoHorseRacing = lazy(() => import('./pages/casino/CasinoHorseRacing').then((m) => ({ default: m.CasinoHorseRacing })));
+// 競馬はリニューアルのため一時休止中（払い戻しだけ受け取れる画面を出す）
+const HorseRacingClosed = lazy(() => import('./pages/casino/HorseRacingClosed').then((m) => ({ default: m.HorseRacingClosed })));
 const CasinoRoulette = lazy(() => import('./pages/casino/CasinoRoulette').then((m) => ({ default: m.CasinoRoulette })));
 const CasinoBlackjack = lazy(() => import('./pages/casino/CasinoBlackjack').then((m) => ({ default: m.CasinoBlackjack })));
 const CasinoOnlineBlackjack = lazy(() => import('./pages/casino/CasinoOnlineBlackjack').then((m) => ({ default: m.CasinoOnlineBlackjack })));
@@ -142,7 +143,7 @@ const AppRoutes: React.FC = () => {
         <Route path="highlow" element={<CasinoHighLow />} />
         <Route path="slots" element={<CasinoSlots />} />
         <Route path="slots/:machine" element={<CasinoSlots />} />
-        <Route path="horseracing" element={<CasinoHorseRacing />} />
+        <Route path="horseracing" element={<HorseRacingClosed />} />
         <Route path="roulette" element={<CasinoRoulette />} />
         <Route path="blackjack" element={<CasinoBlackjack />} />
         <Route path="blackjack/online" element={<CasinoOnlineBlackjack />} />

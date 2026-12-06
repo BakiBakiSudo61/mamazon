@@ -1,4 +1,5 @@
 import { applyProgressiveTax } from './financeTax';
+import { boostProfit } from './dailyBoost';
 
 export const limits = { min: 1, max: 1_000_000, payout: 1_000_000_000 };
 export const crashCap = 100_000; // Hundredths of a multiplier.
@@ -32,8 +33,10 @@ export const money = (n: number) => '¥' + n.toLocaleString('ja-JP');
 export function gross(stake: number, cents: number) {
   return Math.min(limits.payout, Math.floor(stake * cents / 100));
 }
-export function cashoutValue(stake: number, cents: number) {
-  const amount = gross(stake, cents);
+/** 利確したときに受け取る額。game を渡すと日替わり配当アップも反映する（started はラウンド開始時刻） */
+export function cashoutValue(stake: number, cents: number, game?: SoloGame, started = Date.now()) {
+  const raw = gross(stake, cents);
+  const amount = game && raw > stake ? Math.min(limits.payout, stake + boostProfit(game, raw - stake, started)) : raw;
   return amount - applyProgressiveTax(amount - stake).taxAmount;
 }
 export function crashMultiple(ms: number) {
