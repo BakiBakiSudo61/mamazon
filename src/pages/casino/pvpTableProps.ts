@@ -421,7 +421,8 @@ export function cups(group: T.Group, seats: number, trim: T.Material) {
   };
 }
 
-export function tableShotgun(parent: T.Group) {
+/** ショットガンの模型。前方は +Z、銃口の閃光は flash */
+function buildShotgun(parent: T.Group) {
   const gun = new T.Group();
   parent.add(gun);
   const walnut = metal('#784329', 0.07, 0.54),
@@ -456,6 +457,11 @@ export function tableShotgun(parent: T.Group) {
     0.108,
     1.23,
   );
+  return { gun, flash };
+}
+
+export function tableShotgun(parent: T.Group) {
+  const { gun, flash } = buildShotgun(parent);
   const source = new T.Vector3(),
     dest = new T.Vector3(),
     rest = new T.Vector3(0, 0.18, 0.35);
@@ -528,5 +534,63 @@ export function tableShotgun(parent: T.Group) {
     gun.updateMatrix();
     muzzle.copy(flash.position).applyMatrix4(gun.matrix);
     shotFx(shot, !!view?.event.live, muzzle, dest, t, reduced);
+  };
+}
+
+/**
+ * ライアーズダイスで脱落した席が、卓から銃を取り上げて自分を撃つ演出。
+ * @param fire 発射の瞬間（イベントからの秒数）
+ */
+export function selfShotgun(parent: T.Group) {
+  const { gun, flash } = buildShotgun(parent);
+  gun.scale.setScalar(1.05);
+  gun.visible = false;
+  const shotFx = createShotFx(parent);
+  const seatPos = new T.Vector3(),
+    inward = new T.Vector3(),
+    table = new T.Vector3(),
+    hold = new T.Vector3(),
+    head = new T.Vector3(),
+    muzzle = new T.Vector3(),
+    flat = new T.Vector3(),
+    aim = new T.Quaternion();
+  return (seat: number | null, angle: number, t: number, fire: number, reduced: boolean) => {
+    if (seat == null || reduced || t > fire + 1.6) {
+      gun.visible = false;
+      shotFx(false, false, muzzle, head, 0, reduced);
+      return;
+    }
+    seatPos.set(Math.sin(angle) * 2.66, 0, -Math.cos(angle) * 2.66);
+    inward.copy(seatPos).normalize().multiplyScalar(-1);
+    table.copy(seatPos).addScaledVector(inward, 1.25).setY(0.42);
+    hold.copy(seatPos).addScaledVector(inward, 0.62).setY(0.98);
+    head.copy(seatPos).setY(1.32);
+    // 卓の上から持ち上げ、銃口を自分の頭に向けて構える
+    const raise = T.MathUtils.smoothstep(t, fire - 1.0, fire - 0.45);
+    gun.visible = t > fire - 1.15;
+    gun.position.lerpVectors(table, hold, raise);
+    if (raise < 1) {
+      gun.lookAt(head.x + inward.x * 2, 0.42, head.z + inward.z * 2);
+      gun.rotateY(Math.PI * (1 - raise));
+    }
+    if (raise >= 1 || t > fire) gun.lookAt(head);
+    // 構えている間は手が震える
+    if (t < fire) gun.position.y += Math.sin(t * 38) * 0.008 * raise;
+    const after = t - fire;
+    flash.visible = after > 0 && after < 0.2;
+    flash.scale.setScalar(0.7 + Math.max(0, 0.2 - after) * 5);
+    if (after > 0) {
+      // 反動で手から離れ、横倒しになって卓へ落ちる
+      const drop = T.MathUtils.smoothstep(after, 0.05, 0.6);
+      aim.copy(gun.quaternion);
+      gun.position.addScaledVector(inward, 0.5 * drop);
+      gun.position.y = T.MathUtils.lerp(hold.y, 0.45, drop) + Math.sin(drop * Math.PI) * 0.25;
+      flat.set(gun.position.x - inward.z, gun.position.y, gun.position.z + inward.x);
+      gun.lookAt(flat);
+      gun.quaternion.slerpQuaternions(aim, gun.quaternion, drop);
+    }
+    gun.updateMatrix();
+    muzzle.copy(flash.position).applyMatrix4(gun.matrix);
+    shotFx(after > -0.12, true, muzzle, head, after + 0.12, reduced);
   };
 }

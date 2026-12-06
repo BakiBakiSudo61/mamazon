@@ -1119,3 +1119,239 @@
     transform: translate(-50%, -50%);
   }
 }
+
+/* ---------- パーティ ---------- */
+.party {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.partyBlock {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: clamp(14px, 2.4vw, 22px);
+  border: 1px solid var(--f-border);
+  border-radius: 15px;
+  background: var(--f-surface);
+}
+.partyBlock:last-child {
+  grid-column: 1 / -1;
+}
+.partyHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.partyHead h3 {
+  font-size: 1.05rem;
+}
+.members {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.members li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 10px;
+  border: 1px solid var(--f-border);
+  border-radius: 12px;
+  background: var(--f-surface-2);
+}
+.members li[data-me='true'] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.members li[data-empty='true'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-style: dashed;
+  background: transparent;
+  color: var(--f-muted);
+}
+.table .members button {
+  min-height: 40px;
+  padding: 6px 11px;
+  font-size: 0.82rem;
+}
+.memberAnimal {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, #0f1513);
+  font-size: 0.64rem;
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: -0.04em;
+}
+.memberName {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.memberName b {
+  overflow-wrap: anywhere;
+}
+.readyMark {
+  color: var(--f-muted);
+  opacity: 0.35;
+}
+.readyMark[data-on='true'] {
+  color: var(--accent);
+  opacity: 1;
+}
+.partyCode {
+  font-size: 0.8rem;
+  color: var(--f-muted);
+}
+.partyCode b {
+  font: 700 0.85rem monospace;
+  letter-spacing: 0.08em;
+  color: var(--f-text);
+}
+.gameGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+.table .gameCard {
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: 2px;
+  min-height: 96px;
+  padding: 10px;
+  text-align: left;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, #0d131180 10%, #0d1311f2 78%),
+    var(--cover) center/cover;
+}
+.gameCard b {
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+.table .gameCard small {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: #c9d1cb;
+}
+.table .gameCard[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent) inset;
+}
+.table .gameCard:disabled {
+  opacity: 1;
+}
+.table .gameCard:disabled:not([aria-checked='true']) {
+  filter: saturate(0.4) brightness(0.7);
+}
+.partySettings {
+  display: grid;
+  gap: 10px;
+}
+.partySettings p {
+  font-size: 0.84rem;
+  color: var(--f-muted);
+}
+.feeField {
+  gap: 8px;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.table .quick button {
+  min-height: 40px;
+  padding: 6px 11px;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.itemSwitch {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--f-border);
+  border-radius: 12px;
+}
+.itemSwitch legend {
+  padding: 0 4px;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.table .itemSwitch label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-weight: 500;
+}
+.table .itemSwitch input {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.partyStatus {
+  font-size: 0.88rem;
+}
+@media (max-width: 760px) {
+  .party {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- 伏せた道具カード ---------- */
+.table .items .cardBack {
+  --item-accent: #a8caff;
+  background:
+    repeating-linear-gradient(45deg, #ffffff0d 0 6px, transparent 6px 12px),
+    linear-gradient(135deg, #22304a, #121a28);
+  border-left-color: #a8caff;
+}
+.cardMark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  font: 800 1.5rem/1 var(--f-font, system-ui);
+  color: #cfe0ff;
+}
+.table .items .cardBack:hover:enabled .cardMark {
+  color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cardFront {
+    animation: cardFlip 0.45s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .table .items .cardBack:hover:enabled {
+    transform: translateY(-2px);
+  }
+}
+@keyframes cardFlip {
+  from {
+    transform: perspective(500px) rotateY(-90deg);
+    filter: brightness(1.8);
+  }
+  to {
+    transform: perspective(500px) rotateY(0);
+    filter: none;
+  }
+}
+.table .soundToggle {
+  min-height: 40px;
+  margin-inline-start: auto;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}

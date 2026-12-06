@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sfx } from './fx/casinoFx';
 import { ChevronUp, ChevronDown, Loader, ArrowUpDown } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
@@ -49,13 +50,16 @@ export function HighLow() {
         '/finance/gamble/highlow', { amount: bet, guess }
       );
       setFaceDown(true);
+      sfx('swish');
       setTimeout(() => {
+        sfx('flip');
         setHistory((h) => [res.currentCard, ...h].slice(0, 10));
         setCurrentCard(res.newCard);
         setFaceDown(false);
       }, 420);
       setTimeout(() => {
         setOutcome({ result: res.result, payout: res.payout, bet });
+        sfx(res.payout > 0 ? 'good' : 'bad');
         setLoading(false);
         fetchMe();
       }, 900);
@@ -74,7 +78,7 @@ export function HighLow() {
 
   return (
     <div className={kit.game}>
-      <GameHeader icon={ArrowUpDown} title="ハイ&ロー" desc="次のカードが今より高いか低いかを予想。同じ数字はハズレ。" />
+      <GameHeader sound icon={ArrowUpDown} title="ハイ&ロー" desc="次のカードが今より高いか低いかを予想。同じ数字はハズレ。" />
 
       <section className={`${kit.panel} ${styles.table}`}>
         <div className={styles.stage}>

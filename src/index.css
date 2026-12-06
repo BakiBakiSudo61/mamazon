@@ -166,3 +166,24 @@ input:focus, select:focus, textarea:focus {
 }
 
 .skip-link:focus { transform: translateY(0); color: white; }
+
+/* カジノ：専用ルームからパーティへ戻るリンク */
+.casino-party-return {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, #a8caff 45%, transparent);
+  border-radius: 999px;
+  background: #16203099;
+  color: #dbe8ff;
+  font-weight: 650;
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+.casino-party-return:hover {
+  border-color: #a8caff;
+}

@@ -1,4 +1,3 @@
-import { gameKeys } from '../../../shared/pvpTables';
 import type { Env, SessionData } from '../types';
 import { roomCodePattern } from '../../../shared/casinoRooms';
 
@@ -6,7 +5,7 @@ export async function handlePvpTables(path: string, request: Request, env: Env, 
   const [, , , game, supplied, op, extra] = path.split('/');
   const error = (message: string, status: number) => Response.json({ error: message }, { status });
   if (
-    !gameKeys.some((key) => key === game) ||
+    game !== 'party' ||
     extra !== undefined ||
     (supplied !== undefined && !roomCodePattern.test(supplied))
   )
@@ -30,7 +29,7 @@ export async function handlePvpTables(path: string, request: Request, env: Env, 
   if (write && !request.headers.get('Content-Type')?.includes('application/json'))
     return error('JSONが必要です。', 415);
   const code = supplied ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase();
-  const room = env.PVP_TABLES.getByName(game + ':' + code);
+  const room = env.PVP_TABLES.getByName('party:' + code);
   const headers = new Headers({ 'X-Player': session.userId });
   if (socket) headers.set('Upgrade', 'websocket');
   // Only forward an authenticated identity. The public caller cannot supply these headers.

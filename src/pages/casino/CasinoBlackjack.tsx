@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { sfx } from '../../components/finance/fx/casinoFx';
 import { Loader, Spade } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { onlineBlackjackPath } from '../../../shared/casinoRooms';
@@ -57,6 +58,8 @@ export function CasinoBlackjack() {
     setResult(null);
     try {
       const res = await api.post<BjResponse>('/finance/gamble/blackjack', { action: 'start', amount });
+      sfx('deal');
+      setTimeout(() => sfx('deal'), 140);
       setRound((r) => r + 1);
       setHand(res.hand);
       setDealerHand(res.dealerHand ?? []);
@@ -64,6 +67,7 @@ export function CasinoBlackjack() {
       setPlayerTotal(res.playerTotal);
       if (res.done) {
         setResult({ type: res.result ?? 'lose', payout: res.payout ?? 0, bet: amount });
+        setTimeout(() => sfx((res.payout ?? 0) > amount ? 'fanfare' : (res.payout ?? 0) === amount ? 'chime' : 'bad'), 380);
         fetchMe();
       } else {
         setPlaying(true);
@@ -77,10 +81,12 @@ export function CasinoBlackjack() {
     setLoading(true);
     try {
       const res = await api.post<BjResponse>('/finance/gamble/blackjack', { action: 'hit', amount, hand, dealerHand: dealerFull });
+      sfx('deal');
       setHand(res.hand);
       setPlayerTotal(res.playerTotal);
       if (res.done) {
         setResult({ type: res.result ?? 'bust', payout: res.payout ?? 0, bet: amount });
+        setTimeout(() => sfx((res.payout ?? 0) > amount ? 'good' : 'bad'), 300);
         if (res.dealerHand) setDealerHand(res.dealerHand);
         setPlaying(false);
         fetchMe();
@@ -95,6 +101,8 @@ export function CasinoBlackjack() {
       const res = await api.post<BjResponse>('/finance/gamble/blackjack', { action: 'stand', amount, hand, dealerHand: dealerFull });
       setDealerHand(res.dealerHand ?? []);
       setPlayerTotal(res.playerTotal);
+      sfx('flip');
+      setTimeout(() => sfx((res.payout ?? 0) > amount ? 'good' : (res.payout ?? 0) === amount ? 'chime' : 'bad'), 420);
       setResult({ type: res.result ?? 'lose', payout: res.payout ?? 0, bet: amount });
       setPlaying(false);
       fetchMe();
@@ -113,7 +121,7 @@ export function CasinoBlackjack() {
 
   return (
     <div className={kit.game}>
-      <GameHeader icon={Spade} title="ブラックジャック" desc="21を超えずにディーラーより21に近づけば勝ち。ブラックジャックは2.5倍。" />
+      <GameHeader sound icon={Spade} title="ブラックジャック" desc="21を超えずにディーラーより21に近づけば勝ち。ブラックジャックは2.5倍。" />
       <Link to={onlineBlackjackPath} className={styles.onlineLink}>友達とオンライン対戦</Link>
 
       <section ref={tableRef} className={styles.table}>

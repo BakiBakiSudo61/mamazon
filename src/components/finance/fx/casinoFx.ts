@@ -244,10 +244,34 @@ export function coinBurst(el: Element | null | undefined, count = 18, { spread =
 }
 
 /* ---------- sound ---------- */
-export type FxSound = 'thud' | 'creak' | 'swish' | 'punch' | 'chime' | 'bad' | 'good' | 'fanfare' | 'glitch' | 'tick' | 'deal' | 'dice' | 'reach' | 'coin' | 'static';
+export type FxSound =
+  | 'thud' | 'creak' | 'swish' | 'punch' | 'chime' | 'bad' | 'good' | 'fanfare' | 'glitch' | 'tick' | 'deal' | 'dice' | 'reach' | 'coin' | 'static'
+  /** ショットガンの発砲 */
+  | 'blast'
+  /** 空弾の「カチッ」 */
+  | 'click'
+  /** ポンプを引いて装填する音 */
+  | 'rack'
+  /** 体が壁に叩きつけられる音 */
+  | 'crash'
+  /** カードをめくる音 */
+  | 'flip'
+  /** ダイスカップを卓に伏せる音 */
+  | 'cup'
+  /** 宝箱が開く音 */
+  | 'open'
+  /** 道具を使ったときの電子音 */
+  | 'zap'
+  /** ボタンを押したときの軽い音 */
+  | 'tap'
+  /** ルーレットの球が転がる音 */
+  | 'roll'
+  /** スロットのリールが止まる音 */
+  | 'stop';
 const soundKey = 'mamazon.casino.sound';
 const listeners = new Set<() => void>();
-let soundOn = (() => { try { return localStorage.getItem(soundKey) === 'on'; } catch { return false; } })();
+// 初期値は ON。端末で OFF にした人だけ鳴らさない
+let soundOn = (() => { try { return localStorage.getItem(soundKey) !== 'off'; } catch { return true; } })();
 let audio: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 
@@ -257,9 +281,9 @@ export function setCasinoSound(on: boolean) {
   if (on) prepareAudio();
   listeners.forEach((fn) => fn());
 }
-/** 効果音の ON/OFF（端末に保存。初期値は OFF） */
+/** 効果音の ON/OFF（端末に保存。初期値は ON） */
 export function useCasinoSound() {
-  const on = useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => soundOn, () => false);
+  const on = useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => soundOn, () => true);
   return [on, () => setCasinoSound(!on)] as const;
 }
 export function prepareAudio() {
@@ -267,6 +291,10 @@ export function prepareAudio() {
   if (!audio) { try { audio = new AudioContext(); } catch { return null; } }
   if (audio.state === 'suspended') void audio.resume().catch(() => {});
   return audio;
+}
+// ブラウザは操作があるまで音を止めているので、最初のタップやキー入力で音声を起こしておく
+if (typeof window !== 'undefined') {
+  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => prepareAudio(), { capture: true, passive: true });
 }
 function env(g: GainNode, t: number, peak: number, dur: number) {
   g.gain.setValueAtTime(.0001, t);
@@ -327,5 +355,49 @@ export function sfx(type: FxSound, volume = 1) {
     case 'dice': for (let i = 0; i < 5; i++) nz(a, out, 'bandpass', 1800 + Math.random() * 1500, t + i * .05 + Math.random() * .02, .04, .4); break;
     case 'reach': for (let i = 0; i < 6; i++) tone(a, out, 'sawtooth', 440 + i * 70, 0, t + i * .07, .08, .12); break;
     case 'static': nz(a, out, 'highpass', 1800, t, 1.6, .15); break;
+    case 'blast':
+      // 破裂音（広帯域のノイズ）＋胸に響く低音＋部屋の残響
+      nz(a, out, 'lowpass', 5200, t, .09, 1.6, 900);
+      nz(a, out, 'lowpass', 900, t + .01, .7, 1.1, 140);
+      tone(a, out, 'sine', 120, 32, t, .5, 1.4);
+      nz(a, out, 'bandpass', 600, t + .09, .9, .22, 200);
+      break;
+    case 'click':
+      tone(a, out, 'square', 2400, 0, t, .018, .3);
+      nz(a, out, 'highpass', 3000, t + .025, .04, .35);
+      tone(a, out, 'sine', 180, 120, t + .02, .06, .25);
+      break;
+    case 'rack':
+      nz(a, out, 'bandpass', 1400, t, .09, .7, 2600);
+      tone(a, out, 'square', 520, 300, t, .05, .2);
+      nz(a, out, 'bandpass', 2200, t + .16, .07, .8, 1100);
+      tone(a, out, 'square', 700, 420, t + .16, .05, .22);
+      break;
+    case 'crash':
+      nz(a, out, 'lowpass', 700, t, .45, 1.5, 120);
+      tone(a, out, 'sine', 85, 30, t, .4, 1.3);
+      nz(a, out, 'highpass', 1800, t + .02, .25, .45);
+      for (let i = 0; i < 5; i++) nz(a, out, 'bandpass', 2600 + i * 400, t + .08 + i * .045, .05, .25);
+      break;
+    case 'flip':
+      nz(a, out, 'bandpass', 2600, t, .07, .5, 5200);
+      tone(a, out, 'triangle', 880, 1320, t + .05, .07, .12);
+      break;
+    case 'cup':
+      nz(a, out, 'lowpass', 600, t, .16, .9);
+      tone(a, out, 'sine', 210, 90, t, .16, .6);
+      for (let i = 0; i < 3; i++) nz(a, out, 'bandpass', 2200 + i * 500, t + .04 + i * .05, .04, .25);
+      break;
+    case 'open':
+      nz(a, out, 'bandpass', 700, t, .28, .4, 1500);
+      [784, 988, 1319, 1568].forEach((f, i) => tone(a, out, 'triangle', f, 0, t + .18 + i * .07, .25, .22));
+      break;
+    case 'zap':
+      tone(a, out, 'sawtooth', 300, 1600, t, .16, .14);
+      tone(a, out, 'sine', 1800, 900, t + .1, .18, .16);
+      break;
+    case 'tap': tone(a, out, 'triangle', 1100, 0, t, .035, .14); break;
+    case 'roll': for (let i = 0; i < 14; i++) nz(a, out, 'bandpass', 2400 + (i % 3) * 300, t + i * (.05 + i * .006), .03, .22); break;
+    case 'stop': nz(a, out, 'lowpass', 900, t, .07, .7); tone(a, out, 'square', 260, 180, t, .05, .12); break;
   }
 }

@@ -129,6 +129,11 @@ const AppRoutes: React.FC = () => {
       {/* Casino Nested Routes */}
       <Route path="/finance/casino" element={<RequireAuth><CasinoLayout /></RequireAuth>}>
         <Route index element={<CasinoLobby />} />
+        <Route path="party" element={
+          <React.Suspense fallback={<p>パーティを読み込み中…</p>}>
+            <PvpTables />
+          </React.Suspense>
+        } />
         {gameKeys.map(game => (
           <Route key={game} path={game} element={
             <React.Suspense fallback={<p>卓を読み込み中…</p>}>

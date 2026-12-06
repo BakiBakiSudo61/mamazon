@@ -165,3 +165,32 @@
   .primary:active:not(:disabled), .secondary:active:not(:disabled), .ghost:active:not(:disabled),
   .danger:active:not(:disabled), .success:active:not(:disabled) { transform: none; }
 }
+
+.gameHeadText {
+  flex: 1;
+  min-width: 0;
+}
+.soundToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--f-border-strong);
+  border-radius: 999px;
+  background: var(--f-surface-2);
+  color: var(--f-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.soundToggle[aria-pressed='false'] {
+  color: var(--f-muted);
+}
+@media (max-width: 480px) {
+  .gameHead {
+    flex-wrap: wrap;
+  }
+}
