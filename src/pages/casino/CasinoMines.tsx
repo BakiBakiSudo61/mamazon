@@ -124,12 +124,12 @@ export function CasinoMines() {
       </fieldset>
       <div className={s.preview} data-live={live}>
         <small>{live ? (opened ? 'いま利確すると' : '1個目の宝石で') : '1個目の宝石で'}</small>
-        <strong>{live && opened ? money(cashoutValue(r.stake, current)) : fmtX(minesMultiple(mines, 1))}</strong>
-        <span>{live ? (next ? '次の宝石で ' + fmtX(next) + '（' + money(cashoutValue(r.stake, next)) + '）' : 'すべて掘り当てました') : '受け取り ' + money(cashoutValue(stake, minesMultiple(mines, 1)))}</span>
+        <strong>{live && opened ? money(cashoutValue(r.stake, current, 'mines', r.started)) : fmtX(minesMultiple(mines, 1))}</strong>
+        <span>{live ? (next ? '次の宝石で ' + fmtX(next) + '（' + money(cashoutValue(r.stake, next, 'mines', r.started)) + '）' : 'すべて掘り当てました') : '受け取り ' + money(cashoutValue(stake, minesMultiple(mines, 1), 'mines'))}</span>
       </div>
       <div className={s.dockBar}>{live ? <div className={s.actions}>
         <button type="button" className={s.action} data-mode="cashout" disabled={locked || opened === 0} onClick={() => void act({ action: 'cashout', id: r.id })}>
-          <Gem aria-hidden="true" />利確する<b>{money(opened ? cashoutValue(r.stake, current) : 0)}</b></button>
+          <Gem aria-hidden="true" />利確する<b>{money(opened ? cashoutValue(r.stake, current, 'mines', r.started) : 0)}</b></button>
         <button type="button" className={s.secondary} disabled={locked} onClick={dig}><Shuffle size={17} aria-hidden="true" /><span className={s.digLabel}>ランダムに掘る</span></button>
       </div> : <button type="button" className={s.action} data-mode="start" disabled={locked || stake < 1 || stake > (table?.balance ?? 0)} onClick={() => void start()}>
         <Pickaxe aria-hidden="true" />{money(stake)} で採掘開始</button>}</div>

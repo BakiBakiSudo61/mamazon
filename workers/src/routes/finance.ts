@@ -1,4 +1,5 @@
 import { applyProgressiveTax } from '../../../shared/financeTax';
+import { boostProfit } from '../../../shared/dailyBoost';
 import { handleCyberSlot } from './cyberSlot';
 import { handleMeltdownSlot } from './meltdownSlot';
 import type { Env } from '../types';
@@ -398,7 +399,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       let payout = 0;
       let taxAmount = 0;
       if (win) {
-        const taxed = applyProgressiveTax(Math.floor(amount * odds) - amount);
+        const taxed = applyProgressiveTax(boostProfit('highlow', Math.floor(amount * odds) - amount));
         taxAmount = taxed.taxAmount;
         payout = amount + taxed.afterTax;
       }
@@ -434,7 +435,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       let actualPayout = rawPayout;
       let taxAmount = 0;
       if (multiplier > 0) {
-        const taxed = applyProgressiveTax(rawPayout - amount);
+        const taxed = applyProgressiveTax(boostProfit('slots', rawPayout - amount));
         taxAmount = taxed.taxAmount;
         actualPayout = amount + taxed.afterTax;
       }
@@ -446,6 +447,11 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const newBalance = Number(updated.finance_balance);
 
       return json({ reels, ...(board ? { board, lineWins } : {}), multiplier, payout: actualPayout, newBalance, taxAmount });
+    }
+
+    // 競馬はリニューアルのため一時休止中。新しい賭けは受け付けない（払い戻しの claim は残す）
+    if (path === '/finance/gamble/horseracing/bet' || path === '/finance/gamble/horseracing/demo') {
+      return json({ error: '競馬は一時休止中です' }, 403);
     }
 
     // --- Casino: Horse Racing Bet ---
@@ -656,7 +662,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       let actualPayout = win ? amount * multiplier : 0;
       let taxAmount = 0;
       if (win) {
-        const taxed = applyProgressiveTax(actualPayout - amount);
+        const taxed = applyProgressiveTax(boostProfit('roulette', actualPayout - amount));
         taxAmount = taxed.taxAmount;
         actualPayout = amount + taxed.afterTax;
       }
@@ -717,7 +723,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
           const result = dealerTotal === 21 ? 'push' : 'blackjack';
           let bjTax = 0;
           if (result === 'blackjack') {
-            const taxed = applyProgressiveTax(payout - betAmount);
+            const taxed = applyProgressiveTax(boostProfit('blackjack', payout - betAmount));
             bjTax = taxed.taxAmount;
             payout = betAmount + taxed.afterTax;
           }
@@ -775,7 +781,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
 
         let taxAmount = 0;
         if (result === 'win') {
-          const taxed = applyProgressiveTax(payout - state.amount);
+          const taxed = applyProgressiveTax(boostProfit('blackjack', payout - state.amount));
           taxAmount = taxed.taxAmount;
           payout = state.amount + taxed.afterTax;
         }

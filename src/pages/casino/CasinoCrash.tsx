@@ -83,7 +83,7 @@ export function CasinoCrash() {
   const target = auto.trim() ? Math.round(Number(auto) * 100) : null;
   const valid = target === null || (/^\d+(\.\d{1,2})?$/.test(auto) && target >= 101 && target <= crashCap);
   const shownTarget = live ? r.auto ?? null : valid ? target : null;
-  const value = live ? cashoutValue(r.stake, multiple) : 0;
+  const value = live ? cashoutValue(r.stake, multiple, 'crash', r.started) : 0;
   const tier = multiple >= 1000 ? 'high' : multiple >= 200 ? 'mid' : 'low';
   const reached = milestones.filter(v => multiple >= v * 100).length;
 
@@ -168,7 +168,7 @@ export function CasinoCrash() {
       </fieldset>
       {(live || shownTarget) && <div className={s.preview} data-live={live}>
         <small>{live ? 'いま利確すると' : fmtX(shownTarget!) + ' で自動利確すると'}</small>
-        <strong>{money(live ? value : cashoutValue(stake, shownTarget!))}</strong>
+        <strong>{money(live ? value : cashoutValue(stake, shownTarget!, 'crash'))}</strong>
         <span>{live ? '収支 ' + (value - r.stake >= 0 ? '+' : '−') + money(Math.abs(value - r.stake)) : '税引後の受け取り額'}</span>
       </div>}
       <div className={s.dockBar}>

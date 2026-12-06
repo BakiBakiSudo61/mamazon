@@ -1,0 +1,29 @@
+.banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px clamp(14px, 3vw, 22px);
+  border: 1px solid #b8913f;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #3b2c10, #251c0b 55%, #1a1a12);
+  color: #fbf0d4;
+}
+.banner:hover { color: #fff6df; border-color: #e2b55c; }
+.mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--f-gold, #f0c36b); color: #2b200a; }
+.text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.kicker { width: 100%; color: #e8c983; font-size: .74rem; font-weight: 750; letter-spacing: .04em; }
+.text strong { font-size: clamp(1.15rem, 2.6vw, 1.5rem); letter-spacing: -.02em; }
+.rate { padding: 2px 10px; border-radius: 999px; background: #f0c36b; color: #2b200a; font-size: .8rem; font-weight: 800; white-space: nowrap; }
+.until { display: grid; justify-items: end; color: #f3e4c0; font-size: .86rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.until small { color: #c9b48a; font-size: .7rem; font-weight: 600; }
+.strip { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 14px; border: 1px solid #b8913f; border-radius: 12px; background: #2d2310; color: #f6e6bd; font-size: .82rem; line-height: 1.5; }
+.strip svg { flex: none; color: #f0c36b; }
+@media (prefers-reduced-motion: no-preference) {
+  .mark { animation: glint 2.4s ease-in-out infinite; }
+  @keyframes glint { 50% { box-shadow: 0 0 0 6px #f0c36b33; } }
+}
+@media (max-width: 560px) {
+  .banner { grid-template-columns: auto minmax(0, 1fr); }
+  .until { grid-column: 1 / -1; justify-items: start; grid-auto-flow: column; gap: 8px; align-items: baseline; }
+}

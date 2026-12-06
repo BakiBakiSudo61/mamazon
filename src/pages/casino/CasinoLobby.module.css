@@ -142,3 +142,12 @@
 .card[data-game=case-battle] { --card-art: url('../../assets/casino-cards/case-battle.webp'); }
 .card[data-game=liars-dice] { --card-art: url('../../assets/casino-cards/liars-dice.webp'); }
 .card[data-game=buckshot] { --card-art: url('../../assets/casino-cards/buckshot.webp'); }
+
+/* 日替わり配当アップの対象 */
+.card { position: relative; }
+.boosted { border-color: #c99a45; box-shadow: 0 0 0 1px #c99a45, 0 10px 28px #c99a4526; }
+.boostBadge { position: absolute; z-index: 1; top: -9px; inset-inline-end: 12px; padding: 3px 10px; border-radius: 999px; background: #f0c36b; color: #2b200a; font-size: .72rem; font-weight: 800; white-space: nowrap; }
+/* 一時休止中 */
+.closed { cursor: not-allowed; filter: grayscale(.8); opacity: .62; }
+.closed:hover { transform: none; background-color: var(--f-surface); border-color: var(--f-border); }
+.closedNote { color: #e7c9a0; font-size: .74rem; font-weight: 700; }
