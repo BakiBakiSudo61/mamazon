@@ -204,20 +204,27 @@ export function createItemStage(parent: T.Group) {
   return (view: GameView | null, elapsed: number, reduced: boolean, seats: number, viewer: number) => {
     const e = view?.event;
     const key = e?.item;
-    stage.visible = !!(view && e?.kind === 'item' && key && e.actor != null && elapsed < 1.95);
+    // 使った席から卓の中央へ浮かび上がり、効果を見せてから消える
+    stage.visible = !!(view && e?.kind === 'item' && key && e.actor != null && elapsed < 2.9);
     if (!stage.visible || !view || !e || !key || e.actor == null) return;
     const a = seatAngle(e.actor, seats, viewer);
-    const time = reduced ? 0.9 : elapsed;
+    const time = reduced ? 1.3 : elapsed;
     const show = reduced
       ? 1
-      : T.MathUtils.smoothstep(time, 0, 0.16) * (1 - T.MathUtils.smoothstep(time, 1.66, 1.95));
-    const progress = T.MathUtils.clamp((time - 0.2) / 1.22, 0, 1);
+      : T.MathUtils.smoothstep(time, 0, 0.2) * (1 - T.MathUtils.smoothstep(time, 2.5, 2.9));
+    const progress = T.MathUtils.clamp((time - 0.55) / 1.5, 0, 1);
     const beat = Math.sin(progress * Math.PI);
     const near = e.actor === viewer;
     const radius = near ? 1.25 : 1.52;
-    handheld.position.set(Math.sin(a) * radius + (near ? 0.42 : 0), 0.17 + show * 0.1, -Math.cos(a) * radius);
-    handheld.rotation.y = -0.12 - Math.sin(a) * 0.38;
-    handheld.scale.setScalar(show * (near ? 1.12 : 1.55));
+    const rise = reduced ? 1 : T.MathUtils.smoothstep(time, 0.1, 0.7);
+    const hover = reduced ? 0 : Math.sin(time * 3.2) * 0.03;
+    handheld.position.set(
+      (Math.sin(a) * radius + (near ? 0.42 : 0)) * (1 - rise * 0.72),
+      0.17 + rise * 0.46 + hover,
+      -Math.cos(a) * radius * (1 - rise * 0.72) - rise * 0.2,
+    );
+    handheld.rotation.y = (-0.12 - Math.sin(a) * 0.38) * (1 - rise) + (reduced ? 0 : Math.sin(time * 1.6) * 0.5 * rise);
+    handheld.scale.setScalar(show * (near ? 1.12 : 1.55) * (1 + rise * 0.45));
     items.forEach((k) => {
       roots[k].visible = k === key;
     });

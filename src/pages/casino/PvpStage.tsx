@@ -1,5 +1,5 @@
 import { ammoPreviewDuration } from '../../../shared/pvpTables';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { GameKey, GameView } from '../../../shared/pvpTables';
@@ -8,7 +8,7 @@ import caseArt from '../../assets/casino-cards/case-battle.webp';
 import diceArt from '../../assets/casino-cards/liars-dice.webp';
 import pulseArt from '../../assets/casino-cards/buckshot.webp';
 import { createItemStage } from './pvpItemStage';
-import { createAnimal } from './pvpAnimals';
+import { createAnimal, type AnimalCue } from './pvpAnimals';
 import { buildInterior } from './pvpInteriors';
 import { buildChair, buildGrave, buildTable, metal, seatAngle } from './pvpTabletop';
 import { crate, cups, tableShotgun } from './pvpTableProps';
@@ -24,6 +24,33 @@ interface Props {
   target: number;
   showingAmmo?: boolean;
   serverClockOffset?: number;
+  waiting?: boolean;
+  /** 自分の手番で、ネームプレートを押して対象を選べるとき */
+  onTarget?: (seat: number) => void;
+}
+
+/** イベントごとに、その席のキャラクターが見せる動き */
+function cueFor(view: GameView | null, seat: number, elapsed: number): AnimalCue {
+  if (!view) return 'idle';
+  const e = view.event;
+  if (view.stage === 'finished' && !(e.kind === 'open' && elapsed < 3)) {
+    return view.winners.includes(seat) ? 'win' : 'lose';
+  }
+  switch (e.kind) {
+    case 'bid':
+      return e.actor === seat ? 'bid' : 'idle';
+    case 'doubt':
+      return e.target === seat ? 'doubted' : e.actor === seat ? 'doubt' : 'idle';
+    case 'pulse':
+      if (e.target === seat) return e.live ? 'shot' : 'spared';
+      return e.actor === seat ? 'aim' : 'idle';
+    case 'item':
+      return e.actor === seat ? 'item' : 'idle';
+    case 'open':
+      return 'open';
+    default:
+      return 'idle';
+  }
 }
 const covers = { 'case-battle': caseArt, 'liars-dice': diceArt, buckshot: pulseArt };
 const titles = {
@@ -69,8 +96,9 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   const showItem = buckshot ? createItemStage(props) : null;
   const machine = game === 'buckshot' ? tableShotgun(props) : null;
   if (chest) {
-    props.position.set(-0.12, 0.16, 0.49);
-    props.scale.setScalar(0.65);
+    // 奥の席の顔を隠さないよう、手前に小さめに置く
+    props.position.set(0, 0.16, 1.02);
+    props.scale.setScalar(0.46);
   }
   furniture.traverse((obj) => {
     if (obj instanceof T.Mesh) {
@@ -83,6 +111,7 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   const anchor = new T.Vector3();
   let state: Props = { game, seats, roster: [], mySeat: -1, view: null, target: 0 };
   let frame = 0,
+    last = 0,
     start = performance.now(),
     until = start + 2200,
     visible = true,
@@ -93,6 +122,12 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   function draw(now: number) {
     frame = 0;
     if (disposed || !visible || document.hidden || renderer.getContext().isContextLost()) return;
+    // イベント直後は毎フレーム、それ以外は約30fpsで待機中の動きを続ける
+    if (!reduced.matches && now > until && now - last < 32) {
+      frame = requestAnimationFrame(draw);
+      return;
+    }
+    last = now;
     const t = Math.max(0, (now - start) / 1000);
     const { view, mySeat, target, roster } = state;
     const e = view?.event;
@@ -149,10 +184,9 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
         time: now / 1000,
         elapsed: t,
         active: view?.stage === 'turn' && view.turn === seat,
-        acted: e?.actor === seat || e?.kind === 'open',
-        hit: e?.target === seat && (e.kind === 'doubt' || (e.kind === 'pulse' && !!e.live)),
-        winner: !!view?.winners.includes(seat),
-        out: player?.life === 0,
+        cue: cueFor(view, seat, t),
+        rarity: player?.drop?.rarity,
+        out: buckshot ? player?.life === 0 : game === 'liars-dice' && player?.diceCount === 0,
         reduced: reduced.matches,
       });
     }
@@ -172,6 +206,19 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
     for (const p of roster) {
       const label = host.querySelector<HTMLElement>('[data-label-seat="' + p.seat + '"]');
       if (!label || !chairs[p.seat]) continue;
+      const drop = host.querySelector<HTMLElement>('[data-drop-seat="' + p.seat + '"]');
+      if (drop) {
+        // ほかの席は席と卓の中心の間、自分の分は宝箱の真上に出す
+        if (p.seat === mySeat) anchor.set(0, 0.62, 1.05);
+        else {
+          anchor.copy(chairs[p.seat].position).multiplyScalar(0.62);
+          anchor.y = 0.95;
+        }
+        anchor.project(camera);
+        const w = drop.offsetWidth / 2 + 4;
+        drop.style.left = Math.min(width - w, Math.max(w, (anchor.x + 1) * width * 0.5)) + 'px';
+        drop.style.top = Math.min(height - drop.offsetHeight - 70, (1 - anchor.y) * height * 0.5) + 'px';
+      }
       const hidden = p.seat === mySeat && pullback < 0.96;
       label.style.visibility = hidden ? 'hidden' : '';
       if (hidden) continue;
@@ -179,13 +226,14 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
       anchor.y = p.seat === 2 ? 1.96 : 1.85;
       if (graves[p.seat]?.visible) anchor.y = 1.12;
       anchor.project(camera);
-      label.style.left = Math.min(width - 42, Math.max(42, (anchor.x + 1) * width * 0.5)) + 'px';
-      label.style.top = Math.max(5, (1 - anchor.y) * height * 0.5 - 17) + 'px';
+      const half = label.offsetWidth / 2 + 4;
+      label.style.left = Math.min(width - half, Math.max(half, (anchor.x + 1) * width * 0.5)) + 'px';
+      label.style.top = Math.max(label.offsetHeight + 4, (1 - anchor.y) * height * 0.5 + 6) + 'px';
     }
     host.dataset.ready = 'true';
     host.dataset.drawCalls = String(renderer.info.render.calls);
     host.dataset.triangles = String(renderer.info.render.triangles);
-    if (!reduced.matches && now < until) frame = requestAnimationFrame(draw);
+    if (!reduced.matches) frame = requestAnimationFrame(draw);
   }
   function wake() {
     if (!frame && !disposed) frame = requestAnimationFrame(draw);
@@ -223,10 +271,10 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
       if (next.view?.event.id !== state.view?.event.id || next.view?.round !== state.view?.round) {
         start = performance.now();
         clearTimeout(itemExpiry);
-        if (next.view?.event.kind === 'item') itemExpiry = setTimeout(wake, 2000);
+        if (next.view?.event.kind === 'item') itemExpiry = setTimeout(wake, 3000);
       }
       until = Math.max(
-        start + (next.showingAmmo ? ammoPreviewDuration : next.view?.event.kind === 'item' ? 3200 : 2200),
+        start + (next.showingAmmo ? ammoPreviewDuration : next.view?.event.kind === 'item' ? 3000 : 2400),
         next.target !== state.target || next.roster !== state.roster ? performance.now() + 650 : 0,
       );
       state = next;
@@ -286,6 +334,99 @@ function createStage(host: HTMLDivElement, canvas: HTMLCanvasElement, game: Game
   };
 }
 
+const rarityNames = { common: 'ノーマル', rare: 'レア', epic: 'エピック', legendary: 'レジェンド' } as const;
+
+function Plate({
+  game,
+  view,
+  seat,
+  name,
+  ready,
+  waiting,
+  mine,
+  target,
+  onTarget,
+}: {
+  game: GameKey;
+  view: GameView | null;
+  seat: number;
+  name: string;
+  ready: boolean;
+  waiting?: boolean;
+  mine: boolean;
+  target: boolean;
+  onTarget?: (seat: number) => void;
+}) {
+  const player = view?.players.find((p) => p.seat === seat);
+  const active = view?.stage === 'turn' && view.turn === seat;
+  const out = game === 'buckshot' && player?.life === 0;
+  const e = view?.event;
+  let stat: ReactNode;
+  if (waiting || !player) stat = <span className={styles.statText}>{ready ? '準備完了' : '待機中'}</span>;
+  else if (game === 'buckshot')
+    stat = out ? (
+      <span className={styles.statText}>脱落</span>
+    ) : (
+      <span className={styles.lives} aria-label={'ライフ ' + player.life}>
+        {[0, 1, 2].map((i) => (
+          <i key={i} data-on={i < player.life} />
+        ))}
+        {player.skipped && <b className={styles.skip}>スキップ</b>}
+      </span>
+    );
+  else if (game === 'liars-dice')
+    stat = player.dice?.length ? (
+      <span className={styles.shown}>{player.dice.join(' ')}</span>
+    ) : (
+      <span className={styles.cups} aria-label={'ダイス ' + player.diceCount + '個'}>
+        {Array.from({ length: player.diceCount }, (_, i) => (
+          <i key={i} />
+        ))}
+        {player.diceCount === 0 && '脱落'}
+      </span>
+    );
+  else stat = <span className={styles.statText}>{player.score.toLocaleString('ja-JP')} pt</span>;
+  const body = (
+    <>
+      <span className={styles.who}>
+        <i />
+        {mine ? '自分' : name}
+        <small> · {seatAnimals[seat]}</small>
+      </span>
+      {stat}
+    </>
+  );
+  // 開けた中身は、その席の手前の卓上にポップアップする
+  const drop = game === 'case-battle' && e?.kind === 'open' && player?.drop && (
+    <span key={e.id} data-drop-seat={seat} className={styles.drop} data-rarity={player.drop.rarity} aria-hidden="true">
+      <small>{rarityNames[player.drop.rarity]}</small>
+      {player.drop.name}
+      <b>+{player.drop.value.toLocaleString('ja-JP')}</b>
+    </span>
+  );
+  const common = {
+    'data-label-seat': seat,
+    'data-active': active,
+    'data-target': target,
+    'data-out': out,
+    className: styles.nameplate,
+  };
+  if (onTarget && !out)
+    return (
+      <button type="button" {...common} aria-pressed={target} onClick={() => onTarget(seat)}>
+        {body}
+      </button>
+    );
+  return (
+    <>
+      <span {...common} aria-hidden="true">
+        {body}
+      </span>
+      {drop}
+    </>
+  );
+}
+
 export default function PvpStage({
   game,
   seats,
@@ -295,6 +436,8 @@ export default function PvpStage({
   view,
   showingAmmo,
   serverClockOffset,
+  waiting,
+  onTarget,
 }: Props) {
   const host = useRef<HTMLDivElement>(null),
     stage = useRef<ReturnType<typeof createStage> | null>(null);
@@ -302,7 +445,8 @@ export default function PvpStage({
     const node = host.current;
     if (!node) return;
     const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-hidden', 'true');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', titles[game]);
     node.prepend(canvas);
     try {
       stage.current = createStage(node, canvas, game, seats);
@@ -323,21 +467,21 @@ export default function PvpStage({
       ref={host}
       className={styles.stage}
       data-game={game}
-      role="img"
-      aria-label={titles[game] + '。' + roster.map((p) => p.name + 'は' + seatAnimals[p.seat]).join('、')}
       style={{ backgroundImage: 'url("' + covers[game] + '")' }}
     >
       {roster.map((p) => (
-        <span
+        <Plate
           key={p.seat}
-          aria-hidden="true"
-          data-label-seat={p.seat}
-          className={styles.nameplate}
-          data-active={view?.stage === 'turn' && view.turn === p.seat}
-        >
-          <i />
-          {p.seat === mySeat ? '自分' : p.name} <small>· {seatAnimals[p.seat]}</small>
-        </span>
+          game={game}
+          view={view}
+          seat={p.seat}
+          name={p.name}
+          ready={p.ready}
+          waiting={waiting}
+          mine={p.seat === mySeat}
+          target={!!onTarget && p.seat === target}
+          onTarget={onTarget}
+        />
       ))}
     </div>
   );

@@ -2,7 +2,7 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  height: clamp(290px, 48vw, 510px);
+  height: var(--stage-h, clamp(290px, 46vw, 470px));
   overflow: hidden;
   background: #191713 center/cover no-repeat;
 }
@@ -24,42 +24,191 @@
   z-index: 1;
   position: absolute;
   display: none;
-  transform: translateX(-50%);
-  max-width: clamp(72px, 19vw, 140px);
+  transform: translate(-50%, -100%);
+  justify-items: center;
+  gap: 2px;
+  max-width: clamp(84px, 22vw, 168px);
+  margin: 0;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  padding: 4px 8px 5px;
+  font: 650 clamp(0.66rem, 1.2vw, 0.8rem)/1.3 var(--f-font, system-ui);
+  color: #fff3df;
+  background: #160f0cd0;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  transition-property: border-color, box-shadow, background-color;
+  transition-duration: 0.15s;
+}
+.stage[data-ready='true'] .nameplate {
+  display: grid;
+}
+.who {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 650 clamp(0.63rem, 1.2vw, 0.77rem)/1.35 var(--f-font, system-ui);
-  border-radius: 3px;
-  padding: 2px 5px;
-  color: #fff3df;
-  background: #160f0cba;
-  text-shadow: 0 1px 2px #000;
-  pointer-events: none;
 }
-.stage[data-ready='true'] .nameplate {
-  display: block;
-}
-.nameplate small {
+.who small {
   color: #e8d4b4;
   font-size: 0.85em;
 }
-.nameplate[data-active='true'] {
-  box-shadow: inset 0 -2px #e6bb76;
+.who i {
+  display: none;
 }
-.nameplate[data-active='true'] i {
+.nameplate[data-active='true'] {
+  border-color: #ffd488;
+  box-shadow: 0 0 0 2px #ffd48855, 0 0 18px #ffbe5a66;
+}
+.nameplate[data-active='true'] .who i {
   display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin: 0 4px 2px 0;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 1px 0;
   border-radius: 50%;
   background: #ffd488;
+  animation: beacon 1s ease-in-out infinite alternate;
+}
+.nameplate[data-out='true'] {
+  opacity: 0.6;
+}
+button.nameplate {
+  pointer-events: auto;
+  cursor: pointer;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+}
+button.nameplate::after {
+  content: 'タップで狙う';
+  font-size: 0.78em;
+  color: #ffd9a6;
+}
+button.nameplate[data-target='true'] {
+  border-color: #ff7d66;
+  background: #3a120ee6;
+  box-shadow: 0 0 0 2px #ff7d6688, 0 0 22px #ff5b4466;
+}
+button.nameplate[data-target='true']::after {
+  content: '◎ 狙っています';
+  color: #ffb3a4;
+}
+button.nameplate:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.statText {
+  color: #ffd9a6;
+  font-variant-numeric: tabular-nums;
+}
+.lives,
+.cups {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.lives i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg) scale(0.85);
+  background: #ffffff2b;
+}
+.lives i[data-on='true'] {
+  background: #ff6b5c;
+  box-shadow: 0 0 6px #ff6b5c88;
+}
+.skip {
+  margin-inline-start: 4px;
+  font-size: 0.8em;
+  color: #e8b6da;
+}
+.cups i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #91e5cd;
+  box-shadow: inset 0 -2px #4f9f88;
+}
+.shown {
+  letter-spacing: 0.2em;
+  color: #91e5cd;
+  font-variant-numeric: tabular-nums;
+}
+.drop {
+  --rare: #c8d0d8;
+  z-index: 1;
+  position: absolute;
+  display: none;
+  transform: translateX(-50%);
+  font: 650 clamp(0.68rem, 1.25vw, 0.84rem)/1.3 var(--f-font, system-ui);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  justify-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  background: color-mix(in srgb, var(--rare) 30%, #120c0a);
+  box-shadow: 0 0 0 1px var(--rare), 0 0 16px color-mix(in srgb, var(--rare) 60%, transparent);
+  animation: dropIn 0.4s 0.85s ease-out both;
+}
+.drop small {
+  color: var(--rare);
+  font-size: 0.75em;
+  letter-spacing: 0.08em;
+}
+.drop b {
+  color: var(--rare);
+  font-variant-numeric: tabular-nums;
+}
+.drop[data-rarity='rare'] {
+  --rare: #84baff;
+}
+.drop[data-rarity='epic'] {
+  --rare: #c399fb;
+}
+.drop[data-rarity='legendary'] {
+  --rare: #ffcf6b;
+}
+.stage[data-ready='true'] .drop {
+  display: grid;
+}
+@keyframes dropIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+@keyframes beacon {
+  to {
+    opacity: 0.35;
+  }
 }
 @media (max-width: 540px) {
   .nameplate {
-    max-width: 77px;
+    max-width: 30vw;
+    padding: 3px 6px 4px;
   }
-  .nameplate small {
+  .who small {
     display: none;
+  }
+  button.nameplate::after {
+    content: 'タップ';
+  }
+  button.nameplate[data-target='true']::after {
+    content: '◎ 対象';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drop,
+  .nameplate[data-active='true'] .who i {
+    animation: none;
   }
 }
