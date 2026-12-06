@@ -1,0 +1,65 @@
+.stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: clamp(290px, 48vw, 510px);
+  overflow: hidden;
+  background: #191713 center/cover no-repeat;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stage[data-ready='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 48%, transparent 47%, #0b08082b 83%, #07060569 110%);
+}
+.nameplate {
+  z-index: 1;
+  position: absolute;
+  display: none;
+  transform: translateX(-50%);
+  max-width: clamp(72px, 19vw, 140px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 650 clamp(0.63rem, 1.2vw, 0.77rem)/1.35 var(--f-font, system-ui);
+  border-radius: 3px;
+  padding: 2px 5px;
+  color: #fff3df;
+  background: #160f0cba;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.stage[data-ready='true'] .nameplate {
+  display: block;
+}
+.nameplate small {
+  color: #e8d4b4;
+  font-size: 0.85em;
+}
+.nameplate[data-active='true'] {
+  box-shadow: inset 0 -2px #e6bb76;
+}
+.nameplate[data-active='true'] i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 4px 2px 0;
+  border-radius: 50%;
+  background: #ffd488;
+}
+@media (max-width: 540px) {
+  .nameplate {
+    max-width: 77px;
+  }
+  .nameplate small {
+    display: none;
+  }
+}

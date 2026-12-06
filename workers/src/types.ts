@@ -4,7 +4,10 @@ import type { AntiFairplayPokerRoom } from './durable-objects/AntiFairplayPokerR
 
 import type { BlindBidRoom } from './durable-objects/BlindBidRoom';
 
+import type { PvpTable } from './durable-objects/PvpTable';
+
 export interface Env {
+  PVP_TABLES: DurableObjectNamespace<PvpTable>;
   DB: D1Database;
   SESSIONS: KVNamespace;
   CARTS: KVNamespace;

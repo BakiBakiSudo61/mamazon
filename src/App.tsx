@@ -16,6 +16,7 @@ import { Orders } from './pages/Orders';
 import { OrderDetail } from './pages/OrderDetail';
 import { Account } from './pages/Account';
 import { Store } from './pages/Store';
+import { gameKeys } from '../shared/pvpTables';
 import { Lists } from './pages/Lists';
 import { NotFound } from './pages/NotFound';
 import { Help } from './pages/Help';
@@ -45,6 +46,7 @@ const AdminPage = lazy(() => import('./pages/admin/AdminPage').then((m) => ({ de
 const SellerRegister = lazy(() => import('./pages/seller/SellerRegister').then((m) => ({ default: m.SellerRegister })));
 const Dashboard = lazy(() => import('./pages/seller/Dashboard').then((m) => ({ default: m.Dashboard })));
 const ProductForm = lazy(() => import('./pages/seller/ProductForm').then((m) => ({ default: m.ProductForm })));
+const PvpTables = lazy(() => import('./pages/casino/PvpTables'));
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, initialized } = useAuthStore();
@@ -126,6 +128,13 @@ const AppRoutes: React.FC = () => {
       {/* Casino Nested Routes */}
       <Route path="/finance/casino" element={<RequireAuth><CasinoLayout /></RequireAuth>}>
         <Route index element={<CasinoLobby />} />
+        {gameKeys.map(game => (
+          <Route key={game} path={game} element={
+            <React.Suspense fallback={<p>卓を読み込み中…</p>}>
+              <PvpTables key={game} game={game} />
+            </React.Suspense>
+          } />
+        ))}
         <Route path="scratch" element={<Scratch />} />
         <Route path="mines" element={<CasinoMines />} />
         <Route path="crash" element={<CasinoCrash />} />

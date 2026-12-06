@@ -138,3 +138,7 @@
   --card-art-size: auto 300%;
   --card-shade: linear-gradient(90deg, #101613ec, #101613a8 72%, #10161355);
 }
+
+.card[data-game=case-battle] { --card-art: url('../../assets/casino-cards/case-battle.webp'); }
+.card[data-game=liars-dice] { --card-art: url('../../assets/casino-cards/liars-dice.webp'); }
+.card[data-game=buckshot] { --card-art: url('../../assets/casino-cards/buckshot.webp'); }

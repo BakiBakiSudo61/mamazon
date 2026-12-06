@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Gem, Rocket, ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Coins, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
+import { PackageOpen, Radio, Gem, Rocket, ArrowDown, ArrowUpRight, ArrowUpDown, CircleDot, Coins, Dices, Flag, Layers, Spade, Ticket, UsersRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import styles from './CasinoLobby.module.css';
 
@@ -12,6 +12,9 @@ interface Game {
 }
 
 const online: Game[] = [
+  { to: 'case-battle', icon: PackageOpen, name: 'ケースバトル', description: '全員同時にケースを開封。合計価値トップが総取り。' },
+  { to: 'liars-dice', icon: Dices, name: 'ライアーズダイス', description: 'カップの下を読み、宣言をレイズするかダウト。' },
+  { to: 'buckshot', icon: Radio, name: 'バックショット', description: '最初の5秒で弾の内訳を覚え、6つの道具で生き残る。' },
   { to: 'blind-bid', icon: Coins, name: 'ブラインド・ビッド', description: '15枚のチップをどう使う？ 伏せた入札で全5ラウンドの得点を競う。' },
   { to: 'anti-fairplay-poker', icon: Layers, name: 'アンチ・フェアプレイ・ポーカー', description: '役を宣言し、ダウトと台パンでハッタリを見破る。' },
   { to: 'blackjack/online', icon: Spade, name: 'オンライン・ブラックジャック', description: '21を超えずに、同じ卓の参加者と手の強さを競う。' },
