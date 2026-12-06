@@ -1,4 +1,5 @@
 import { applyProgressiveTax } from '../../../shared/financeTax';
+import { feedJackpot, ledgerNote, readJackpot, readLedger, taxToCreator } from '../ledger';
 import { boostProfit } from '../../../shared/dailyBoost';
 import { handleCyberSlot } from './cyberSlot';
 import { handleMeltdownSlot } from './meltdownSlot';
@@ -261,11 +262,24 @@ async function getUserLotteryTickets(env: Env, userId: string, dateStr: string):
 }
 
 // Apply deltas to the current row so exchanges and other finance operations can settle concurrently.
-function financeDelta(db: D1Database, userId: string, delta: number, minimum = 0) {
+/** 残高を delta だけ動かす文。note は家計簿に残す「何で動いたか」（ledgerNote で作る） */
+function financeDelta(db: D1Database, userId: string, delta: number, minimum = 0, note: string | null = null) {
   return db.prepare(`UPDATE users
-    SET finance_balance = CAST(CAST(finance_balance AS NUMERIC) + ? AS TEXT)
+    SET finance_balance = CAST(CAST(finance_balance AS NUMERIC) + ? AS TEXT), ledger_note = ?
     WHERE id = ? AND CAST(finance_balance AS NUMERIC) >= ? RETURNING finance_balance`)
-    .bind(delta, userId, minimum);
+    .bind(delta, note, userId, minimum);
+}
+
+/**
+ * カジノの精算。残高を動かし、勝ちから引いた税金は同じトランザクションで制作者へ渡す。
+ * 残高不足なら null（税金も動かない）。
+ */
+async function settleCasino(db: D1Database, userId: string, delta: number, minimum: number, label: string, tax = 0) {
+  const [settled] = await db.batch<{ finance_balance: string }>([
+    financeDelta(db, userId, delta, minimum, ledgerNote('casino', label, tax)),
+    taxToCreator(db, tax, label),
+  ]);
+  return settled.results[0] ?? null;
 }
 
 const highLowKey = (userId: string) => `highlow:card:${userId}`;
@@ -295,9 +309,9 @@ async function applyDailyInflation(env: Env, userId: string, balance: number): P
       const deduction = Math.floor(balance * (1 - Math.pow(0.999, fullDays)));
       if (deduction > 0) {
         const updated = await env.DB.prepare(`UPDATE users
-          SET finance_balance = CAST(CAST(finance_balance AS NUMERIC) - ? AS TEXT)
+          SET finance_balance = CAST(CAST(finance_balance AS NUMERIC) - ? AS TEXT), ledger_note = ?
           WHERE id = ? AND CAST(finance_balance AS INTEGER) = ? RETURNING finance_balance`)
-          .bind(deduction, userId, balance).first<{ finance_balance: string }>();
+          .bind(deduction, ledgerNote('inflation', `${fullDays}日分のインフレ`), userId, balance).first<{ finance_balance: string }>();
         if (!updated) {
           const current = await env.DB.prepare('SELECT finance_balance FROM users WHERE id = ?')
             .bind(userId).first<{ finance_balance: string }>();
@@ -404,12 +418,13 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         payout = amount + taxed.afterTax;
       }
 
-      const settled = await financeDelta(env.DB, userId, payout - amount, amount).first<{ finance_balance: string }>();
+      const settled = await settleCasino(env.DB, userId, payout - amount, amount, 'ハイ＆ロー', taxAmount);
       if (!settled) return balanceShortfall();
       await env.SESSIONS.put(highLowKey(userId), String(newCard), { expirationTtl: 7 * 86400 });
-      const newBalance = Number(settled.finance_balance);
+      const jackpot = await feedJackpot(env.DB, userId, amount, 'ハイ＆ロー');
+      const newBalance = Number(settled.finance_balance) + jackpot;
 
-      return json({ currentCard, newCard, result: win ? 'win' : 'lose', payout, newBalance, odds, taxAmount });
+      return json({ currentCard, newCard, result: win ? 'win' : 'lose', payout, newBalance, odds, taxAmount, jackpot });
     }
 
     // --- Casino: Slots ---
@@ -439,14 +454,13 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         taxAmount = taxed.taxAmount;
         actualPayout = amount + taxed.afterTax;
       }
-      const updated = await env.DB.prepare(`
-        UPDATE users SET finance_balance = CAST(CAST(finance_balance AS INTEGER) + ? AS TEXT)
-        WHERE id = ? AND CAST(finance_balance AS INTEGER) >= ? RETURNING finance_balance
-      `).bind(actualPayout - amount, userId, amount).first<{ finance_balance: string }>();
+      const label = board ? 'スロット（3ライン）' : 'スロット';
+      const updated = await settleCasino(env.DB, userId, actualPayout - amount, amount, label, taxAmount);
       if (!updated) return json({ error: 'ファイナンス残高が不足しています' }, 400);
-      const newBalance = Number(updated.finance_balance);
+      const jackpot = await feedJackpot(env.DB, userId, amount, label);
+      const newBalance = Number(updated.finance_balance) + jackpot;
 
-      return json({ reels, ...(board ? { board, lineWins } : {}), multiplier, payout: actualPayout, newBalance, taxAmount });
+      return json({ reels, ...(board ? { board, lineWins } : {}), multiplier, payout: actualPayout, newBalance, taxAmount, jackpot });
     }
 
     // 競馬はリニューアルのため一時休止中。新しい賭けは受け付けない（払い戻しの claim は残す）
@@ -486,7 +500,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
 
       const betId = crypto.randomUUID();
       const [settled] = await env.DB.batch<{ finance_balance: string }>([
-        financeDelta(env.DB, userId, -amt, amt),
+        financeDelta(env.DB, userId, -amt, amt, ledgerNote('casino', '競馬')),
         env.DB.prepare(`INSERT INTO horse_bets (id, user_id, race_id, horse_index, horse_index_2, horse_index_3, bet_type, amount)
           SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`)
           .bind(betId, userId, raceId, horseIndex, horseIndex2 ?? null, horseIndex3 ?? null, type, amt),
@@ -561,7 +575,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
 
       let newBalance = 0;
       if (totalClaimed > 0) {
-        const settled = await financeDelta(env.DB, userId, totalClaimed).first<{ finance_balance: string }>();
+        const settled = await financeDelta(env.DB, userId, totalClaimed, 0, ledgerNote('casino', '競馬 払い戻し')).first<{ finance_balance: string }>();
         newBalance = Number(settled?.finance_balance ?? 0);
       }
 
@@ -614,7 +628,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         }
       }
 
-      const settled = await financeDelta(env.DB, userId, payout - amount, amount).first<{ finance_balance: string }>();
+      const settled = await financeDelta(env.DB, userId, payout - amount, amount, ledgerNote('casino', '競馬（デモ）')).first<{ finance_balance: string }>();
       if (!settled) return balanceShortfall();
       const newBalance = Number(settled.finance_balance);
 
@@ -666,11 +680,12 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         taxAmount = taxed.taxAmount;
         actualPayout = amount + taxed.afterTax;
       }
-      const settled = await financeDelta(env.DB, userId, actualPayout - amount, amount).first<{ finance_balance: string }>();
+      const settled = await settleCasino(env.DB, userId, actualPayout - amount, amount, 'ルーレット', taxAmount);
       if (!settled) return balanceShortfall();
-      const newBalance = Number(settled.finance_balance);
+      const jackpot = await feedJackpot(env.DB, userId, amount, 'ルーレット');
+      const newBalance = Number(settled.finance_balance) + jackpot;
 
-      return json({ result, resultColor, win, multiplier, payout: actualPayout, newBalance, taxAmount });
+      return json({ result, resultColor, win, multiplier, payout: actualPayout, newBalance, taxAmount, jackpot });
     }
 
     // --- Casino: Blackjack ---
@@ -708,9 +723,10 @@ export async function handleFinance(path: string, request: Request, env: Env, se
         if (!user || finBal < betAmount) return json({ error: 'ファイナンス残高が不足しています' }, 400);
 
         // Reserve the stake immediately so the balance can't be manipulated mid-game
-        const reserved = await financeDelta(env.DB, userId, -betAmount, betAmount).first<{ finance_balance: string }>();
+        const reserved = await financeDelta(env.DB, userId, -betAmount, betAmount, ledgerNote('casino', 'ブラックジャック')).first<{ finance_balance: string }>();
         if (!reserved) return balanceShortfall();
-        const reservedBalance = Number(reserved.finance_balance);
+        const jackpot = await feedJackpot(env.DB, userId, betAmount, 'ブラックジャック');
+        const reservedBalance = Number(reserved.finance_balance) + jackpot;
 
         const playerHand = [drawCard(), drawCard()];
         const dealerHand = [drawCard(), drawCard()];
@@ -727,13 +743,13 @@ export async function handleFinance(path: string, request: Request, env: Env, se
             bjTax = taxed.taxAmount;
             payout = betAmount + taxed.afterTax;
           }
-          const settled = await financeDelta(env.DB, userId, payout).first<{ finance_balance: string }>();
+          const settled = await settleCasino(env.DB, userId, payout, 0, 'ブラックジャック', bjTax);
           const newBalance = Number(settled?.finance_balance ?? reservedBalance);
-          return json({ hand: playerHand, dealerHand, playerTotal, dealerTotal, result, payout, newBalance, done: true, taxAmount: bjTax });
+          return json({ hand: playerHand, dealerHand, playerTotal, dealerTotal, result, payout, newBalance, done: true, taxAmount: bjTax, jackpot });
         }
 
         await env.SESSIONS.put(bjKey, JSON.stringify({ amount: betAmount, hand: playerHand, dealerHand } as BjState), { expirationTtl: 900 });
-        return json({ hand: playerHand, dealerHand: [dealerHand[0], 0], playerTotal, newBalance: reservedBalance, done: false });
+        return json({ hand: playerHand, dealerHand: [dealerHand[0], 0], playerTotal, newBalance: reservedBalance, done: false, jackpot });
       }
 
       if (action === 'hit') {
@@ -786,7 +802,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
           payout = state.amount + taxed.afterTax;
         }
 
-        const settled = await financeDelta(env.DB, userId, payout).first<{ finance_balance: string }>();
+        const settled = await settleCasino(env.DB, userId, payout, 0, 'ブラックジャック', taxAmount);
         const newBalance = Number(settled?.finance_balance ?? 0);
 
         return json({ hand: state.hand, dealerHand, playerTotal, dealerTotal, result, payout, newBalance, done: true, taxAmount });
@@ -809,7 +825,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       if (!user || finBal < amount) return json({ error: 'ファイナンス残高が不足しています' }, 400);
 
       // Deduct balance now
-      const settled = await financeDelta(env.DB, userId, -amount, amount).first<{ finance_balance: string }>();
+      const settled = await financeDelta(env.DB, userId, -amount, amount, ledgerNote('casino', 'ロト6 購入')).first<{ finance_balance: string }>();
       if (!settled) return balanceShortfall();
       const newBalance = Number(settled.finance_balance);
 
@@ -873,7 +889,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       }
 
       if (totalPayout > 0) {
-        const settled = await financeDelta(env.DB, userId, totalPayout).first<{ finance_balance: string }>();
+        const settled = await financeDelta(env.DB, userId, totalPayout, 0, ledgerNote('casino', 'ロト6 当せん金')).first<{ finance_balance: string }>();
         const newBalance = Number(settled?.finance_balance ?? 0);
         return json({ totalPayout, claimed: claimed.length, newBalance });
       }
@@ -900,7 +916,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       // #10 インフレ適用
       await applyDailyInflation(env, userId, parseInt(user.finance_balance || '0'));
       const minedAmount = Math.floor(Math.random() * 401) + 100; // 100 ~ 500
-      const settled = await financeDelta(env.DB, userId, minedAmount).first<{ finance_balance: string }>();
+      const settled = await financeDelta(env.DB, userId, minedAmount, 0, ledgerNote('mine', 'マイニング報酬')).first<{ finance_balance: string }>();
       const newBalance = Number(settled?.finance_balance ?? 0);
       await env.SESSIONS.put(cdKey, Date.now().toString(), { expirationTtl: CD_SEC + 10 });
 
@@ -914,7 +930,8 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const { targetUserId, amount } = await request.json() as { targetUserId: string; amount?: number };
       if (!targetUserId) return json({ error: 'targetUserIdが必要です' }, 400);
       const newBal = Math.max(0, Math.floor(amount ?? 10000));
-      await env.DB.prepare('UPDATE users SET finance_balance = ? WHERE id = ?').bind(newBal.toString(), targetUserId).run();
+      await env.DB.prepare('UPDATE users SET finance_balance = ?, ledger_note = ? WHERE id = ?')
+        .bind(newBal.toString(), ledgerNote('admin', '残高のリセット'), targetUserId).run();
       return json({ success: true, targetUserId, newBalance: newBal });
     }
 
@@ -957,7 +974,7 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       if (finBal < totalCost) return json({ error: 'ファイナンス残高が不足しています' }, 400);
 
       const [settled] = await env.DB.batch<{ finance_balance: string }>([
-        financeDelta(env.DB, userId, -totalCost, totalCost),
+        financeDelta(env.DB, userId, -totalCost, totalCost, ledgerNote('market', `${asset.name} を購入`)),
         env.DB.prepare(`INSERT INTO user_assets (id, user_id, asset_id, quantity, avg_buy_price)
           SELECT ?, ?, ?, ?, ? WHERE changes() = 1
           ON CONFLICT(user_id, asset_id) DO UPDATE SET
@@ -1009,8 +1026,11 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       if (!user) return json({ error: 'ユーザーが見つかりません' }, 404);
       // #10 インフレ適用
       await applyDailyInflation(env, userId, parseInt(user.finance_balance || '0'));
-      const settled = await financeDelta(env.DB, userId, totalEarned).first<{ finance_balance: string }>();
-      const newBalance = Number(settled?.finance_balance ?? 0);
+      const [settled] = await env.DB.batch<{ finance_balance: string }>([
+        financeDelta(env.DB, userId, totalEarned, 0, ledgerNote('market', `${asset.name} を売却`, taxAmount)),
+        taxToCreator(env.DB, taxAmount, `${asset.name} の売却益`),
+      ]);
+      const newBalance = Number(settled.results[0]?.finance_balance ?? 0);
 
       return json({ success: true, newBalance, assetId, quantity, price: currentPrice, grossEarned, fee: feeAmount, tax: taxAmount, earned: totalEarned });
     }
@@ -1032,9 +1052,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const newShoppingBalance = shopBal - amount;
       const newFinanceBalance = parseInt(user.finance_balance || '0') + amount;
 
-      const updated = await env.DB.prepare(`UPDATE users SET balance = ?, finance_balance = ?
+      const updated = await env.DB.prepare(`UPDATE users SET balance = ?, finance_balance = ?, ledger_note = ?
         WHERE id = ? AND balance IS ? AND finance_balance IS ? RETURNING id`)
-        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), userId, user.balance, user.finance_balance).first();
+        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), ledgerNote('exchange', 'Mamazon残高から入金'), userId, user.balance, user.finance_balance).first();
       if (!updated) return json({ error: '残高が更新されました。もう一度お試しください。' }, 409);
 
       return json({ success: true, newBalance: newShoppingBalance, newFinanceBalance });
@@ -1057,9 +1077,9 @@ export async function handleFinance(path: string, request: Request, env: Env, se
       const newFinanceBalance = finBal - amount;
       const newShoppingBalance = parseInt(user.balance || '0') + amount;
 
-      const updated = await env.DB.prepare(`UPDATE users SET balance = ?, finance_balance = ?
+      const updated = await env.DB.prepare(`UPDATE users SET balance = ?, finance_balance = ?, ledger_note = ?
         WHERE id = ? AND balance IS ? AND finance_balance IS ? RETURNING id`)
-        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), userId, user.balance, user.finance_balance).first();
+        .bind(newShoppingBalance.toString(), newFinanceBalance.toString(), ledgerNote('exchange', 'Mamazon残高へ移す'), userId, user.balance, user.finance_balance).first();
       if (!updated) return json({ error: '残高が更新されました。もう一度お試しください。' }, 409);
 
       return json({ success: true, newBalance: newShoppingBalance, newFinanceBalance });
@@ -1067,6 +1087,18 @@ export async function handleFinance(path: string, request: Request, env: Env, se
   } else if (request.method === 'GET') {
     if (path === '/finance/gamble/highlow') {
       return json({ currentCard: await highLowCard(env, userId) });
+    }
+
+    // --- 家計簿（残高の推移と内訳） ---
+    if (path === '/finance/ledger') {
+      const asked = Number(new URL(request.url).searchParams.get('hours'));
+      const hours = Number.isInteger(asked) && asked >= 1 && asked <= 24 * 30 ? asked : 48;
+      return json(await readLedger(env.DB, userId, hours));
+    }
+
+    // --- 全員で育てるジャックポット ---
+    if (path === '/finance/jackpot') {
+      return json(await readJackpot(env.DB, userId));
     }
 
     // --- Admin: User List ---

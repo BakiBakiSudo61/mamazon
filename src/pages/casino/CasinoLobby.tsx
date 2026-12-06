@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { boostedGame, boostLabel } from '../../../shared/dailyBoost';
 import { DailyBoostBanner } from './DailyBoost';
 import { boostPaths, useBoostClock } from './dailyBoostClient';
+import { JackpotBanner } from './Jackpot';
 import styles from './CasinoLobby.module.css';
 
 interface Game {
@@ -29,7 +30,7 @@ const online: Game[] = [
 ];
 
 const solo: Game[] = [
-  { to: 'scratch', icon: Ticket, name: 'スクラッチ工房', description: '15種類のカードを削って賞金を集める。Mamazonの自動機で同時進行。', note: '1G = 10,000円で交換・換金' },
+  { to: 'scratch', icon: Ticket, name: 'スクラッチ工房', description: '15種類のカードを削って賞金を集める。Mamazonの自動機で同時進行。', note: '1G = 100円で交換・換金' },
   { to: 'crash', icon: Rocket, name: 'クラッシュ', description: '飛行倍率が上昇。墜落する前に利確を。', note: '最大 ×1,000' },
   { to: 'mines', icon: Gem, name: 'マインズ', description: '地雷を避け、25マスに眠る宝石を掘り出す。', note: '地雷1〜24個' },
   { to: 'sic-bo', icon: Dices, name: 'シックボー', description: '3つのサイコロの大小やゾロ目を予想。', note: '特定ゾロ目 ×181' },
@@ -86,6 +87,8 @@ export function CasinoLobby() {
           </div>
         </div>
       </section>
+
+      <JackpotBanner />
 
       <section id="casino-online" className={styles.group} aria-labelledby="casino-online-title">
         <div className={styles.groupHeading}>

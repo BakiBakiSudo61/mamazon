@@ -36,7 +36,7 @@ export type Lane = {
 };
 export function initialGame() {
   return {
-    version: 3,
+    version: 4,
     /** 所持G。ファイナンスから交換して入れ、換金で戻す */
     money: 0,
     pp: 0,

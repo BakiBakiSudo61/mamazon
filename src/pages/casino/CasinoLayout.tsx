@@ -8,6 +8,7 @@ import { meltdownId } from '../../components/finance/meltdown/meltdownSlot';
 import { FinanceShell } from '../../components/finance/ui/FinanceShell';
 import { boostGames, type BoostGame } from '../../../shared/dailyBoost';
 import { DailyBoostStrip } from './DailyBoost';
+import { JackpotStrip } from './Jackpot';
 import { boostPaths, useBoostClock } from './dailyBoostClient';
 
 /** 今いるページが日替わり配当アップの対象になりうるゲームか */
@@ -23,6 +24,9 @@ export function CasinoLayout() {
   const now = useBoostClock();
   // 電脳・メルトダウン台は独自の通貨なので対象外
   const boostGame = standalone ? undefined : boostGameOf(path);
+  // ジャックポットの抽選があるひとり用ゲーム（ロビーには大きな表示がある）
+  const jackpotGame = !isLobby && !online && (path === `/finance/casino/slots/${meltdownId}` || !standalone)
+    && !Object.values(externalGamePaths).includes(path) && !/lottery|horse/.test(path);
   // パーティから専用ルームへ移動してきたときは、パーティへ戻る道を出す
   let party: string | null;
   try {
@@ -46,6 +50,7 @@ export function CasinoLayout() {
         </Link>
       )}
       {boostGame && <DailyBoostStrip game={boostGame} now={now} />}
+      {jackpotGame && <JackpotStrip />}
       <Suspense fallback={<div className="page-loading" role="status">読み込み中...</div>}><Outlet /></Suspense>
     </FinanceShell>
   );

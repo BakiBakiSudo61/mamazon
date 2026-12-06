@@ -262,7 +262,7 @@ function Desk() {
           <Payout game={g} panel={panel} />
           <small className="scratch-note">アカウントに自動保存。PPはスクラッチ専用です。</small>
           {g.legacy && g.legacy.money > 0 && (
-            <small className="scratch-note">旧ルール（100円 = 1G）時代の {fmt(g.legacy.money)} G は記録として残していますが、現在のGには換算されません。</small>
+            <small className="scratch-note">最初期のルール時代の {fmt(g.legacy.money)} G は記録として残していますが、現在のGには換算されません。</small>
           )}
         </section>
         <section className="scratch-catalog">

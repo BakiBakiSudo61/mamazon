@@ -6,6 +6,7 @@ import {
 import { randomIndex } from '../durable-objects/casinoRoomStorage';
 import type { Env } from '../types';
 import { applyProgressiveTax } from '../../../shared/financeTax';
+import { feedJackpot } from '../ledger';
 
 type Body = Record<string, unknown>;
 interface PrivateRound {
@@ -142,7 +143,7 @@ async function act(db: D1Database, game: SoloGame, user: string, body: Body, now
       const prior = await db.prepare('SELECT id FROM casino_solo_rounds WHERE user_id=? AND game=? AND id=?')
         .bind(user, game, id).first();
       if (!prior) throw new InputError('残高不足、または進行中のラウンドがあります。', 409);
-    }
+    } else await feedJackpot(db, user, row.stake, game);
     return;
   }
   const row = await db.prepare('SELECT * FROM casino_solo_rounds WHERE id=? AND game=? AND user_id=?')

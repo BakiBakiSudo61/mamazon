@@ -6,6 +6,7 @@ import { api } from '../api/client';
 import { FinanceShell } from '../components/finance/ui/FinanceShell';
 import { AnimatedNumber } from '../components/finance/ui/AnimatedNumber';
 import { ExchangeDesk } from '../components/finance/ExchangeDesk';
+import { Ledger } from '../components/finance/Ledger';
 import kit from '../components/finance/ui/kit.module.css';
 import styles from './FinancePage.module.css';
 
@@ -304,6 +305,8 @@ export function FinancePage() {
           {/* ===== 換金所（ゲーム用の通貨とファイナンスの交換） ===== */}
           <ExchangeDesk finance={finBal} />
         </div>
+
+        <Ledger balance={finBal} />
 
       </div>
     </FinanceShell>
