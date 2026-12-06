@@ -22,10 +22,15 @@ function ensureCyberWallet(db: D1Database) {
       credits TEXT NOT NULL, mode TEXT NOT NULL, finance_balance TEXT, result TEXT,
       PRIMARY KEY (user_id, id)
     )`),
-    db.prepare(`CREATE TRIGGER IF NOT EXISTS cyber_apply_operation
+    // 旧版（家計簿メモなし）のトリガーを置き換える。batch は1つのトランザクションなので抜けは出ない
+    db.prepare('DROP TRIGGER IF EXISTS cyber_apply_operation'),
+    db.prepare(`CREATE TRIGGER IF NOT EXISTS cyber_apply_operation_v2
       AFTER INSERT ON cyber_operations
       BEGIN
-        UPDATE users SET finance_balance = NEW.finance_balance
+        UPDATE users SET finance_balance = NEW.finance_balance,
+          ledger_note = json_object('k', 'casino', 'l', CASE
+            WHEN CAST(NEW.finance_balance AS NUMERIC) < CAST(finance_balance AS NUMERIC)
+            THEN 'CYBER OVERRIDE クレジットに交換' ELSE 'CYBER OVERRIDE クレジットを換金' END)
         WHERE id = NEW.user_id AND NEW.finance_balance IS NOT NULL;
         INSERT INTO cyber_wallets (user_id, credits, mode, revision)
         VALUES (NEW.user_id, NEW.credits, NEW.mode, NEW.id)

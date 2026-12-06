@@ -62,12 +62,25 @@ async function read(env: Env, user: string) {
   } satisfies ScratchAccount;
 }
 /**
- * 古い工房データを、G をファイナンスと 1G = 10,000円 で交換・換金できる版（version 3）へ移す。
+ * 古い工房データを、G をファイナンスと 1G = 100円 で交換・換金できる版（version 4）へ移す。
  * - version 1（100円 = 1G、旧ルール）の G とプールは換算せず、記録だけ残す
  * - version 2（ファイナンス残高で直接遊ぶ版）の円建ての券とプールは G に読み替えられないので破棄する
+ * - version 3（1G = 10,000円）の G・プール・進行中の券は、円での価値が変わらないよう 100 倍する
  */
 function migrate(game: Game) {
-  if (game.version === 3) return game;
+  if (game.version === 4) return game;
+  if (game.version === 3) {
+    const k = 100;
+    game.money = Math.floor(game.money * k);
+    game.pool = Math.floor(game.pool * k);
+    for (const t of [game.ticket, ...game.lanes.map((l) => l.ticket)])
+      if (t) {
+        t.stake *= k;
+        t.prize *= k;
+      }
+    game.version = 4;
+    return game;
+  }
   if (game.version !== 2) game.legacy = { money: game.money, pool: game.pool };
   game.money = 0;
   game.pool = 0;
@@ -78,7 +91,7 @@ function migrate(game: Game) {
     lane.ticket = null;
     lane.repeat = false;
   }
-  game.version = 3;
+  game.version = 4;
   return game;
 }
 function publicView(account: ScratchAccount) {

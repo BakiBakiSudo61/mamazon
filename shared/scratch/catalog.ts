@@ -2,7 +2,7 @@ export const ticketCosts = [100, 500, 2000, 7500, 20000] as const;
 export const machineId = (lane: number) => `scratch-auto-lane-${lane + 1}`;
 export const machineLane = (id: string) => ticketCosts.findIndex((_, i) => machineId(i) === id);
 /** ファイナンス何円で1 Gか。交換と換金は同じレートで、端数は出ない */
-export const financeRate = 10000;
+export const financeRate = 100;
 
 export const cards = [
   {

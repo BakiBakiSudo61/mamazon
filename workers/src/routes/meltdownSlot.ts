@@ -1,3 +1,4 @@
+import { feedJackpot } from '../ledger';
 import {
   isBetRate, isLeverage, spinMeltdown, type MeltdownSpinWire,
 } from '../../../shared/meltdownSlot';
@@ -43,10 +44,11 @@ export async function handleMeltdownSlot(path: string, request: Request, db: D1D
     const balance = played.gross > maxFinanceBalance ? maxFinanceBalance : played.gross;
     const stored = balance > 0n && finance.fraction ? `${balance}.${finance.fraction}` : balance.toString();
 
-    const updated = await db.prepare(`UPDATE users SET finance_balance = ?
+    const updated = await db.prepare(`UPDATE users SET finance_balance = ?, ledger_note = json_object('k', 'casino', 'l', 'MELTDOWN')
       WHERE id = ? AND finance_balance IS ? RETURNING finance_balance`)
       .bind(stored, userId, row.finance_balance).first<{ finance_balance: string }>();
     if (!updated) continue;
+    const jackpot = await feedJackpot(db, userId, Number(played.stake), 'MELTDOWN');
     return json({
       spin: {
         board: played.board, symbol: played.symbol, line: played.line, rate, leverage,
@@ -54,7 +56,7 @@ export async function handleMeltdownSlot(path: string, request: Request, db: D1D
         margin: played.margin.toString(), miracle: played.miracle.toString(), tax: '0',
         liquidation: played.liquidation, before: finance.whole.toString(), balance: balance.toString(),
       },
-      newBalance: Number(updated.finance_balance),
+      newBalance: Number(updated.finance_balance) + jackpot,
     });
   }
   return json({ error: '残高が更新されました。もう一度お試しください。' }, 409);
